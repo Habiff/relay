@@ -57,7 +57,7 @@ npm run relay -- mcp --name codex-api --project "Orders API" --task "Receipt tot
 | `src/`, `public/`, `index.html` | Relay marketing website and interactive simulated demo. |
 | `brand/` | Relay brand guide, tokens, SVG assets, one-pager, and family entry. |
 | `docs/` | User, operator, architecture, and maintenance documentation. |
-| `.github/` | Issue templates, pull request template, and Dependabot config. |
+| `.github/` | CI workflow, issue templates, pull request template, and Dependabot config. |
 | `scripts/` | Website build helpers. |
 | `LICENSE` | MIT license. |
 
