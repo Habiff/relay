@@ -114,8 +114,8 @@ The workspace is one versioned JSON file: `relay-data.json` inside the Relay hom
 
 ## CI and tooling maintenance
 
-- GitHub is the canonical host. GitLab CI (`.gitlab-ci.yml`) runs tests on Node 24, tests on Node 22.20, and builds the website on the GitLab mirror. If shared runners are unavailable, run the same commands locally before merging and say so in the pull request.
-- GitHub Actions is not active yet. The workflow is staged in the GitLab mirror at `.github/workflows/ci.yml`; it runs Node 22.20 and 24 on Linux, Node 24 on Windows and macOS, plus typecheck and site build. When it can be added to GitHub, confirm it passes and update `docs/testing.md` and this section.
+- GitHub is the canonical host. `.github/workflows/ci.yml` runs on GitHub Actions: Node 22.20 and 24 on Linux, Node 24 on Windows and macOS, plus typecheck and site build.
+- GitLab CI (`.gitlab-ci.yml`) runs on the GitLab mirror: tests on Node 24, tests on Node 22.20, and the website build. If shared runners are unavailable, run the same commands locally before merging and say so in the pull request.
 - The issue forms and pull request template under `.github/` render on GitHub. GitLab does not load those files automatically; GitLab contributors copy the same questions into a merge request, and GitLab CI still runs from `.gitlab-ci.yml`.
 - Keep action versions current through Dependabot or manual review. Pin to major versions as the workflows do; review release notes before accepting a bump.
 - If a job is flaky, fix the cause or quarantine with an issue. Do not disable required checks silently.
@@ -146,7 +146,7 @@ Copy this list into the monthly maintenance issue or your notes.
 
 - [ ] Read security mail and check for open private reports.
 - [ ] Triage all new issues and merge requests; remove stale `needs-info` items.
-- [ ] Confirm CI is green on `main` (GitLab CI, and GitHub Actions once enabled).
+- [ ] Confirm CI is green on `main` (GitHub Actions and GitLab CI).
 - [ ] Review and merge safe Dependabot updates; run `npm audit --omit=dev` and `npm audit`.
 - [ ] Run `npm ci && npm test && npm run typecheck && npm run build` from a clean checkout.
 - [ ] Run one real agent-client exchange and update the compatibility notes if something changed.
