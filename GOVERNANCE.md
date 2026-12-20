@@ -14,7 +14,7 @@ Relay is an open-source project owned and maintained by Habiff. It is released u
 
 | Role | Responsibilities | How it is granted |
 | --- | --- | --- |
-| Contributor | Reports issues, improves docs, sends merge requests, tests clients. | Anyone who follows the Code of Conduct and contributing guide. |
+| Contributor | Reports issues, improves docs, sends pull requests, tests clients. | Anyone who follows the Code of Conduct and contributing guide. |
 | Maintainer | Triages issues, reviews and merges changes, cuts releases, handles security reports, keeps CI and docs healthy. | Invited by the project owner after sustained, trusted contributions. |
 | Project owner | Final decision on scope, roadmap, licensing, brand, and maintainers. Represents Relay inside Habiff. | Habiff. Currently Victor Mendez. |
 
@@ -22,9 +22,9 @@ The current list of maintainers is in [MAINTAINERS.md](MAINTAINERS.md).
 
 ## Decisions
 
-- **Routine changes** (bug fixes, docs, tests, small UI changes) need one maintainer approval on the merge request.
+- **Routine changes** (bug fixes, docs, tests, small UI changes) need one maintainer approval on the pull request.
 - **Larger changes** (new CLI commands, MCP tools, API endpoints, data fields, dependencies) need an issue or design note and one maintainer approval after the affected maintainers have had a chance to comment. See [ROADMAP.md](ROADMAP.md) for direction.
-- **Consensus first.** Maintainers discuss in the issue or merge request and seek rough consensus. If consensus is not reached, the project owner decides and records the reason in the thread.
+- **Consensus first.** Maintainers discuss in the issue or pull request and seek rough consensus. If consensus is not reached, the project owner decides and records the reason in the thread.
 - **Security decisions** can be made privately by the owner and maintainers until a fix is released. See [SECURITY.md](SECURITY.md).
 - **License and brand changes** are made only by the project owner. The MIT License cannot be revoked for code already released under it.
 - **Releasing** is done by a maintainer following [docs/release.md](docs/release.md).
@@ -51,4 +51,4 @@ A maintainer can step down at any time. The owner may remove a maintainer for in
 
 ## Changes to this document
 
-Open a merge request that explains the reason. Governance changes need approval from the project owner. The current version applies from the date it merges.
+Open a pull request that explains the reason. Governance changes need approval from the project owner. The current version applies from the date it merges.

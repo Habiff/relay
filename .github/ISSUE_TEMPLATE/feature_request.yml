@@ -47,5 +47,5 @@ body:
     attributes:
       label: Contribution
       options:
-        - label: I can help test this or open a merge request.
+        - label: I can help test this or open a pull request.
           required: false

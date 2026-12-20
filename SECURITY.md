@@ -13,7 +13,7 @@ Security fixes land on `main` and in the next 0.1.x patch release. There is no l
 
 ## Report a vulnerability privately
 
-Do not open a public issue, merge request, discussion, or social post for a vulnerability.
+Do not open a public issue, pull request, discussion, or social post for a vulnerability.
 
 Email [support@habiff.si](mailto:support@habiff.si) with the subject `[Relay security]`. Include:
 
