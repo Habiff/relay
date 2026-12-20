@@ -80,7 +80,7 @@ docs(clients): show the Gemini CLI MCP config
 web(demo): make the thread panel usable at 390 px
 ```
 
-Keep each commit focused. A merge request should explain why the change exists, what it affects, and how it was checked.
+Keep each commit focused. A pull request should explain why the change exists, what it affects, and how it was checked.
 
 ## Pull requests
 

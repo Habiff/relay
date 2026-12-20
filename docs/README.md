@@ -25,7 +25,7 @@ Start with the [project README](../README.md) if you are new to Relay.
 
 | Guide | Read it for |
 | --- | --- |
-| [Contributing](../CONTRIBUTING.md) | Set up a checkout, run checks, choose a branch and commit style, and open a merge request. |
+| [Contributing](../CONTRIBUTING.md) | Set up a checkout, run checks, choose a branch and commit style, and open a pull request. |
 | [Testing](testing.md) | Test layers, commands, and what each check covers. |
 | [Maintenance](maintenance.md) | Regular upkeep, dependency policy, compatibility matrix, and triage. |
 | [Release process](release.md) | Versioning, release checklist, verification, and rollback. |
