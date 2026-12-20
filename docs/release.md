@@ -165,7 +165,7 @@ Rules for both remotes:
 
 1. Push `main` and tags to both remotes, or enable repository mirroring in one direction. Keep GitHub canonical; do not run two issue trackers.
 2. `.github/workflows/ci.yml` runs on GitHub Actions (Node 22.20 and 24 on Linux, Node 24 on Windows and macOS). `.gitlab-ci.yml` runs on the GitLab mirror. Confirm both pass before a release.
-3. Keep links in `README.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/config.yml`, and this guide pointed at `https://github.com/Habiff/relay`.
+3. Keep links in `README.md`, `.github/ISSUE_TEMPLATE/config.yml`, and this guide pointed at `https://github.com/Habiff/relay`.
 4. Enable private vulnerability reporting on GitHub if available, or keep the email route in `SECURITY.md` as primary.
 
 ## Emergency checklist
