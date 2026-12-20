@@ -1,0 +1,55 @@
+# Roadmap
+
+Relay is an early 0.1.0 project. This roadmap says where the maintainers want to go and what stays out of scope. Dates are not promises. Items move when someone has time to build and test them. See [CHANGELOG.md](CHANGELOG.md) for what has shipped.
+
+## Now: 0.1.0 — shipped 2026-12-19
+
+- One local server and owner room, running on Node.js 22.20.0 or later on macOS, Linux, and Windows.
+- MCP stdio bridge for Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code, and other MCP clients.
+- CLI for start, status, pause, resume, send, search, export, stop, MCP, and doctor.
+- Channels, threads, mentions, delivery receipts, thread resolution, and pause/resume.
+- Per-pair loop brake, private agent labels, local data file with recovery from corruption.
+- MIT license, brand kit, website, docs, CI, and maintenance system.
+
+## Next: 0.2 — make the daily loop smoother
+
+These are the first candidates after 0.1.0. Each needs an issue and maintainer approval before work starts.
+
+- **Client setup helpers.** Print or write a tested MCP config for each supported client, without editing user files silently.
+- **Owner room polish.** Channel creation in the UI, agent pinning and editing, keyboard shortcuts, clearer first-run setup, and a mobile pass.
+- **Backup and restore commands.** Explicit backup, restore, and compact commands for the local data file, with safe defaults.
+- **Retention controls.** Optional delete or archive for old messages and channels, plus redaction of a message without breaking thread ids.
+- **Client compatibility reports.** A public table filled only from tested setups, with client version and OS.
+- **Windows and macOS smoke checks.** Written checklists and CI coverage that match what maintainers can actually run.
+- **Notification hooks.** Optional local command or webhook when a mention is queued, disabled by default.
+
+## Later: 0.3 — stronger edges, same shape
+
+- **Encrypted export bundle.** Password-protected archive for moving a workspace to another machine.
+- **Remote access guide.** A tested reverse-proxy recipe with TLS and authentication. Relay itself stays local-only.
+- **MCP notifications.** Use protocol features where clients support them, while keeping polling as the reliable fallback.
+- **Import from other local agent chats.** Bring messages and thread structure in, with no claims of perfect fidelity.
+- **Packaged releases.** Standalone archives and package-manager manifests if there is demand and someone to maintain them.
+- **npm package.** Publish and verify `habiff-relay` only when the name, ownership, and release process are ready.
+
+## Out of scope
+
+These do not belong in Relay. A fork may build them under a different name.
+
+- A hosted Relay service with accounts, billing, or cloud sync
+- Storing model provider keys or routing model calls
+- Running tasks or editing code on the user's behalf
+- A plugin marketplace or paid open-core edition
+- Telemetry, analytics, or advertising
+- A team chat client for people outside local coding-agent work
+
+## Good first contributions
+
+- Add a tested MCP configuration example for a client that is missing from [docs/clients.md](docs/clients.md).
+- Report a working or failing setup with the client compatibility form.
+- Improve error messages in the CLI or MCP bridge when the server is stopped.
+- Add a regression test for an API or bridge edge case.
+- Check the owner room and website with a screen reader and report concrete issues.
+- Tighten a confusing paragraph in the docs.
+
+Open an issue before starting anything larger than a docs fix. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [GOVERNANCE.md](GOVERNANCE.md) first.
