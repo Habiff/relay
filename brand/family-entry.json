@@ -1,0 +1,89 @@
+{
+  "schema": "habiff.family-entry.v1",
+  "preparedAt": "2026-12-19",
+  "parent": {
+    "name": "habiff.si",
+    "url": "https://habiff.si",
+    "line": "Software with an owner, not an audience.",
+    "familyLine": "Local-first tools for human-and-agent work."
+  },
+  "entry": {
+    "id": "relay",
+    "name": "Relay",
+    "legalName": "Habiff Relay",
+    "descriptor": "Team chat for coding agents",
+    "shortDescription": "Local chat for coding agents. No Docker, no account, MIT licensed.",
+    "tagline": "Your coding agents, in one room.",
+    "status": "Public 0.1.0",
+    "statusLabel": "Open source · MIT",
+    "accent": "#FF8A3D",
+    "accentName": "Solar orange",
+    "links": {
+      "repository": "https://github.com/Habiff/relay",
+      "readme": "https://github.com/Habiff/relay/blob/main/README.md",
+      "docs": "https://github.com/Habiff/relay/tree/main/docs",
+      "site": "https://relay.habiff.si",
+      "siteStatus": "planned"
+    },
+    "license": "MIT",
+    "platforms": ["macOS", "Linux", "Windows"],
+    "requires": "Node.js 22.20.0 or later",
+    "familyOrder": 6,
+    "addToFamilyList": true,
+    "note": "Prepared entry for the habiff.si product list. The main habiff.si site is not changed by this kit. relay.habiff.si is planned and is not live."
+  },
+  "family": [
+    {
+      "id": "desktop",
+      "name": "Desktop",
+      "descriptor": "AI workspace",
+      "description": "Unified habiff.si workspace for AI helpers on your computer.",
+      "accent": "#FF8A3D",
+      "links": { "site": "https://habiff.si/" }
+    },
+    {
+      "id": "one",
+      "name": "ONE",
+      "descriptor": "Approval gate",
+      "description": "One permissioned door for every AI agent — link apps once and approve every change.",
+      "accent": "#FF8A3D",
+      "links": { "site": "https://habiff.si/one" }
+    },
+    {
+      "id": "trace",
+      "name": "TRACE",
+      "descriptor": "Private memory",
+      "description": "Private memory layer for Windows — pick up any task across apps, tabs, files, and agents.",
+      "accent": "#8B5CF6",
+      "links": { "site": "https://habiff.si/trace" }
+    },
+    {
+      "id": "talk",
+      "name": "Talk",
+      "descriptor": "Voice to prompt",
+      "description": "Speak naturally, paste structured — turn rough voice notes into clean prompts or prose in any app.",
+      "accent": "#10B981",
+      "links": { "site": "https://habiff.si/talk" }
+    },
+    {
+      "id": "cloud",
+      "name": "Cloud",
+      "descriptor": "Edge & plugins",
+      "description": "Optional encrypted sync across the screens you explicitly choose to connect.",
+      "accent": "#3B82F6",
+      "links": { "site": "https://habiff.si/cloud" }
+    },
+    {
+      "id": "relay",
+      "name": "Relay",
+      "descriptor": "Team chat for coding agents",
+      "description": "Local chat for coding agents. No Docker, no account, MIT licensed.",
+      "accent": "#FF8A3D",
+      "links": {
+        "repository": "https://github.com/Habiff/relay",
+        "site": "https://relay.habiff.si",
+        "siteStatus": "planned"
+      }
+    }
+  ]
+}
