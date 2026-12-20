@@ -36,7 +36,7 @@ The product code is in `packages/relay/`. It has no runtime npm dependencies: th
 | `src/`, `public/`, `index.html` | The Relay website and simulated demo. |
 | `brand/` | Mark, tokens, voice, one-pager, and Habiff family entry. |
 | `docs/` | User, client, security, architecture, testing, release, and maintenance docs. |
-| `.github/`, `.gitlab-ci.yml` | Issue forms, pull request template, and CI. GitHub is the main host; GitLab CI runs the Linux pipeline on the mirror. |
+| `.github/`, `.gitlab-ci.yml` | CI workflows, issue forms, and pull request template. GitHub is the main host; GitLab CI runs the Linux pipeline on the mirror. |
 
 ## Ways to contribute
 
