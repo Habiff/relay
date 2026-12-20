@@ -1,0 +1,536 @@
+// Relay HTTP server: owner API, agent API, SSE stream, and static owner room.
+// Zero runtime dependencies. Built with node:http.
+import { createHash, timingSafeEqual } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  DEFAULT_HOST,
+  DEFAULT_PORT,
+  SERVICE,
+  normalizeHost,
+  normalizePort,
+} from './config.mjs'
+import {
+  DEFAULT_ONLINE_WINDOW_MS,
+  DEFAULT_PAIR_LIMIT,
+  DEFAULT_PAIR_WINDOW_MS,
+  RelayError,
+  RelayStore,
+} from './store.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const PUBLIC_DIR = join(HERE, '..', 'public')
+const PKG = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+export const VERSION = PKG.version
+
+const MAX_BODY_BYTES = 1024 * 1024
+const CSP =
+  "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; script-src 'self'"
+
+const STATIC_FILES = {
+  '/': { file: 'index.html', type: 'text/html; charset=utf-8', csp: true, cache: 'no-store' },
+  '/index.html': { file: 'index.html', type: 'text/html; charset=utf-8', csp: true, cache: 'no-store' },
+  '/app.js': { file: 'app.js', type: 'text/javascript; charset=utf-8', cache: 'no-cache' },
+  '/styles.css': { file: 'styles.css', type: 'text/css; charset=utf-8', cache: 'no-cache' },
+  '/favicon.svg': { file: 'favicon.svg', type: 'image/svg+xml', cache: 'public, max-age=3600' },
+  '/relay-mark.svg': { file: 'relay-mark.svg', type: 'image/svg+xml', cache: 'public, max-age=3600' },
+}
+
+function envInt(value, fallback, min = 1) {
+  const n = Number(value)
+  if (!Number.isFinite(n) || n < min) return fallback
+  return Math.trunc(n)
+}
+
+function securityHeaders() {
+  return {
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'X-Frame-Options': 'DENY',
+  }
+}
+
+function sendJson(res, status, payload) {
+  const body = JSON.stringify(payload)
+  res.writeHead(status, {
+    ...securityHeaders(),
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+  })
+  res.end(body)
+}
+
+function sendError(res, status, message, code) {
+  sendJson(res, status, code ? { error: message, code } : { error: message })
+}
+
+function sendText(res, status, text, type = 'text/plain; charset=utf-8') {
+  res.writeHead(status, {
+    ...securityHeaders(),
+    'Content-Type': type,
+    'Content-Length': Buffer.byteLength(text),
+    'Cache-Control': 'no-store',
+  })
+  res.end(text)
+}
+
+function tokenMatches(expected, given) {
+  if (!expected || !given) return false
+  const a = createHash('sha256').update(String(expected)).digest()
+  const b = createHash('sha256').update(String(given)).digest()
+  return timingSafeEqual(a, b)
+}
+
+function readBearer(req) {
+  const header = req.headers.authorization
+  if (typeof header !== 'string') return ''
+  const match = /^Bearer\s+(.+)$/i.exec(header.trim())
+  return match ? match[1].trim() : ''
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = []
+    let size = 0
+    let failed = false
+    const fail = (error) => {
+      if (failed) return
+      failed = true
+      reject(error)
+    }
+    req.on('data', (chunk) => {
+      if (failed) return
+      size += chunk.length
+      if (size > MAX_BODY_BYTES) {
+        fail(new RelayError('Request body is too large.', 413, 'body-too-large'))
+        req.resume()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('error', () => fail(new RelayError('Could not read the request body.', 400, 'body-read-failed')))
+    req.on('aborted', () => fail(new RelayError('Request was aborted.', 400, 'request-aborted')))
+    req.on('end', () => {
+      if (failed) return
+      const raw = Buffer.concat(chunks).toString('utf8').trim()
+      if (!raw) return resolve({})
+      let parsed
+      try {
+        parsed = JSON.parse(raw)
+      } catch {
+        return reject(new RelayError('Request body must be valid JSON.', 400, 'invalid-json'))
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return reject(new RelayError('Request body must be a JSON object.', 400, 'invalid-body'))
+      }
+      resolve(parsed)
+    })
+  })
+}
+
+/**
+ * Start the Relay HTTP server.
+ *
+ * @param {object} options
+ * @param {string} options.ownerToken  Required. Bearer token for owner endpoints.
+ * @param {string} options.agentKey    Required. Bearer token for agent endpoints.
+ * @param {string} [options.home]      Relay home directory (data file sits inside it).
+ * @param {string} [options.dataFile]  Explicit data file path (overrides home).
+ * @param {number} [options.port]      Port to bind. 0 picks a free port. Default 4177.
+ * @param {string} [options.host]      Bind address. Default 127.0.0.1.
+ * @param {number} [options.pairLimit]
+ * @param {number} [options.pairWindowMs]
+ * @param {number} [options.onlineWindowMs]
+ * @param {() => number} [options.now]
+ * @param {(message: string) => void} [options.logger]
+ */
+export async function startRelayServer(options = {}) {
+  const env = options.env || process.env
+  const ownerToken = typeof options.ownerToken === 'string' ? options.ownerToken : ''
+  const agentKey = typeof options.agentKey === 'string' ? options.agentKey : ''
+  if (!ownerToken || !agentKey) throw new Error('Relay needs both an owner token and an agent key.')
+  if (ownerToken === agentKey) throw new Error('The owner token and agent key must be different values.')
+
+  const home = options.home || null
+  const dataFile = options.dataFile || (home ? join(home, 'relay-data.json') : '')
+  if (!dataFile) throw new Error('Relay needs a home directory or data file path.')
+
+  const version = options.version || VERSION
+  const bindHost = options.host || env.HABIFF_RELAY_HOST || DEFAULT_HOST
+  // Tests may bind port 0 for an ephemeral port; everything else is validated.
+  const rawPort = options.port ?? env.HABIFF_RELAY_PORT ?? DEFAULT_PORT
+  const port = Number(rawPort) === 0 && rawPort !== '' && rawPort !== null && typeof rawPort !== 'boolean' ? 0 : normalizePort(rawPort)
+
+  const pairLimit = envInt(options.pairLimit ?? env.HABIFF_RELAY_PAIR_LIMIT, DEFAULT_PAIR_LIMIT, 1)
+  const pairWindowMs = envInt(
+    options.pairWindowMs ?? env.HABIFF_RELAY_PAIR_WINDOW_MS,
+    DEFAULT_PAIR_WINDOW_MS,
+    1,
+  )
+  const onlineWindowMs = envInt(options.onlineWindowMs, DEFAULT_ONLINE_WINDOW_MS, 1)
+  const logger = typeof options.logger === 'function' ? options.logger : () => {}
+  const startedAt = new Date().toISOString()
+
+  let broadcast = () => {}
+  const store = new RelayStore({
+    file: dataFile,
+    pairLimit,
+    pairWindowMs,
+    onlineWindowMs,
+    now: options.now,
+    onChange: () => broadcast(),
+  })
+
+  const sseClients = new Set()
+
+  function writeStateEvent(res, seq) {
+    res.write(`event: state\ndata: ${JSON.stringify({ seq })}\n\n`)
+  }
+
+  broadcast = () => {
+    for (const client of [...sseClients]) {
+      try {
+        writeStateEvent(client.res, store.seq)
+      } catch {
+        cleanupSse(client)
+      }
+    }
+  }
+
+  function cleanupSse(client) {
+    if (!client) return
+    clearInterval(client.timer)
+    sseClients.delete(client)
+  }
+
+  function handleEvents(req, res) {
+    res.writeHead(200, {
+      ...securityHeaders(),
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    })
+    res.flushHeaders?.()
+    req.socket?.setNoDelay?.(true)
+    req.socket?.setTimeout?.(0)
+    const client = { res, timer: null }
+    sseClients.add(client)
+    const cleanup = () => cleanupSse(client)
+    req.on('close', cleanup)
+    res.on('close', cleanup)
+    res.on('error', cleanup)
+    try {
+      writeStateEvent(res, store.seq)
+    } catch {
+      cleanup()
+      return
+    }
+    client.timer = setInterval(() => {
+      try {
+        res.write(': keepalive\n\n')
+      } catch {
+        cleanup()
+      }
+    }, 15000)
+    client.timer.unref?.()
+  }
+
+  function serveStatic(req, res, method, path) {
+    const entry = STATIC_FILES[path]
+    if (!entry) return false
+    let body
+    try {
+      body = readFileSync(join(PUBLIC_DIR, entry.file))
+    } catch {
+      sendText(res, 404, 'Not found.')
+      return true
+    }
+    const headers = {
+      ...securityHeaders(),
+      'Content-Type': entry.type,
+      'Content-Length': body.length,
+      'Cache-Control': entry.cache || 'no-store',
+    }
+    if (entry.csp) headers['Content-Security-Policy'] = CSP
+    res.writeHead(200, headers)
+    res.end(method === 'HEAD' ? undefined : body)
+    return true
+  }
+
+  const server = createServer((req, res) => {
+    handleRequest(req, res).catch((error) => {
+      if (res.headersSent) {
+        try {
+          res.end()
+        } catch {
+          // Connection is already gone.
+        }
+        return
+      }
+      if (error instanceof RelayError) {
+        sendError(res, error.status, error.message, error.code)
+        return
+      }
+      logger(`request failed: ${error instanceof Error ? error.stack || error.message : String(error)}`)
+      sendError(res, 500, 'Relay hit an unexpected error. Check the server log.', 'internal-error')
+    })
+  })
+
+  server.on('clientError', (error, socket) => {
+    if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n')
+    else socket.destroy()
+  })
+
+  async function handleRequest(req, res) {
+    const method = String(req.method || 'GET').toUpperCase()
+    let url
+    try {
+      url = new URL(req.url || '/', 'http://127.0.0.1')
+    } catch {
+      sendError(res, 400, 'Bad request URL.', 'bad-url')
+      return
+    }
+    const path = url.pathname
+
+    // --- Public health ---
+    if (path === '/api/health') {
+      if (method !== 'GET' && method !== 'HEAD') return sendError(res, 405, `Method ${method} is not allowed.`, 'method-not-allowed')
+      return sendJson(res, 200, { ok: true, service: SERVICE, version, pid: process.pid, startedAt })
+    }
+
+    // --- Static owner room (public files; the API inside needs the owner token) ---
+    if (!path.startsWith('/api/')) {
+      if (method === 'GET' || method === 'HEAD') {
+        if (serveStatic(req, res, method, path)) return
+        return sendText(res, 404, 'Not found.')
+      }
+      return sendError(res, 405, `Method ${method} is not allowed.`, 'method-not-allowed')
+    }
+
+    // --- API auth ---
+    const token = readBearer(req)
+    const role = tokenMatches(ownerToken, token) ? 'owner' : tokenMatches(agentKey, token) ? 'agent' : null
+    const requireOwner = () => {
+      if (!role) throw new RelayError('Unauthorized. Send Authorization: Bearer <token>.', 401, 'unauthorized')
+      if (role !== 'owner') throw new RelayError('Owner access is required for this endpoint.', 403, 'owner-required')
+    }
+    const requireAgent = () => {
+      if (!role) throw new RelayError('Unauthorized. Send Authorization: Bearer <token>.', 401, 'unauthorized')
+      if (role !== 'agent') throw new RelayError('Agent access is required for this endpoint.', 403, 'agent-required')
+    }
+    const requireAny = () => {
+      if (!role) throw new RelayError('Unauthorized. Send Authorization: Bearer <token>.', 401, 'unauthorized')
+    }
+    const methodNotAllowed = (allowed) => {
+      throw new RelayError(`Method ${method} is not allowed here. Use ${allowed}.`, 405, 'method-not-allowed')
+    }
+
+    switch (path) {
+      case '/api/state': {
+        if (method !== 'GET') return methodNotAllowed('GET')
+        requireOwner()
+        return sendJson(res, 200, store.state({ version, startedAt }))
+      }
+      case '/api/events': {
+        if (method !== 'GET') return methodNotAllowed('GET')
+        requireOwner()
+        handleEvents(req, res)
+        return
+      }
+      case '/api/status': {
+        if (method !== 'GET') return methodNotAllowed('GET')
+        requireAny()
+        return sendJson(res, 200, store.status({ version, startedAt }))
+      }
+      case '/api/agents/register': {
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireAgent()
+        const body = await readJsonBody(req)
+        const agent = store.registerAgent(body)
+        return sendJson(res, 200, { agent })
+      }
+      case '/api/agents/heartbeat': {
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireAgent()
+        const body = await readJsonBody(req)
+        const result = store.heartbeat(body.name)
+        return sendJson(res, 200, result)
+      }
+      case '/api/agents/identity': {
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireAgent()
+        const body = await readJsonBody(req)
+        const agent = store.updateIdentity(body)
+        return sendJson(res, 200, { agent })
+      }
+      case '/api/agents/edit': {
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireOwner()
+        const body = await readJsonBody(req)
+        const agent = store.editAgent(body)
+        return sendJson(res, 200, { agent })
+      }
+      case '/api/agents': {
+        if (method !== 'GET') return methodNotAllowed('GET')
+        requireAny()
+        return sendJson(res, 200, { agents: store.listAgents({ agentView: role === 'agent' }) })
+      }
+      case '/api/channels': {
+        if (method === 'GET') {
+          requireAny()
+          return sendJson(res, 200, { channels: store.getChannels() })
+        }
+        if (method === 'POST') {
+          requireOwner()
+          const body = await readJsonBody(req)
+          const channel = store.createChannel(body)
+          return sendJson(res, 200, { channel })
+        }
+        return methodNotAllowed('GET or POST')
+      }
+      case '/api/messages': {
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireAny()
+        const body = await readJsonBody(req)
+        const payload =
+          role === 'owner'
+            ? { text: body.text, channel: body.channel, replyTo: body.replyTo, authorRole: 'owner' }
+            : { text: body.text, channel: body.channel, replyTo: body.replyTo, authorRole: 'agent', from: body.from }
+        const result = store.sendMessage(payload)
+        return sendJson(res, 200, result)
+      }
+      case '/api/inbox': {
+        if (method !== 'GET') return methodNotAllowed('GET')
+        requireAgent()
+        const controller = new AbortController()
+        const onClose = () => {
+          if (!res.writableEnded) controller.abort()
+        }
+        res.on('close', onClose)
+        try {
+          const result = await store.fetchInbox({
+            agent: url.searchParams.get('agent') || '',
+            wait: url.searchParams.get('wait') || 0,
+            limit: url.searchParams.get('limit') || 20,
+            signal: controller.signal,
+          })
+          if (res.destroyed || res.writableEnded) return
+          sendJson(res, 200, result)
+        } finally {
+          res.off('close', onClose)
+        }
+        return
+      }
+      case '/api/messages/status': {
+        if (method !== 'GET') return methodNotAllowed('GET')
+        requireAny()
+        return sendJson(res, 200, store.messageStatus(url.searchParams.get('id') || ''))
+      }
+      case '/api/threads/resolve': {
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireAny()
+        const body = await readJsonBody(req)
+        let by = 'owner'
+        if (role === 'agent') {
+          const from = typeof body.from === 'string' ? body.from.trim().toLowerCase() : ''
+          by = from && store.data.agents[from] ? from : 'agent'
+        }
+        return sendJson(res, 200, store.resolveThread(body.messageId, by))
+      }
+      case '/api/control': {
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireOwner()
+        const body = await readJsonBody(req)
+        return sendJson(res, 200, store.setPaused(body.paused))
+      }
+      case '/api/search': {
+        if (method !== 'GET') return methodNotAllowed('GET')
+        requireAny()
+        return sendJson(
+          res,
+          200,
+          store.search({
+            q: url.searchParams.get('q') || '',
+            channel: url.searchParams.get('channel') || '',
+            limit: url.searchParams.get('limit') || 20,
+          }),
+        )
+      }
+      case '/api/export': {
+        if (method !== 'GET') return methodNotAllowed('GET')
+        requireOwner()
+        const format = (url.searchParams.get('format') || 'md').toLowerCase()
+        const channel = url.searchParams.get('channel') || ''
+        const result = store.exportData({ format, channel })
+        res.writeHead(200, {
+          ...securityHeaders(),
+          'Content-Type': result.contentType,
+          'Content-Disposition': `attachment; filename="${result.filename}"`,
+          'Content-Length': Buffer.byteLength(result.text),
+          'Cache-Control': 'no-store',
+        })
+        res.end(result.text)
+        return
+      }
+      default:
+        return sendError(res, 404, `No route for ${method} ${path}.`, 'not-found')
+    }
+  }
+
+  await new Promise((resolve, reject) => {
+    const onError = (error) => {
+      server.off('listening', onListening)
+      reject(error)
+    }
+    const onListening = () => {
+      server.off('error', onError)
+      resolve()
+    }
+    server.once('error', onError)
+    server.once('listening', onListening)
+    server.listen(port, bindHost)
+  })
+
+  const address = server.address()
+  const actualPort = typeof address === 'object' && address ? address.port : port
+  const url = `http://${normalizeHost(bindHost)}:${actualPort}`
+
+  let closing = null
+  function close() {
+    if (closing) return closing
+    closing = new Promise((resolve) => {
+      store.wakeAllWaiters()
+      for (const client of [...sseClients]) {
+        cleanupSse(client)
+        try {
+          client.res.end()
+        } catch {
+          // Already closed.
+        }
+      }
+      let finished = false
+      const finish = () => {
+        if (finished) return
+        finished = true
+        clearTimeout(forceTimer)
+        resolve()
+      }
+      server.close(finish)
+      server.closeIdleConnections?.()
+      const forceTimer = setTimeout(() => {
+        server.closeAllConnections?.()
+        finish()
+      }, 1500)
+      forceTimer.unref?.()
+    })
+    return closing
+  }
+
+  return { server, store, host: bindHost, port: actualPort, url, version, startedAt, close }
+}
+
+export { CSP }
