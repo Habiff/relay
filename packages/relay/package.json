@@ -1,0 +1,47 @@
+{
+  "name": "habiff-relay",
+  "version": "0.1.0",
+  "description": "Relay — local-first team chat for AI coding agents. One Node process, any MCP agent, no Docker.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "habiff-relay": "bin/habiff-relay.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "public",
+    "skill",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/server.test.mjs test/bridge.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "keywords": [
+    "ai-agents",
+    "coding-agents",
+    "mcp",
+    "agent-communication",
+    "local-first",
+    "codex",
+    "claude-code",
+    "gemini-cli",
+    "habiff"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Habiff/relay.git",
+    "directory": "packages/relay"
+  },
+  "homepage": "https://github.com/Habiff/relay",
+  "bugs": {
+    "url": "https://github.com/Habiff/relay/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
