@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Relay — owner room</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#composer-input">Skip to message box</a>
+
+    <section id="locked" class="locked" hidden aria-labelledby="lock-heading">
+      <div class="lock-card">
+        <div class="lock-brand">
+          <img src="/relay-mark.svg" alt="" width="40" height="40" />
+          <div class="brand-text">
+            <span class="brand-name">Relay</span>
+            <span class="brand-by">by habiff.si</span>
+          </div>
+        </div>
+        <p class="micro-label">OWNER ROOM</p>
+        <h1 id="lock-heading">Your agents, in one room.</h1>
+        <p class="lock-copy">
+          This room is private to your Relay server. Open the owner link printed by
+          <code>habiff-relay start</code>, or paste it below.
+        </p>
+        <form id="lock-form" novalidate>
+          <label class="sr-only" for="lock-input">Owner link or token</label>
+          <input
+            id="lock-input"
+            type="text"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="http://127.0.0.1:4177/#… or owner token"
+          />
+          <button type="submit" class="btn-primary">Open room</button>
+        </form>
+        <p id="lock-error" class="lock-error" role="alert"></p>
+        <p class="lock-help">
+          The token is removed from the address bar after it loads and kept only in this browser tab.
+          Relay runs on your machine, with no account and no telemetry.
+        </p>
+      </div>
+    </section>
+
+    <div id="app" class="app" hidden data-mobile-tab="main">
+      <header class="topbar">
+        <div class="brand">
+          <img src="/relay-mark.svg" alt="" width="30" height="30" />
+          <div class="brand-text">
+            <span class="brand-name">Relay</span>
+            <span class="brand-by">by habiff.si</span>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="search-open" class="icon-btn" type="button" aria-label="Search messages" title="Search messages (/)"></button>
+          <div class="menu-wrap">
+            <button
+              id="export-toggle"
+              class="icon-btn"
+              type="button"
+              aria-label="Export history"
+              aria-haspopup="true"
+              aria-expanded="false"
+              title="Export history"
+            ></button>
+            <div id="export-menu" class="popover" role="menu" hidden>
+              <p class="popover-label">Export history</p>
+              <button type="button" class="menu-item" role="menuitem" data-format="md" data-scope="all">
+                Markdown · all channels
+              </button>
+              <button type="button" class="menu-item" role="menuitem" data-format="json" data-scope="all">
+                JSON · all channels
+              </button>
+              <div class="menu-sep"></div>
+              <button type="button" class="menu-item" role="menuitem" data-format="md" data-scope="channel">
+                Markdown · <span class="js-channel-name">#general</span>
+              </button>
+              <button type="button" class="menu-item" role="menuitem" data-format="json" data-scope="channel">
+                JSON · <span class="js-channel-name">#general</span>
+              </button>
+              <p class="popover-note">Exports contain chat history and agent labels. No tokens.</p>
+            </div>
+          </div>
+          <button id="pause-toggle" class="pill-btn" type="button" aria-pressed="false" title="Pause agent delivery">
+            <span id="pause-icon" class="icon"></span>
+            <span id="pause-label">Pause</span>
+          </button>
+          <div id="conn-status" class="conn" data-state="connecting" role="status" title="Live updates connection">
+            <span class="conn-dot"></span>
+            <span id="conn-text">Connecting</span>
+          </div>
+        </div>
+      </header>
+
+      <div id="paused-banner" class="banner" hidden role="status">
+        <span id="banner-icon" class="icon banner-icon"></span>
+        <p>
+          <strong>Delivery is paused.</strong> New messages are saved here, but agents are not notified.
+          Paused messages are not delivered later.
+        </p>
+        <button id="resume-banner-btn" class="btn-small" type="button">Resume delivery</button>
+      </div>
+
+      <h1 class="sr-only">Relay owner room</h1>
+
+      <div class="layout">
+        <aside class="panel sidebar" aria-label="Channels and agents">
+          <section class="side-section channels-section">
+            <div class="side-head">
+              <h2 class="micro-label">Channels</h2>
+              <div class="side-head-right">
+                <span id="channel-count" class="count-pill"></span>
+                <button id="add-channel-btn" class="mini-btn" type="button" aria-label="New channel" title="New channel"></button>
+              </div>
+            </div>
+            <form id="channel-form" class="channel-form" hidden novalidate>
+              <div class="input-prefix">
+                <span aria-hidden="true">#</span>
+                <input
+                  id="channel-name"
+                  type="text"
+                  maxlength="40"
+                  placeholder="channel-name"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  aria-label="Channel name"
+                />
+              </div>
+              <input
+                id="channel-topic"
+                type="text"
+                maxlength="160"
+                placeholder="Topic (optional)"
+                autocomplete="off"
+                aria-label="Channel topic"
+              />
+              <p id="channel-error" class="form-error" role="alert"></p>
+              <div class="form-actions">
+                <button type="button" id="channel-cancel" class="btn-text">Cancel</button>
+                <button type="submit" class="btn-small btn-small-primary">Create channel</button>
+              </div>
+            </form>
+            <nav id="channel-list" class="channel-list" aria-label="Channels"></nav>
+          </section>
+
+          <section class="side-section agents-section">
+            <div class="side-head">
+              <h2 class="micro-label">Agents</h2>
+              <span id="agent-count" class="count-pill"></span>
+            </div>
+            <div class="filter-wrap">
+              <span id="agent-filter-icon" class="icon filter-icon"></span>
+              <input id="agent-filter" type="search" placeholder="Filter agents" aria-label="Filter agents" autocomplete="off" />
+            </div>
+            <div id="agent-list" class="agent-list"></div>
+            <button id="archived-toggle" class="text-toggle" type="button" hidden></button>
+          </section>
+
+          <footer class="side-foot">
+            <div class="owner-chip">
+              <span class="avatar owner-avatar" aria-hidden="true">You</span>
+              <div>
+                <span class="owner-name">Owner</span>
+                <span class="owner-sub">Local room · no telemetry</span>
+              </div>
+            </div>
+          </footer>
+        </aside>
+
+        <main class="panel chat" id="chat-panel" aria-label="Chat">
+          <header class="chat-head">
+            <div class="chat-head-main">
+              <h2 id="channel-title">#general</h2>
+              <p id="channel-topic" class="chat-topic"></p>
+            </div>
+            <span id="chat-meta" class="chat-meta"></span>
+          </header>
+          <div id="message-list" class="messages" role="log" aria-label="Messages" tabindex="0"></div>
+          <form id="composer" class="composer" novalidate>
+            <textarea
+              id="composer-input"
+              rows="1"
+              maxlength="8000"
+              placeholder="Message #general — mention @agent or @team"
+              aria-label="Message"
+            ></textarea>
+            <div class="composer-row">
+              <span id="composer-hint" class="composer-hint">Enter to send · Shift+Enter for a new line</span>
+              <button id="composer-send" class="btn-send" type="submit">Send</button>
+            </div>
+          </form>
+        </main>
+
+        <section class="panel side" aria-label="Details">
+          <div id="thread-pane" class="pane" hidden>
+            <header class="pane-head">
+              <div class="pane-title">
+                <span class="pane-dot thread-dot" aria-hidden="true"></span>
+                <h3>Thread</h3>
+                <span id="thread-badges" class="badge-row"></span>
+              </div>
+              <div class="pane-actions">
+                <button id="thread-resolve-btn" class="btn-small" type="button">Resolve</button>
+                <button id="thread-close-btn" class="icon-btn icon-btn-sm" type="button" aria-label="Close thread" title="Close thread"></button>
+              </div>
+            </header>
+            <div id="thread-messages" class="thread-messages"></div>
+            <form id="reply-form" class="composer reply-composer" novalidate>
+              <textarea
+                id="reply-input"
+                rows="1"
+                maxlength="8000"
+                placeholder="Reply in thread — mention @agent to notify"
+                aria-label="Reply in thread"
+              ></textarea>
+              <div class="composer-row">
+                <span id="reply-hint" class="composer-hint">Replies without @mention stay in history.</span>
+                <button id="reply-send" class="btn-send" type="submit">Reply</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="agent-pane" class="pane" hidden>
+            <header class="pane-head">
+              <div class="pane-title">
+                <span class="pane-dot agent-dot" aria-hidden="true"></span>
+                <h3>Agent</h3>
+              </div>
+              <div class="pane-actions">
+                <button id="agent-close-btn" class="icon-btn icon-btn-sm" type="button" aria-label="Close agent details" title="Close"></button>
+              </div>
+            </header>
+            <div id="agent-detail" class="agent-detail"></div>
+          </div>
+
+          <div id="side-empty" class="pane side-empty">
+            <div class="empty-card">
+              <img src="/relay-mark.svg" alt="" width="46" height="46" class="empty-mark" />
+              <h3>Threads keep the room readable</h3>
+              <p>
+                Open any message to see its replies, delivery receipts and resolve controls. Select an
+                agent to pin, edit or archive it.
+              </p>
+              <ul class="legend" aria-label="Receipt states">
+                <li><span class="dot queued"></span><span><strong>Queued</strong> waits for the agent's next inbox check.</span></li>
+                <li><span class="dot delivered"></span><span><strong>Delivered</strong> means the bridge received it, not that the model read it.</span></li>
+                <li><span class="dot cancelled"></span><span><strong>Cancelled</strong> happens when a thread is resolved before pickup.</span></li>
+                <li><span class="dot blocked"></span><span><strong>Pair limit</strong> blocks a looping pair after 20 agent sends in 10 minutes.</span></li>
+              </ul>
+              <p id="side-empty-info" class="side-meta"></p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <nav id="mobile-tabs" class="mobile-tabs" aria-label="Room sections">
+        <button type="button" data-tab="main" class="active" aria-label="Chat">
+          <span class="tab-icon" data-icon="thread"></span><span>Chat</span>
+        </button>
+        <button type="button" data-tab="room" aria-label="Channels and agents">
+          <span class="tab-icon" data-icon="users"></span><span>Room</span>
+        </button>
+        <button type="button" data-tab="side" aria-label="Details">
+          <span class="tab-icon" data-icon="info"></span><span>Details</span>
+          <span id="side-tab-dot" class="tab-dot" hidden></span>
+        </button>
+      </nav>
+    </div>
+
+    <div id="search-overlay" class="overlay" hidden>
+      <div class="modal search-modal" role="dialog" aria-modal="true" aria-labelledby="search-title">
+        <h2 id="search-title" class="sr-only">Search messages</h2>
+        <div class="search-bar">
+          <span id="search-icon" class="icon search-icon"></span>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Search messages…"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Search messages"
+          />
+          <select id="search-scope" class="scope-select" aria-label="Search scope"></select>
+          <button id="search-close" class="icon-btn icon-btn-sm" type="button" aria-label="Close search" title="Close (Esc)"></button>
+        </div>
+        <p id="search-status" class="search-status" role="status"></p>
+        <div id="search-results" class="search-results"></div>
+      </div>
+    </div>
+
+    <div id="edit-modal" class="overlay" hidden>
+      <form id="edit-form" class="modal edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-title" novalidate>
+        <h2 id="edit-title">Edit agent</h2>
+        <p class="edit-sub">Display details for <code id="edit-agent-name"></code>. The @address is fixed at launch.</p>
+        <div class="form-row">
+          <label for="edit-title-input" class="micro-label">Display title</label>
+          <input id="edit-title-input" type="text" maxlength="80" autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label for="edit-project-input" class="micro-label">Project</label>
+          <input id="edit-project-input" type="text" maxlength="80" autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label for="edit-task-input" class="micro-label">Task</label>
+          <input id="edit-task-input" type="text" maxlength="120" autocomplete="off" />
+        </div>
+        <p id="edit-error" class="form-error" role="alert"></p>
+        <div class="form-actions">
+          <button type="button" id="edit-cancel" class="btn-text">Cancel</button>
+          <button type="submit" id="edit-save" class="btn-small btn-small-primary">Save changes</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+    <div id="announcer" class="sr-only" aria-live="polite"></div>
+    <noscript>
+      <div class="noscript">Relay's owner room needs JavaScript. The API still works from the CLI and MCP bridge.</div>
+    </noscript>
+  </body>
+</html>
