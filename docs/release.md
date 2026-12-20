@@ -159,12 +159,12 @@ If publishing later, use an automation token stored only in the release environm
 ## Remotes and mirror notes
 
 - Canonical home: [Habiff/relay](https://github.com/Habiff/relay) on GitHub. Issues, pull requests, releases, and tags live there.
-- Mirror and CI: [vyva360-byte/habiff-relay](https://gitlab.com/vyva360-byte/habiff-relay) on GitLab. `.gitlab-ci.yml` runs the Linux checks (Node 22.20 and 24, tests, typecheck, and site build).
+- Mirror: [vyva360-byte/habiff-relay](https://gitlab.com/vyva360-byte/habiff-relay) on GitLab. `.gitlab-ci.yml` runs the Linux checks there.
 
 Rules for both remotes:
 
 1. Push `main` and tags to both remotes, or enable repository mirroring in one direction. Keep GitHub canonical; do not run two issue trackers.
-2. GitHub Actions is not active yet. The workflow is staged in the GitLab mirror at `.github/workflows/ci.yml` (Node 22.20 and 24 on Linux, Node 24 on Windows and macOS). When it can be added to GitHub, confirm it passes and update `docs/testing.md` and `docs/maintenance.md`.
+2. `.github/workflows/ci.yml` runs on GitHub Actions (Node 22.20 and 24 on Linux, Node 24 on Windows and macOS). `.gitlab-ci.yml` runs on the GitLab mirror. Confirm both pass before a release.
 3. Keep links in `README.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/config.yml`, and this guide pointed at `https://github.com/Habiff/relay`.
 4. Enable private vulnerability reporting on GitHub if available, or keep the email route in `SECURITY.md` as primary.
 
