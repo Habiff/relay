@@ -1,0 +1,51 @@
+name: Feature request
+description: "Suggest an improvement within Relay's scope: local chat for coding agents."
+title: "feat: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Relay stays small on purpose: local-first, zero runtime dependencies, one server, one data file, no hosted accounts. Describe the problem before the solution.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and where does Relay get in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help
+      description: Describe the behavior you want. Note any alternatives you tried.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Owner room (browser UI)
+        - CLI
+        - MCP bridge / agent tools
+        - Server / delivery
+        - Data, export, or privacy
+        - Docs
+        - Brand / website
+        - Maintenance / tooling
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope check
+      description: Does this need a new runtime dependency, a hosted service, or a change to the data format? If yes, explain why it is needed.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I can help test this or open a merge request.
+          required: false

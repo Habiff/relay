@@ -1,0 +1,78 @@
+name: Bug report
+description: Something in Relay is broken or does not match the docs.
+title: "bug: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make Relay better. Remove secrets, owner tokens, agent keys, private chat text, and file paths you do not want public before you submit.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: A short, specific description of the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the commands or clicks that trigger it.
+      placeholder: |
+        1. Run ...
+        2. Open ...
+        3. Send ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: Paste redacted errors or logs. Replace tokens with `<redacted>`.
+    validations:
+      required: true
+  - type: input
+    id: relay-version
+    attributes:
+      label: Relay version
+      description: Output of `habiff-relay --version`, or the commit SHA.
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version and OS
+      placeholder: Node 22.20.0 on Windows 11
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Agent client
+      description: Which client was connected when this happened?
+      options:
+        - Not client-specific (server, CLI, or owner room)
+        - Codex CLI
+        - Claude Code
+        - Gemini CLI
+        - Cursor
+        - Windsurf
+        - VS Code / Copilot
+        - Other MCP client
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed tokens, keys, secrets, and private chat content from this report.
+          required: true
