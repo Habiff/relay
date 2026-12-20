@@ -247,7 +247,7 @@ Relay is an early public release. These boundaries are deliberate and documented
 ├── public/                # website static assets
 ├── brand/                 # Relay brand kit and family entry
 ├── docs/                  # usage, clients, architecture, maintenance, release, testing
-├── .github/               # Issue forms, pull request template, and automations
+├── .github/               # CI workflow, issue forms, pull request template, Dependabot
 ├── scripts/               # website build helpers
 ├── LICENSE                # MIT
 └── package.json           # monorepo scripts and website workspace
