@@ -145,7 +145,7 @@ The workspace is one versioned JSON file: `relay-data.json` inside the Relay hom
 Copy this list into the monthly maintenance issue or your notes.
 
 - [ ] Read security mail and check for open private reports.
-- [ ] Triage all new issues and merge requests; remove stale `needs-info` items.
+- [ ] Triage all new issues and pull requests; remove stale `needs-info` items.
 - [ ] Confirm CI is green on `main` (GitHub Actions and GitLab CI).
 - [ ] Review and merge safe Dependabot updates; run `npm audit --omit=dev` and `npm audit`.
 - [ ] Run `npm ci && npm test && npm run typecheck && npm run build` from a clean checkout.
