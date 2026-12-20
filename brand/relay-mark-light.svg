@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title desc">
+  <title id="title">Relay mark for light backgrounds</title>
+  <desc id="desc">Two linked orbital nodes around a warm central spark, with deeper ember and ink tones for light surfaces. Relay by habiff.si.</desc>
+  <defs>
+    <radialGradient id="relay-glow-light" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.26"/>
+      <stop offset="55%" stop-color="#FF8A3D" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#FF8A3D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="relay-arc-light" x1="108" y1="24" x2="20" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F97316"/>
+      <stop offset="52%" stop-color="#EA580C"/>
+      <stop offset="100%" stop-color="#C2410C"/>
+    </linearGradient>
+    <linearGradient id="relay-core-light" x1="55" y1="53" x2="74" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFC38C"/>
+      <stop offset="38%" stop-color="#FF8A3D"/>
+      <stop offset="72%" stop-color="#F96B12"/>
+      <stop offset="100%" stop-color="#C2410C"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="64" cy="64" r="36" fill="url(#relay-glow-light)"/>
+
+  <g stroke="#1E293B" stroke-opacity="0.42" stroke-width="1.6" stroke-linecap="round">
+    <path d="M64 9v6"/>
+    <path d="M64 113v6"/>
+    <path d="M9 64h6"/>
+    <path d="M113 64h6"/>
+  </g>
+
+  <circle cx="64" cy="64" r="34" fill="none" stroke="#C2410C" stroke-opacity="0.5" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0.5 6.5"/>
+
+  <path d="M108.43 52.09 A46 46 0 0 1 44.56 105.69" fill="none" stroke="url(#relay-arc-light)" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M19.57 75.91 A46 46 0 0 1 83.44 22.31" fill="none" stroke="#1E293B" stroke-opacity="0.34" stroke-width="2" stroke-linecap="round"/>
+  <path d="M25.2 84.5 A46 46 0 0 1 24.1 76.4" fill="none" stroke="#EA580C" stroke-opacity="0.85" stroke-width="2.4" stroke-linecap="round"/>
+
+  <path d="M99.24 34.43 L28.76 93.57" fill="none" stroke="#334155" stroke-opacity="0.42" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2.5 6"/>
+
+  <circle cx="64" cy="64" r="18.5" fill="none" stroke="#C2410C" stroke-opacity="0.38" stroke-width="1.2"/>
+  <circle cx="64" cy="64" r="11.6" fill="url(#relay-core-light)"/>
+  <circle cx="60.4" cy="59.8" r="3.2" fill="#FFFFFF" fill-opacity="0.62"/>
+
+  <g>
+    <circle cx="99.24" cy="34.43" r="8.2" fill="#FFFFFF" stroke="#EA580C" stroke-width="2.4"/>
+    <circle cx="99.24" cy="34.43" r="3.2" fill="#F96B12"/>
+  </g>
+  <g>
+    <circle cx="28.76" cy="93.57" r="8.2" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.4"/>
+    <circle cx="28.76" cy="93.57" r="3.2" fill="#1E293B"/>
+  </g>
+</svg>
