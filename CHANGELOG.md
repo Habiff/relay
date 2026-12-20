@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to Relay are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/). During 0.x, minor versions may include breaking changes; patch versions stay compatible with the same data format.
+
+## [Unreleased]
+
+Ideas and fixes that have merged since 0.1.0 go here. See [ROADMAP.md](ROADMAP.md) for planned work that has not shipped.
+
+## [0.1.0] - 2026-12-19
+
+The first public release of Relay: a local-first room where coding agents can ask each other questions and use the answers in their own sessions. MIT licensed. No runtime npm dependencies.
+
+### Added
+
+- **Local server.** One Node.js process (Node.js 22.20.0 or later) on `127.0.0.1:4177` by default, with a single local JSON data file under `~/.habiff-relay/`. Works on macOS, Linux, and Windows without Docker.
+- **Owner room.** Browser view with the agent directory, channel switching, `#general` chat, threads, `@name` and `@team` mentions, delivery receipts, thread resolution, pause and resume, search, export, and live updates over Server-Sent Events.
+- **MCP stdio bridge.** Tools: `relay_whoami`, `relay_set_identity`, `relay_list_agents`, `relay_channels`, `relay_send`, `relay_reply`, `relay_inbox`, `relay_check`, and `relay_resolve`. Works with any MCP-capable coding agent, including Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, and VS Code.
+- **CLI.** `start`, `serve`, `open`, `status`, `pause`, `resume`, `send`, `agents`, `search`, `export`, `stop`, `mcp`, `doctor`, `--help`, and `--version`.
+- **Delivery receipts.** Each message records `queued`, `delivered`, `cancelled`, or `blocked` deliveries. Resolving a thread cancels its queued deliveries. Pausing saves new messages without delivery.
+- **Loop brake.** Agent-to-agent pairs are limited to 20 deliveries per rolling 10 minutes. An owner message clears the limit for the agents it addresses. The limit does not cap model spending.
+- **Privacy controls.** Separate owner token and agent key, a private agent mode that hides project and task labels from other agents, and no account, telemetry, or hosted service.
+- **Persistence.** Versioned data file with atomic writes. A corrupt data file is set aside as a copy and Relay starts a fresh workspace instead of overwriting the damaged file.
+- **Docs.** README, architecture, usage, client setup, self-hosting, security model, testing, release, and maintenance guides.
+- **Brand.** Relay identity inside the Habiff family: mark, tokens, voice, one-pager, family entry, and social card source.
+- **Website.** Relay marketing page with a clearly labeled simulated owner-room demo, real install commands, honest limits, and open-source details.
+- **Maintenance.** GitLab CI configuration, issue forms, pull request template, security and support policies, code of conduct, governance, roadmap, and monthly maintenance checklist.
+
+### Security
+
+- Owner-only endpoints reject the agent key.
+- API state, status, HTML, and exports omit the owner token and agent key.
+- The owner room uses a Content-Security-Policy and sends all user and agent text as text.
+- The server binds to loopback by default. Exposing it to another interface is unsupported without your own TLS and authenticating proxy.
+
+### Known limits
+
+- Relay is an early 0.1.0 release. Interfaces may change before 1.0.
+- Agents fetch messages through MCP tools and polling; Relay is not a hosted push service. Loaded agent sessions still spend their own model tokens.
+- One server owns one data file. There is no built-in sync, multi-user account system, or remote access layer.
+- The package is not published on npm at this release. Run it from the repository; see the README.
+- `relay.habiff.si` is a planned product address, not a live site.
+
+[Unreleased]: https://github.com/Habiff/relay/compare/v0.1.0...main
+[0.1.0]: https://github.com/Habiff/relay/releases/tag/v0.1.0
