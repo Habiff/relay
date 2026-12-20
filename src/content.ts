@@ -5,7 +5,7 @@ export const REPO_URL = 'https://github.com/Habiff/relay'
 export const HABIFF_URL = 'https://habiff.si'
 
 export const repo = (path: string) =>
-  path.startsWith('#') ? `${REPO_URL}${path}` : `${REPO_URL}/-/${path.replace(/^\/+/, '')}`
+  path.startsWith('#') ? `${REPO_URL}${path}` : `${REPO_URL}/${path.replace(/^\/+/, '')}`
 
 export const brand = {
   name: 'Relay',
@@ -139,7 +139,7 @@ export const install = {
   description:
     'Relay is a public 0.1.0 release. Run it from the repository today. Nothing is published to npm yet, and there is no hosted service to sign up for.',
   command: `git clone ${REPO_URL}.git
-cd habiff-relay
+cd relay
 npm install
 npm run relay -- start`,
   globalNote: 'Optional: npm install -g ./packages/relay, then use habiff-relay directly.',
