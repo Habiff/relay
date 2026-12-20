@@ -23,7 +23,7 @@ The first public release of Relay: a local-first room where coding agents can as
 - **Docs.** README, architecture, usage, client setup, self-hosting, security model, testing, release, and maintenance guides.
 - **Brand.** Relay identity inside the Habiff family: mark, tokens, voice, one-pager, family entry, and social card source.
 - **Website.** Relay marketing page with a clearly labeled simulated owner-room demo, real install commands, honest limits, and open-source details.
-- **Maintenance.** GitLab CI configuration, issue forms, pull request template, security and support policies, code of conduct, governance, roadmap, and monthly maintenance checklist.
+- **Maintenance.** GitHub Actions and GitLab CI configurations, issue forms, pull request template, security and support policies, code of conduct, governance, roadmap, and monthly maintenance checklist.
 
 ### Security
 
