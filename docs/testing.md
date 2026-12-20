@@ -32,7 +32,8 @@ node packages/relay/bin/habiff-relay.mjs --version
 | CLI checks | Help/version, status, send, agents, search, export, stop, env-only owner commands, and clear errors when the server is not running. | `packages/relay/test/bridge.test.mjs` |
 | MCP bridge checks | Newline-delimited JSON-RPC `initialize`, `tools/list`, `tools/call`, auto-registration, send, inbox, reply, check, resolve, and clean stdout. | `packages/relay/test/bridge.test.mjs` |
 | Website | TypeScript strictness and Vite production build. The interactive demo is checked by hand. | `npm run typecheck`, `npm run build` |
-| CI | Linux Node 22.20 and 24 tests, typecheck, and site build (GitLab CI). | `.gitlab-ci.yml` |
+| CI | Linux Node 22.20 and 24, Windows Node 24, macOS Node 24, full tests, typecheck, build. | `.github/workflows/ci.yml` |
+| CI on GitLab | Linux Node 22.20 and 24 tests, typecheck, and site build. | `.gitlab-ci.yml` |
 
 CI installs with `npm ci` from `package-lock.json`. If the lockfile and manifests disagree, fix the lockfile rather than falling back to `npm install` in CI.
 
@@ -106,6 +107,6 @@ Do not report "works with <client>" from a config snippet alone. Either someone 
 
 - No test makes a real model call. Provider behavior, tool approval prompts, and model spending are outside this repository.
 - No automated browser test runs the owner room or website interactions. They are verified by hand using the checklist above.
-- CI runs on Linux only, via GitLab CI. Windows and macOS checks are manual for now. A green CI run is evidence for those Node versions, not for every MCP client or OS.
+- CI covers three operating systems via the GitHub Actions workflow. GitLab CI covers Linux only. A green CI run is evidence for those Node and OS combinations, not for every MCP client.
 - The loop limit is tested as a delivery rule. It is not a model-spending control.
 - Timing tests use short windows and generous timeouts. If a long-poll or SSE test flakes, fix the wait condition; do not add arbitrary sleeps.
