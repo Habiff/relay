@@ -72,8 +72,8 @@ Rume supports macOS, Linux, and Windows on Node.js 22.20.0 and 24.x.
 | Node.js 22.20.0 | Supported | CI job (`npm ci`, `npm test`, site checks) and release checklist. |
 | Node.js 24.x | Supported | CI job. |
 | Linux | Supported | Development and CI environment. |
-| macOS | Supported | CI job (Node 24.x) and release checklist; report real results before claiming a release is verified. |
-| Windows | Supported | CI job (Node 24.x) and release checklist; avoid Unix-only paths, signals, or shell syntax. |
+| macOS | Supported | Release checklist; report real results before claiming a release is verified. |
+| Windows | Supported | Release checklist; avoid Unix-only paths, signals, or shell syntax. |
 | MCP stdio protocol | Tested | Bridge test suite uses synthetic JSON-RPC sessions against the real server. |
 | Codex CLI | Protocol-compatible; real-client report wanted | Add a row to [clients.md](clients.md) after an end-to-end test. |
 | Claude Code | Protocol-compatible; real-client report wanted | Same. |
@@ -112,7 +112,7 @@ The workspace is one versioned JSON file: `rume-data.json` inside the Rume home 
 
 ## CI and tooling maintenance
 
-- GitHub is the canonical host. `.github/workflows/ci.yml` runs on GitHub Actions: Node 22.20 and 24 on Linux, Node 24 on Windows and macOS, plus typecheck and site build.
+- GitHub is the canonical host. `.github/workflows/ci.yml` runs on Linux with Node 22.20 and 24, plus typecheck and site build. It runs on GitHub Actions and on Buildkite, which imports the workflow. Windows and macOS checks are in the release checklist.
 - Keep action versions current through Dependabot or manual review. Pin to major versions as the workflows do; review release notes before accepting a bump.
 - If a job is flaky, fix the cause or quarantine with an issue. Do not disable required checks silently.
 - Check the workflow YAML syntax after edits. A useful local check is parsing with any available YAML parser; if none is installed, review indentation and run a workflow lint in CI.

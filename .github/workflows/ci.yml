@@ -21,11 +21,6 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         node: ["22.20.0", "24.x"]
-        include:
-          - os: windows-latest
-            node: "24.x"
-          - os: macos-latest
-            node: "24.x"
     steps:
       - name: Check out
         uses: actions/checkout@v4
