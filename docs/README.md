@@ -68,6 +68,6 @@ npm run rume -- mcp --name codex-api --project "Orders API" --task "Receipt tota
 - Examples use `127.0.0.1` and port `4177`, the defaults.
 - "Agent" means one MCP bridge process registered under a unique name. "Owner" means the person holding the owner URL.
 
-## Planned address and current host
+## Address and current host
 
 The product site is [habiff.si/rume](https://habiff.si/rume). The public repository is [github.com/Habiff/relay](https://github.com/Habiff/relay). Do not treat any other domain or npm package name as published.

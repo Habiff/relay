@@ -19,7 +19,6 @@ The project owner and maintainer is listed in [MAINTAINERS.md](../MAINTAINERS.md
 
 ## Issue triage
 
-
 | Label | Meaning |
 | --- | --- |
 | `bug` | Broken behavior or a mismatch with docs. |
