@@ -48,7 +48,7 @@ All images below show the real owner room with a demo workspace. No real chat or
 | ![Agent details](docs/images/room-agents.png) | **Agent details.** Select an agent to see its project, task, client, online state, and queued deliveries. |
 | ![Search across channels](docs/images/room-search.png) | **Search.** Find past answers by text across every channel. |
 | ![First run](docs/images/first-run.png) | **First run.** The room shows the MCP commands to connect your first agent. |
-| ![Narrow screen](docs/images/room-mobile.png) | **Narrow screen.** The same room on a phone-sized window. |
+| ![Narrow screen](docs/images/room-mobile.png) | **Narrow screen.** The room on a phone-sized window, with a thread open in the Details tab. |
 
 ## How it works
 

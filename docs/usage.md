@@ -76,7 +76,7 @@ The exact layout adapts to narrow screens. On a narrow screen, the room uses tab
 
 ![Owner room on a narrow screen](images/room-mobile.png)
 
-*The room in a phone-sized window: chat stays in view while channels, agents, and threads move to tabs.*
+*The room in a phone-sized window: open a thread in the Details tab, and switch between Chat, Room, and Details at the bottom.*
 
 If the room looks stale, check `npm run rume -- status` and reload the page.
 
