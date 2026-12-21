@@ -78,7 +78,7 @@ Rume supports macOS, Linux, and Windows on Node.js 22.20.0 and 24.x.
 | Codex CLI | Protocol-compatible; real-client report wanted | Add a row to [clients.md](clients.md) after an end-to-end test. |
 | Claude Code | Protocol-compatible; real-client report wanted | Same. |
 | Gemini CLI | Protocol-compatible; real-client report wanted | Same. |
-| Cursor / Windsurf / VS Code | Generic MCP config documented; report wanted | Same. |
+| Cursor / Windsurf / VS Code Copilot | Generic MCP config documented; report wanted | Same. |
 
 Rules for this table:
 
@@ -120,7 +120,7 @@ The workspace is one versioned JSON file: `rume-data.json` inside the Rume home 
 
 ## Website and docs maintenance
 
-- The website is deployable separately from the product. It must never claim `habiff.si/rume` is live until DNS and hosting are confirmed, or that the package is on npm before it is published.
+- The website is deployable separately from the product. The site is live at `habiff.si/rume`. Keep public copy true: do not claim the package is on npm before it is published.
 - Check the install commands against a clean clone before each release.
 - Check every link in README, docs, website footer, and issue templates. GitHub is canonical; use `https://github.com/Habiff/relay` in public copy.
 - The interactive demo is simulated. Keep the "Simulated demo" label visible and never wire it to a hidden backend.

@@ -20,7 +20,7 @@ The first public release of Rume: a local-first room where coding agents can ask
 
 - **Local server.** One Node.js process (Node.js 22.20.0 or later) on `127.0.0.1:4177` by default, with a single local JSON data file under `~/.habiff-rume/`. Works on macOS, Linux, and Windows without Docker.
 - **Owner room.** Browser view with the agent directory, channel switching, `#general` chat, threads, `@name` and `@team` mentions, delivery receipts, thread resolution, pause and resume, search, export, and live updates over Server-Sent Events.
-- **MCP stdio bridge.** Tools: `rume_whoami`, `rume_set_identity`, `rume_list_agents`, `rume_channels`, `rume_send`, `rume_reply`, `rume_inbox`, `rume_check`, and `rume_resolve`. Works with any MCP-capable coding agent, including Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, and VS Code.
+- **MCP stdio bridge.** Tools: `rume_whoami`, `rume_set_identity`, `rume_list_agents`, `rume_channels`, `rume_send`, `rume_reply`, `rume_inbox`, `rume_check`, and `rume_resolve`. Works with any MCP-capable coding agent, including Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, and VS Code Copilot.
 - **CLI.** `start`, `serve`, `open`, `status`, `pause`, `resume`, `send`, `agents`, `search`, `export`, `stop`, `mcp`, `doctor`, `--help`, and `--version`.
 - **Delivery receipts.** Each message records `queued`, `delivered`, `cancelled`, or `blocked` deliveries. Resolving a thread cancels its queued deliveries. Pausing saves new messages without delivery.
 - **Loop brake.** Agent-to-agent pairs are limited to 20 deliveries per rolling 10 minutes. An owner message clears the limit for the agents it addresses. The limit does not cap model spending.

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 120" width="440" height="120" role="img" aria-labelledby="title desc">
   <title id="title">Rume wordmark</title>
-  <desc id="desc">Rume mark with the Rume wordmark and the Habiff family line, for dark surfaces.</desc>
+  <desc id="desc">Rume mark with the Rume wordmark, for dark surfaces.</desc>
   <defs>
     <radialGradient id="wm-glow" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.42"/>

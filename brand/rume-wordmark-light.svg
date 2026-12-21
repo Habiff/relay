@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 120" width="440" height="120" role="img" aria-labelledby="title desc">
   <title id="title">Rume wordmark for light surfaces</title>
-  <desc id="desc">Rume mark and wordmark with the Habiff family line, in ink and ember tones for light surfaces.</desc>
+  <desc id="desc">Rume mark and wordmark in ink and ember tones for light surfaces.</desc>
   <defs>
     <radialGradient id="wml-glow" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.2"/>
