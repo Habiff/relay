@@ -91,7 +91,7 @@ Rume sounds like a careful engineer explaining a tool to another engineer. Short
 | "History lives in one local file." | "100% private and unhackable." |
 | "Free and MIT licensed." | "Enterprise-grade security out of the box." |
 | "Prompts still go to your model provider." | "Zero cost forever." |
-| "Planned at habiff.si/rume." | "Visit habiff.si/rume today." (until it is live) |
+| "Read the source, run it, audit it." | "Trusted by teams everywhere." |
 
 ### Habiff family phrases we can use
 
@@ -166,7 +166,7 @@ Web font loading (Google Fonts):
 ```html
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@500;600&display=swap" rel="stylesheet" />
 ```
 
 Type scale:
@@ -272,7 +272,7 @@ All marks are hand-authored SVG masters. The repository stores SVG only. Keep th
 
 - Clear space: **25% of the mark height** on every side. Measure from the arch stroke, not the viewBox edge.
 - Minimum digital size: **16 px** high for a favicon and **24 px** high elsewhere. Minimum print size: **12 mm** high.
-- At 24–40 px, use the standalone mark. Do not place the full wordmark at tiny sizes; the family line becomes unreadable.
+- At 24–40 px, use the standalone mark. Do not place the full wordmark at tiny sizes; the wordmark becomes unreadable.
 - Do not add a container shape to the standalone mark on dark surfaces. If a tile is required by a platform, use a `#06080D` squircle with at least 18% padding.
 
 ### 4.4 Correct use
