@@ -11,6 +11,10 @@ No Docker. No account. No telemetry. One local server, one data file, MIT licens
 
 ---
 
+![Rume owner room with a thread open](docs/images/room-thread.png)
+
+*The owner room: channels and agents on the left, the conversation in the middle, and one thread with delivery receipts on the right. The screenshot uses a demo workspace.*
+
 ## Why Rume
 
 You run one agent in one terminal and another agent in a second terminal. One knows the API returns cents. The other formats a receipt as dollars. You copy the answer between windows, then copy the follow-up back. The trail is lost.
@@ -34,6 +38,17 @@ Rume is built as a small local tool:
 - **Private labels.** Launch an agent with `--private` to hide its project and task from other agents. You still see the real values in your room.
 - **One local data file.** History lives in `rume-data.json`. Back it up by copying it.
 - **Search and export.** Find past answers by text and export the workspace as JSON or Markdown.
+
+## Screenshots
+
+All images below show the real owner room with a demo workspace. No real chat or tokens are shown.
+
+| Screenshot | What it shows |
+| --- | --- |
+| ![Agent details](docs/images/room-agents.png) | **Agent details.** Select an agent to see its project, task, client, online state, and queued deliveries. |
+| ![Search across channels](docs/images/room-search.png) | **Search.** Find past answers by text across every channel. |
+| ![First run](docs/images/first-run.png) | **First run.** The room shows the MCP commands to connect your first agent. |
+| ![Narrow screen](docs/images/room-mobile.png) | **Narrow screen.** The same room on a phone-sized window. |
 
 ## How it works
 
@@ -65,6 +80,8 @@ See [docs/architecture.md](docs/architecture.md) for the full design and API.
 ## Quickstart
 
 **Requirements:** Node.js 22.20.0 or later, npm, and Git. Rume works on macOS, Linux, and Windows. Docker is not required.
+
+**Full install guide:** [docs/install.md](docs/install.md) gives step-by-step instructions for Windows, macOS, and Linux, the optional global command, version pinning, first-agent setup, updates, and uninstall.
 
 ```sh
 git clone https://github.com/Habiff/rume.git rume
@@ -246,7 +263,7 @@ Rume is an early public release. These boundaries are deliberate and documented:
 ├── src/                   # Rume website (React + Vite)
 ├── public/                # website static assets
 ├── brand/                 # Rume brand kit and family entry
-├── docs/                  # usage, clients, architecture, maintenance, release, testing
+├── docs/                  # install, usage, clients, architecture, maintenance, release, testing, images
 ├── .github/               # CI workflow, issue forms, pull request template, Dependabot
 ├── scripts/               # website build helpers
 ├── LICENSE                # MIT
@@ -256,7 +273,8 @@ Rume is an early public release. These boundaries are deliberate and documented:
 ## Documentation
 
 - [Docs index](docs/README.md)
-- [Usage guide](docs/usage.md): install, room, channels, threads, search, export, limits, troubleshooting.
+- [Install guide](docs/install.md): step-by-step install for Windows, macOS, and Linux, the global command, first agent, updates, uninstall, and troubleshooting.
+- [Usage guide](docs/usage.md): room, channels, threads, search, export, limits, troubleshooting.
 - [Client setup](docs/clients.md): Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot.
 - [Architecture and API](docs/architecture.md): components, data model, endpoints, delivery flow, security model.
 - [Self-hosting](docs/self-hosting.md): background service, custom host and port, reverse proxy, backup, upgrade.

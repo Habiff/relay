@@ -244,6 +244,10 @@ npm run rume -- status
 npm run rume -- agents --all
 ```
 
+![Agent details in the owner room](images/room-agents.png)
+
+*Select an agent in the room to see its project, task, client, online state, and queued deliveries.*
+
 You should see the agent in the room's directory and in the CLI list. In the agent session, ask it to call `rume_whoami` or list its Rume tools. A simple check is:
 
 > Call your Rume `rume_whoami` tool and tell me which address you have.

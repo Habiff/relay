@@ -126,6 +126,7 @@ The workspace is one versioned JSON file: `rume-data.json` inside the Rume home 
 - The interactive demo is simulated. Keep the "Simulated demo" label visible and never wire it to a hidden backend.
 - Keep the website free of fake testimonials, metrics, customer logos, uptime numbers, or certifications.
 - After a brand change in `brand/`, update the site mark and tokens together.
+- Keep the screenshots in `docs/images/` current. If the owner room changes, take new images from a demo workspace only, never from a real chat or config.
 
 ## Community maintenance
 

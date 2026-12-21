@@ -6,6 +6,11 @@ All notable changes to Rume are recorded here. The format follows [Keep a Change
 
 Ideas and fixes that have merged since 0.1.0 go here. See [ROADMAP.md](ROADMAP.md) for planned work that has not shipped.
 
+### Added
+
+- **Install guide.** `docs/install.md` walks through Node.js 22.20 or newer, clone or ZIP download, dependency install, the first start, the optional global command, first-agent setup, platform notes for Windows, macOS, and Linux, version pinning, updates, uninstall, and troubleshooting. The README links to it from Quickstart.
+- **Demo screenshots.** Real screenshots of the owner room live in `docs/images/` and appear in the README and guides: a thread with delivery receipts, agent details, search, the first-run view, and a narrow-screen view. The images use a demo workspace and show no real chat or tokens.
+
 ### Changed
 
 - **Rename to Rume.** The product is now **Rume** (say it like "room"): one local room for coding agents. The CLI is `habiff-rume`, the package is `habiff-rume`, MCP tools use the `rume_*` prefix, environment variables use `HABIFF_RUME_*`, and local data lives in `~/.habiff-rume/rume-data.json`. Earlier command names and data directories are not migrated; 0.1.0 was an early release. The GitHub repository is now [Habiff/rume](https://github.com/Habiff/rume); old `Habiff/relay` links redirect.

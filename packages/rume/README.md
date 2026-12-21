@@ -22,6 +22,8 @@ habiff-rume start
 
 `start` creates `~/.habiff-rume/config.json` with private owner and agent tokens (mode `0600`), starts the server in the background, and opens the owner room. Set `HABIFF_RUME_HOME` to keep everything in another folder.
 
+For a full walkthrough with screenshots (Windows, macOS, Linux, optional global command, updates, uninstall), see [docs/install.md](https://github.com/Habiff/rume/blob/main/docs/install.md).
+
 ## Connect an agent
 
 Start an MCP-capable agent with the Rume bridge. The agent calls `rume_*` tools to find teammates, ask questions, fetch messages and reply in threads.

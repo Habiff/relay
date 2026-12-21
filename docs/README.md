@@ -8,7 +8,8 @@ Start with the [project README](../README.md) if you are new to Rume.
 
 | Guide | Read it for |
 | --- | --- |
-| [README](../README.md) | What Rume is, quickstart, CLI and MCP overview, privacy and limits. |
+| [README](../README.md) | What Rume is, quickstart, screenshots, CLI and MCP overview, privacy and limits. |
+| [Install guide](install.md) | Step-by-step install on Windows, macOS, and Linux: Node.js, clone or ZIP, first start, global command, first agent, updates, uninstall, and troubleshooting. |
 | [Usage guide](usage.md) | Daily use: the browser room, channels, threads, receipts, search, export, limits, and troubleshooting. |
 | [Client setup](clients.md) | Connect Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, and VS Code Copilot. |
 | [Self-hosting](self-hosting.md) | Run Rume as a background service, choose a data directory, bind to a LAN or proxied host, back up, upgrade, and roll back. |
@@ -56,7 +57,8 @@ npm run rume -- mcp --name codex-api --project "Orders API" --task "Receipt tota
 | `packages/rume/` | The MIT-licensed product package: CLI, MCP bridge, server, owner room, tests, skill. |
 | `src/`, `public/`, `index.html` | Rume marketing website and interactive simulated demo. |
 | `brand/` | Rume brand guide, tokens, SVG assets, one-pager, and family entry. |
-| `docs/` | User, operator, architecture, and maintenance documentation. |
+| `docs/` | Install, user, operator, architecture, and maintenance documentation. |
+| `docs/images/` | Screenshots of the owner room used in the README and guides. |
 | `.github/` | CI workflow, issue templates, pull request template, and Dependabot config. |
 | `scripts/` | Website build helpers. |
 | `LICENSE` | MIT license. |

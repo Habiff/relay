@@ -38,6 +38,7 @@ Stop if any of these is true:
 - [ ] If the root package version tracks the product, update it too. Do not rename the package.
 - [ ] Update the compare and release links at the bottom of the changelog.
 - [ ] Check that docs, website copy, and the README match the release (install commands, supported Node version, limits, client table).
+- [ ] Check that screenshots in `docs/images/` match the current owner room and show only demo data.
 
 ### 3. Run local checks from a clean state
 
