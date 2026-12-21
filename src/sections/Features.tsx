@@ -64,7 +64,7 @@ export function Features() {
                     <div className="relative flex shrink-0 flex-wrap items-center gap-3">
                       <span className="glass-soft inline-flex items-center gap-2 rounded-full px-3.5 py-2 font-mono text-[10.5px] text-bone/85">
                         <GitFork className="size-3.5 text-solar-2" />
-                        Fork it. Ship it.
+                        Audit it. Run it.
                       </span>
                       <a
                         href={repo('blob/main/LICENSE')}
@@ -140,7 +140,7 @@ function ProcessVisual() {
 }
 
 function AgentsVisual() {
-  const clients = ['Codex CLI', 'Claude Code', 'Gemini CLI', 'Cursor', 'Windsurf', 'VS Code']
+  const clients = ['Codex CLI', 'Claude Code', 'Gemini CLI', 'Cursor', 'Windsurf', 'VS Code Copilot']
   return (
     <div className="absolute inset-0 flex items-center justify-center p-5">
       <div className="relative w-full max-w-[240px]">

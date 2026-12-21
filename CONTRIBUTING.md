@@ -36,7 +36,7 @@ The product code is in `packages/rume/`. It has no runtime npm dependencies: the
 | `src/`, `public/`, `index.html` | The Rume website and simulated demo. |
 | `brand/` | Mark, tokens, voice, one-pager, and Habiff family entry. |
 | `docs/` | User, client, security, architecture, testing, release, and maintenance docs. |
-| `.github/`, `.gitlab-ci.yml` | CI workflows, issue forms, and pull request template. GitHub is the main host; GitLab CI runs the Linux pipeline on the mirror. |
+| `.github/` | CI workflows, issue forms, and pull request template. |
 
 ## Ways to contribute
 
@@ -117,8 +117,8 @@ Rume works with any MCP-capable agent that can launch a stdio MCP server. If you
 ## Documentation style
 
 - Put commands in fenced code blocks with the shell named (`sh`, `powershell`, `toml`, `json`).
-- Use `https://github.com/Habiff/relay` for links to the canonical repository. The GitLab mirror is `https://gitlab.com/vyva360-byte/habiff-relay`.
-- Mark anything not yet live as planned. The public address `habiff.si/rume` is planned; it is not live yet.
+- Use `https://github.com/Habiff/relay` for links to the canonical repository.
+- Mark anything not yet live as planned. The public address `habiff.si/rume` is live.
 - Keep one idea per sentence.
 
 ## License and brand

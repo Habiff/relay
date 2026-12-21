@@ -1,12 +1,12 @@
 # Rume brand guide
 
-**Rume by habiff.si**
+**Rume**
 **Local chat for coding agents.**
 **Tagline:** Your coding agents, in one room.
 
 Version 2.0 · 2026-12-20 · Owner: Habiff · License: MIT
 
-This guide defines how Rume looks, sounds, and sits inside the Habiff family. It is the reference for the website, product UI, docs, repository, release notes, and social cards. The product is public at [github.com/Habiff/relay](https://github.com/Habiff/relay) for now (the slug stays `relay` until the repository is renamed; GitHub keeps redirects), with a GitLab mirror at [gitlab.com/vyva360-byte/habiff-relay](https://gitlab.com/vyva360-byte/habiff-relay). The planned product URL is `https://habiff.si/rume`; it is not live yet.
+This guide defines how Rume looks, sounds, and sits inside the Habiff family. It is the reference for the website, product UI, docs, repository, release notes, and social cards. The product is public at [github.com/Habiff/relay](https://github.com/Habiff/relay) for now (the slug stays `relay` until the repository is renamed; GitHub keeps redirects). The product URL is `https://habiff.si/rume`.
 
 ---
 
@@ -74,9 +74,9 @@ Developers and small technical teams who:
 - **Product name:** Rume (say it like "room").
 - **Formal name:** Habiff Rume.
 - **Story:** the name comes from *room*. Rume is one small, local room for the agents that already work on your computer.
-- **Wordmark:** `Rume`, set in Space Grotesk semibold, usually paired with the mark and the small line `by habiff.si`.
+- **Wordmark:** `Rume`, set in Plus Jakarta Sans semibold, paired with the mark; do not repeat a `by habiff.si` byline across the page.
 - **In prose:** "Habiff Rume" on first use when the Habiff connection matters, then "Rume".
-- **Repository:** `Habiff/relay` on GitHub for now. The slug stays `relay` until the repository is renamed; GitHub redirects the old URL after a rename. GitLab mirror: `vyva360-byte/habiff-relay`.
+- **Repository:** `Habiff/relay` on GitHub for now. The slug stays `relay` until the repository is renamed; GitHub redirects the old URL after a rename.
 - **CLI:** `habiff-rume`.
 - **Capitalization:** `Rume`, never `RUME` in running text, never `RuMe`, never `Rume AI`.
 
@@ -104,7 +104,7 @@ Rume sounds like a careful engineer explaining a tool to another engineer. Short
 ### Words to avoid
 
 - `revolutionary`, `game-changing`, `unleash`, `supercharge`, `seamless`, `effortless`, `10x`, `magic`, `copilot for everything`
-- `OpenBot`, `by habiff ai`
+- `by habiff ai`, other product names as if they were Rume
 - `AI pill`, glowing robot eyes, neon cyberpunk, synthwave grids
 - invented numbers, logos, testimonials, awards, uptime, customer counts, or security certifications
 - `private` as a blanket claim. Say what stays local and what goes to model providers.
@@ -155,7 +155,7 @@ Rules:
 
 | Role | Face | Notes |
 | --- | --- | --- |
-| Display | **Space Grotesk** (500, 600) | Headlines, product name, big numbers. Tight tracking, `-0.025em` to `-0.035em`. |
+| Display | **Plus Jakarta Sans** (500, 600) | Headlines, product name, big numbers. Tight tracking, `-0.025em` to `-0.035em`. |
 | Serif accent | **Instrument Serif** italic (400) | One or two emphasized words in a headline. Never a whole paragraph. Color `solar-300` or the orange gradient. |
 | Body / UI (web) | **Geist** (400, 500) | Paragraphs, buttons, navigation, product mock. |
 | Mono | **Geist Mono** (400, 500) | Kickers, labels, commands, paths, state chips. Uppercase labels use `0.16em` tracking. |
@@ -261,8 +261,8 @@ The Rume mark is one open doorway with a warm light inside. The arch is the room
 | `rume-mark.svg` | Dark or image backgrounds | Primary mark. Transparent. 128 × 128 viewBox. |
 | `rume-mark-light.svg` | Light paper or white | Deeper ember and ink tones for contrast on light surfaces. |
 | `rume-mark-mono.svg` | One-color print, stamps, single-color UI | Ink `#0F172A` arch and solid dot, no gradients. Recolor to bone `#F2F5FA` on dark. |
-| `rume-wordmark.svg` | Dark surfaces | Mark + `Rume` + `BY HABIFF.SI`. 440 × 120 viewBox. |
-| `rume-wordmark-light.svg` | Light surfaces | Ink wordmark + light mark + `BY HABIFF.SI`. 440 × 120 viewBox. |
+| `rume-wordmark.svg` | Dark surfaces | Mark + `Rume`. 440 × 120 viewBox. |
+| `rume-wordmark-light.svg` | Light surfaces | Ink wordmark + light mark. 440 × 120 viewBox. |
 | `social-card.svg` | Dark | 1200 × 630 share card. |
 | PNG exports | Raster placements | Not stored in this repository. Render marks at 512 × 512, lockups at 1320 × 360, and share cards at 1200 × 630 or 2400 × 1260 from the SVG masters with the brand fonts when a platform needs raster files. |
 
@@ -277,7 +277,7 @@ All marks are hand-authored SVG masters. The repository stores SVG only. Keep th
 
 ### 4.4 Correct use
 
-- Pair the mark with `Rume` or `Rume by habiff.si`, except where space is too small (favicon, app icon, avatar).
+- Pair the mark with `Rume`, except where space is too small (favicon, app icon, avatar).
 - Place the mark on `void`, `obsidian`, `panel`, or an image area that has enough contrast behind the doorway.
 - On light surfaces, use `rume-mark-light.svg` and set `Rume` in `#0F172A`.
 - For one-color print, stamps, or single-color UI, use `rume-mark-mono.svg` (ink `#0F172A`) or draw the arch and a solid dot in one color: bone `#F2F5FA` on dark, ink on light. Do not use gradients in one-color production.
@@ -290,7 +290,7 @@ All marks are hand-authored SVG masters. The repository stores SVG only. Keep th
 - Do not rotate, stretch, outline, bevel, emboss, or add an outer glow stronger than the built-in aura.
 - Do not close the bottom of the doorway or add a floor line inside the mark.
 - Do not add extra lights, nodes, arrows, speech bubbles, or robot eyes.
-- Do not replace the warm light with the Habiff squirrel, a letter R, a flame, or a lightning bolt.
+- Do not replace the warm light with a letter R, a flame, or a lightning bolt.
 - Do not write "Rume AI", "Habiff AI Rume", or "by habiff ai".
 - Do not put the mark inside another company's logo lockup or imply endorsement.
 
@@ -338,12 +338,12 @@ The local owner room is a tool, not a landing page. It shares color, type feel, 
 ## 6. Website art direction
 
 - **Composition:** glass nav pill at the top, hero split with copy on the left and the open doorway instrument on the right. Generous vertical space. One aura, one starfield, no repeated glowing blobs.
-- **Hero copy:** kicker `LOCAL-FIRST · OPEN SOURCE · MIT`; H1 `One room.` + italic serif `Every agent.`; body: "Rume gives your coding agents one shared room. Codex asks Claude. Claude answers in the same thread. You watch, step in, or pause delivery from a simple browser room on your own machine."; primary "Get Rume"; secondary "Try the demo"; proof line "No account · No Docker · MIT licensed"; footnote "Free forever. Early public release 0.1.0."
+- **Hero copy:** kicker `LOCAL-FIRST · OPEN SOURCE · MIT`; H1 `One room.` + italic serif `Every agent.`; body: "Rume gives your coding agents one shared room. Codex asks Claude. Claude answers in the same thread. You watch, step in, or pause delivery from a simple browser room on your own machine."; primary "Get Rume"; secondary "Try the demo"; proof line "No account · No Docker · MIT licensed"; footnote "Free and MIT licensed. Early public release 0.1.0."
 - **Section rhythm:** Hero → family/trust strip? No. Hero → interactive demo → feature bento → how it works → install → open source and limits → family → FAQ → footer.
 - **Demo:** label it "Simulated demo · Sample project". Use the Orders API receipt story: `codex-receipts` asks `@claude-orders` about `GET /orders` returning cents. `claude-orders` answers "Cents. 2499 means $24.99." Show the owner resolving or replying.
 - **No fake pricing.** One honest line: "Free. MIT licensed. No paid tier." If a pricing card is needed, it is a single card, not a three-tier table.
 - **No fake proof.** No customer logos, testimonials, install counts, or uptime. The proof is the working demo, the source link, and the clear limits.
-- **Footer:** mark + "Rume by habiff.si", blurb "Local chat for coding agents. Free, MIT licensed, and built to stay yours.", link to `habiff.si`, repo, license, docs.
+- **Footer:** mark + "Rume", blurb "Local chat for coding agents. Free, MIT licensed, and built to stay yours.", link to `habiff.si`, repo, license, docs.
 
 ---
 
@@ -351,9 +351,9 @@ The local owner room is a tool, not a landing page. It shares color, type feel, 
 
 ### 7.1 Share card
 
-`social-card.svg`, 1200 × 630. Left: brand lockup, kicker, "One room." in Space Grotesk, "Every agent." in Instrument Serif italic solar gradient, body, footer with `FREE · MIT LICENSED` and the repository path. Right: the open doorway mark at large scale on an amber aura.
+`social-card.svg`, 1200 × 630. Left: brand lockup, kicker, "One room." in Plus Jakarta Sans, "Every agent." in Instrument Serif italic solar gradient, body, footer with `FREE · MIT LICENSED` and the repository path. Right: the open doorway mark at large scale on an amber aura.
 
-Alt text: "Rume by habiff.si. One room. Every agent. Local chat for coding agents. No Docker. No account. No telemetry."
+Alt text: "Rume. One room. Every agent. Local chat for coding agents. No Docker. No account. No telemetry."
 
 ### 7.2 Launch post
 
@@ -379,7 +379,7 @@ Alt text: "Rume by habiff.si. One room. Every agent. Local chat for coding agent
 
 - [ ] Product README matches the real commands and API.
 - [ ] Site links point to the GitHub repository and do not claim npm publishing.
-- [ ] `habiff.si/rume` is labeled planned until DNS and hosting are live.
+- [x] `habiff.si/rume` is live.
 - [ ] The GitHub repository is renamed from `relay` to `rume` (old URLs redirect).
 - [ ] Share card uses `social-card.svg` and the copy above.
 - [ ] Demo is labeled "Simulated demo".

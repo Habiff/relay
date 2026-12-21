@@ -14,7 +14,6 @@ The product version lives in `packages/rume/package.json`. The root website pack
 
 ## Before you start
 
-You need push access to [Habiff/relay](https://github.com/Habiff/relay) and its GitLab mirror, and the ability to create tags and releases. No npm account is needed for a repository release. If a release publishes to npm, that is a separate, explicit step and needs the owner's approval.
 
 Stop if any of these is true:
 
@@ -109,7 +108,7 @@ If the lockfile did not change, leave it out of the commit. If GPG/SSH signing i
 - [ ] Run `npm ci`, `npm test`, `npm run typecheck`, and `npm run build` on the tag.
 - [ ] Run the smoke test from step 4 on the tag.
 - [ ] Open the public repository and confirm the MIT license, README, and release notes show.
-- [ ] Open the website (preview URL or live URL, whichever is current) and confirm the install commands match the tag.
+- [ ] Open https://habiff.si/rume and confirm the install commands match the tag.
 - [ ] Confirm the compatibility table only claims what was tested.
 
 ### 8. Close out
@@ -160,12 +159,10 @@ If publishing later, use an automation token stored only in the release environm
 ## Remotes and mirror notes
 
 - Canonical home: [Habiff/relay](https://github.com/Habiff/relay) on GitHub. Issues, pull requests, releases, and tags live there.
-- Mirror: [vyva360-byte/habiff-relay](https://gitlab.com/vyva360-byte/habiff-relay) on GitLab. `.gitlab-ci.yml` runs the Linux checks there.
 
 Rules for both remotes:
 
 1. Push `main` and tags to both remotes, or enable repository mirroring in one direction. Keep GitHub canonical; do not run two issue trackers.
-2. `.github/workflows/ci.yml` runs on GitHub Actions (Node 22.20 and 24 on Linux, Node 24 on Windows and macOS). `.gitlab-ci.yml` runs on the GitLab mirror. Confirm both pass before a release.
 3. Keep links in `README.md`, `.github/ISSUE_TEMPLATE/config.yml`, and this guide pointed at `https://github.com/Habiff/relay`.
 4. Enable private vulnerability reporting on GitHub if available, or keep the email route in `SECURITY.md` as primary.
 

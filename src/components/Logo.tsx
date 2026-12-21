@@ -35,15 +35,12 @@ export function RumeMark({ className }: { className?: string }) {
   )
 }
 
-export function Logo({ className, showParent = true }: { className?: string; showParent?: boolean }) {
+export function Logo({ className }: { className?: string }) {
   return (
-    <a href="#top" className={cx('group inline-flex items-center gap-2.5', className)} aria-label="Rume by habiff.si — back to top">
+    <a href="#top" className={cx('group inline-flex items-center gap-2.5', className)} aria-label="Rume — back to top">
       <RumeMark className="size-8 transition-transform duration-500 group-hover:-translate-y-0.5" />
       <span className="flex items-baseline gap-2 leading-none">
         <span className="font-display text-[17px] font-semibold tracking-[-0.03em] text-bone">{brand.name}</span>
-        {showParent && (
-          <span className="hidden text-[10px] font-normal tracking-[-0.01em] text-steel/80 sm:inline">by habiff.si</span>
-        )}
       </span>
     </a>
   )

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 120" width="440" height="120" role="img" aria-labelledby="title desc">
   <title id="title">Rume wordmark for light surfaces</title>
-  <desc id="desc">Rume mark and wordmark with the by habiff.si family line, in ink and ember tones for light surfaces.</desc>
+  <desc id="desc">Rume mark and wordmark with the Habiff family line, in ink and ember tones for light surfaces.</desc>
   <defs>
     <radialGradient id="wml-glow" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.2"/>
@@ -27,6 +27,5 @@
     <circle cx="59.5" cy="75.5" r="3.4" fill="#FFFFFF" fill-opacity="0.55"/>
   </g>
 
-  <text x="122" y="74" fill="#0F172A" font-family="'Space Grotesk','Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="60" font-weight="600" letter-spacing="-2.2">Rume</text>
-  <text x="125" y="97" fill="#475569" font-family="'Geist Mono','SFMono-Regular',Consolas,'Liberation Mono',monospace" font-size="12.5" letter-spacing="1.8">BY HABIFF.SI</text>
+  <text x="122" y="74" fill="#0F172A" font-family="'Plus Jakarta Sans','Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="60" font-weight="600" letter-spacing="-2.2">Rume</text>
 </svg>

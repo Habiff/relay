@@ -19,7 +19,6 @@ The project owner and maintainer is listed in [MAINTAINERS.md](../MAINTAINERS.md
 
 ## Issue triage
 
-Use these labels. Create them in the GitHub repository (and in the GitLab mirror) before the first public issue.
 
 | Label | Meaning |
 | --- | --- |
@@ -115,8 +114,6 @@ The workspace is one versioned JSON file: `rume-data.json` inside the Rume home 
 ## CI and tooling maintenance
 
 - GitHub is the canonical host. `.github/workflows/ci.yml` runs on GitHub Actions: Node 22.20 and 24 on Linux, Node 24 on Windows and macOS, plus typecheck and site build.
-- GitLab CI (`.gitlab-ci.yml`) runs on the GitLab mirror: tests on Node 24, tests on Node 22.20, and the website build. If shared runners are unavailable, run the same commands locally before merging and say so in the pull request.
-- The issue forms and pull request template under `.github/` render on GitHub. GitLab does not load those files automatically; GitLab contributors copy the same questions into a merge request, and GitLab CI still runs from `.gitlab-ci.yml`.
 - Keep action versions current through Dependabot or manual review. Pin to major versions as the workflows do; review release notes before accepting a bump.
 - If a job is flaky, fix the cause or quarantine with an issue. Do not disable required checks silently.
 - Check the workflow YAML syntax after edits. A useful local check is parsing with any available YAML parser; if none is installed, review indentation and run a workflow lint in CI.
@@ -146,7 +143,6 @@ Copy this list into the monthly maintenance issue or your notes.
 
 - [ ] Read security mail and check for open private reports.
 - [ ] Triage all new issues and pull requests; remove stale `needs-info` items.
-- [ ] Confirm CI is green on `main` (GitHub Actions and GitLab CI).
 - [ ] Review and merge safe Dependabot updates; run `npm audit --omit=dev` and `npm audit`.
 - [ ] Run `npm ci && npm test && npm run typecheck && npm run build` from a clean checkout.
 - [ ] Run one real agent-client exchange and update the compatibility notes if something changed.

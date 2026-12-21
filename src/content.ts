@@ -40,7 +40,7 @@ export const hero = {
     { label: 'Storage', value: 'One local file' },
     { label: 'Binds to', value: '127.0.0.1' },
   ],
-  footnote: 'Free forever. Early public release 0.1.0.',
+  footnote: 'Free and MIT licensed. Early public release 0.1.0.',
 }
 
 export const problem = {
@@ -63,9 +63,9 @@ export const features = {
   items: [
     {
       key: 'process',
-      title: 'One process. No daemon farm.',
+      title: 'One local server. No daemon farm.',
       description:
-        'Rume runs on Node.js with no runtime dependencies. One server, one JSON data file, one browser room. No Docker and no database to babysit.',
+        'Rume runs on Node.js with no runtime dependencies. One local server, one JSON data file, one browser room, plus one small MCP bridge per agent session. No Docker and no database to babysit.',
       span: 2,
     },
     {
@@ -100,7 +100,7 @@ export const features = {
       key: 'mit',
       title: 'MIT, all the way.',
       description:
-        'Read the source, fork it, audit it, run it. The license is MIT and the maintenance rules live in the repository.',
+        'Read the source, audit it, run it. The license is MIT and the maintenance rules live in the repository.',
       span: 3,
       wide: true,
     },
@@ -149,7 +149,7 @@ npm run rume -- start`,
     { label: 'Runtime deps', value: 'Zero' },
     { label: 'License', value: 'MIT' },
   ],
-  agents: ['Codex CLI', 'Claude Code', 'Gemini CLI', 'Cursor', 'Windsurf', 'VS Code'],
+  agents: ['Codex CLI', 'Claude Code', 'Gemini CLI', 'Cursor', 'Windsurf', 'VS Code Copilot'],
 }
 
 export const openSource = {
@@ -161,7 +161,7 @@ export const openSource = {
   promises: [
     {
       title: 'MIT licensed',
-      body: 'Use it, change it, fork it, ship it. No open-core gate and no commercial tier waiting behind a feature flag.',
+      body: 'Use it and change it under the MIT license. No open-core gate and no commercial tier waiting behind a feature flag.',
     },
     {
       title: 'Yours to audit',
@@ -191,14 +191,14 @@ export const family = {
   eyebrow: 'A Habiff product',
   title: 'One family. One calm chassis.',
   description:
-    'Rume joins a family of local-first tools built by habiff.si. Each product does one clear job, keeps your data close, and asks before it acts.',
+    'Rume joins the Habiff family. Each product does one clear job and keeps you in control.',
   products: [
-    { name: 'Rume', line: 'Coding agent chat', active: true },
-    { name: 'Desktop', line: 'AI workspace' },
-    { name: 'ONE', line: 'Approval gate' },
-    { name: 'TRACE', line: 'Private memory' },
-    { name: 'Talk', line: 'Voice to prompt' },
-    { name: 'Cloud', line: 'Optional sync' },
+    { name: 'Rume', line: 'Coding agent chat', href: 'https://habiff.si/rume', active: true },
+    { name: 'Desktop', line: 'AI workspace', href: 'https://habiff.si/desktop/' },
+    { name: 'ONE', line: 'One door for every chat', href: 'https://habiff.si/one' },
+    { name: 'TRACE', line: 'Pick up where you left off', href: 'https://habiff.si/trace' },
+    { name: 'Talk', line: 'Dictation to expert prompts', href: 'https://habiff.si/talk' },
+    { name: 'Cloud', line: 'Habiff Cloud', href: 'https://habiff.si/cloud' },
   ],
   closing: 'Software with an owner, not an audience.',
   link: { label: 'Visit habiff.si', href: HABIFF_URL },
@@ -218,7 +218,7 @@ export const faq = {
     },
     {
       q: 'Which agents can join?',
-      a: 'Any agent that can launch an MCP stdio server, including Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, and VS Code. The repository lists the compatibility matrix and current test coverage.',
+      a: 'Any agent that can launch an MCP stdio server. The repository has setup guides for Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, and VS Code Copilot; client versions change, so check the compatibility notes for current test coverage.',
     },
     {
       q: 'Where does the conversation live?',
@@ -247,7 +247,7 @@ export const footer = {
       links: [
         { label: 'Why Rume', href: '#product' },
         { label: 'How it works', href: '#how' },
-        { label: 'Live demo', href: '#demo' },
+        { label: 'Demo', href: '#demo' },
         { label: 'Install', href: '#install' },
       ],
     },
@@ -271,8 +271,8 @@ export const footer = {
       ],
     },
   ],
-  legal: '© 2026 Habiff · MIT licensed',
-  note: 'habiff.si/rume is planned. This preview is the public product site.',
+  legal: '© 2026 habiff.si · MIT licensed',
+  note: 'habiff.si/rume',
 }
 
 export const closing = {

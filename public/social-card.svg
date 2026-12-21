@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-labelledby="title desc">
+  <title id="title">Rume — One room. Every agent.</title>
+  <desc id="desc">Dark social card for Rume. One room. Every agent. Local chat for coding agents. Open source, MIT licensed.</desc>
+  <defs>
+    <linearGradient id="card-bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#080C15"/>
+      <stop offset="52%" stop-color="#06080D"/>
+      <stop offset="100%" stop-color="#0B0806"/>
+    </linearGradient>
+    <radialGradient id="card-aura" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(900 330) rotate(90) scale(380 500)">
+      <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.38"/>
+      <stop offset="36%" stop-color="#F96B12" stop-opacity="0.15"/>
+      <stop offset="68%" stop-color="#F96B12" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#F96B12" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="card-warm-floor" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(160 660) rotate(-22) scale(560 300)">
+      <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#FF8A3D" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="card-core-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFB27A" stop-opacity="0.62"/>
+      <stop offset="45%" stop-color="#FF8A3D" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FF8A3D" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="card-core" cx="40%" cy="34%" r="78%">
+      <stop offset="0%" stop-color="#FFF6EC"/>
+      <stop offset="28%" stop-color="#FFD0A3"/>
+      <stop offset="62%" stop-color="#FF8A3D"/>
+      <stop offset="100%" stop-color="#F96B12"/>
+    </radialGradient>
+    <linearGradient id="card-arch" x1="900" y1="150" x2="900" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF7EF"/>
+      <stop offset="55%" stop-color="#F2F5FA"/>
+      <stop offset="100%" stop-color="#BFCBDB"/>
+    </linearGradient>
+    <linearGradient id="card-headline" x1="84" y1="340" x2="520" y2="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFB27A"/>
+      <stop offset="100%" stop-color="#FF8A3D"/>
+    </linearGradient>
+    <clipPath id="card-clip">
+      <rect width="1200" height="630" rx="0"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#card-clip)">
+    <rect width="1200" height="630" fill="url(#card-bg)"/>
+    <rect width="1200" height="630" fill="url(#card-aura)"/>
+    <rect width="1200" height="630" fill="url(#card-warm-floor)"/>
+
+    <!-- sparse starfield -->
+    <g fill="#F2F5FA">
+      <circle cx="42" cy="34" r="1.2" opacity="0.5"/>
+      <circle cx="118" cy="132" r="1" opacity="0.3"/>
+      <circle cx="196" cy="48" r="1.4" opacity="0.36"/>
+      <circle cx="316" cy="26" r="1" opacity="0.45"/>
+      <circle cx="468" cy="76" r="1.2" opacity="0.28"/>
+      <circle cx="598" cy="40" r="1" opacity="0.5"/>
+      <circle cx="692" cy="146" r="1.3" opacity="0.3"/>
+      <circle cx="742" cy="72" r="1" opacity="0.38"/>
+      <circle cx="1088" cy="72" r="1.2" opacity="0.42"/>
+      <circle cx="1152" cy="168" r="1" opacity="0.3"/>
+      <circle cx="1168" cy="332" r="1.2" opacity="0.42"/>
+      <circle cx="1122" cy="552" r="1.4" opacity="0.36"/>
+      <circle cx="984" cy="594" r="1" opacity="0.38"/>
+      <circle cx="708" cy="588" r="1.2" opacity="0.3"/>
+      <circle cx="544" cy="606" r="1" opacity="0.42"/>
+      <circle cx="406" cy="566" r="1.2" opacity="0.28"/>
+      <circle cx="56" cy="470" r="1" opacity="0.34"/>
+      <circle cx="146" cy="596" r="1.3" opacity="0.3"/>
+      <circle cx="648" cy="496" r="1" opacity="0.34"/>
+      <circle cx="24" cy="272" r="1" opacity="0.3"/>
+    </g>
+
+    <!-- rume doorway (right side) -->
+    <g>
+      <!-- one quiet guide ring -->
+      <circle cx="900" cy="318" r="252" fill="none" stroke="#F2F5FA" stroke-opacity="0.07" stroke-width="1.5"/>
+
+      <!-- warm light inside the doorway -->
+      <circle cx="900" cy="356" r="196" fill="url(#card-core-glow)" opacity="0.72"/>
+      <circle cx="900" cy="356" r="112" fill="none" stroke="#FFB27A" stroke-opacity="0.22" stroke-width="2"/>
+
+      <!-- open doorway -->
+      <path d="M752 492 V318 A148 148 0 0 1 1048 318 V492" fill="none" stroke="url(#card-arch)" stroke-width="18" stroke-linecap="round"/>
+      <!-- threshold -->
+      <line x1="808" y1="492" x2="992" y2="492" stroke="#F2F5FA" stroke-opacity="0.16" stroke-width="2.5" stroke-linecap="round"/>
+
+      <!-- warm light -->
+      <circle cx="900" cy="356" r="46" fill="url(#card-core)"/>
+      <circle cx="900" cy="356" r="46" fill="none" stroke="#FFF1E4" stroke-opacity="0.55" stroke-width="1.5"/>
+      <ellipse cx="883" cy="336" rx="14" ry="10" fill="#FFFFFF" fill-opacity="0.45"/>
+    </g>
+
+    <!-- left copy block -->
+    <g>
+      <!-- brand lockup -->
+      <g transform="translate(84 46) scale(0.38)">
+        <circle cx="64" cy="72" r="46" fill="url(#card-core-glow)"/>
+        <path d="M31 108 V64 A33 33 0 0 1 97 64 V108" fill="none" stroke="url(#card-arch)" stroke-width="9.5" stroke-linecap="round"/>
+        <circle cx="64" cy="80" r="13.5" fill="url(#card-core)"/>
+        <circle cx="64" cy="80" r="13.5" fill="none" stroke="#FFE8D4" stroke-opacity="0.5" stroke-width="1.4"/>
+        <circle cx="59.5" cy="75.5" r="3.4" fill="#FFFFFF" fill-opacity="0.55"/>
+      </g>
+      <text x="145" y="90" fill="#F2F5FA" font-family="'Plus Jakarta Sans','Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="28" font-weight="600" letter-spacing="-0.8">Rume</text>
+
+      <text x="84" y="178" fill="#FFB27A" font-family="'Geist Mono','SFMono-Regular',Consolas,monospace" font-size="13.5" letter-spacing="2.6">LOCAL-FIRST  ·  OPEN SOURCE  ·  MIT</text>
+
+      <text x="80" y="282" fill="#F2F5FA" font-family="'Plus Jakarta Sans','Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="88" font-weight="600" letter-spacing="-3.4">One room.</text>
+      <text x="82" y="378" fill="url(#card-headline)" font-family="'Instrument Serif',Georgia,'Times New Roman',serif" font-size="102" font-style="italic">Every agent.</text>
+
+      <text x="84" y="436" fill="#B6C2D3" font-family="'Geist','Inter','Segoe UI',Arial,sans-serif" font-size="23">Local chat for coding agents.</text>
+      <text x="84" y="470" fill="#94A3B8" font-family="'Geist','Inter','Segoe UI',Arial,sans-serif" font-size="19">No Docker. No account. No telemetry.</text>
+
+      <line x1="84" y1="528" x2="664" y2="528" stroke="#F2F5FA" stroke-opacity="0.14" stroke-width="1"/>
+      <text x="84" y="566" fill="#F2F5FA" fill-opacity="0.9" font-family="'Geist Mono','SFMono-Regular',Consolas,monospace" font-size="14">FREE · MIT LICENSED</text>
+      <text x="480" y="566" fill="#94A3B8" font-family="'Geist Mono','SFMono-Regular',Consolas,monospace" font-size="14">habiff.si/rume</text>
+    </g>
+  </g>
+</svg>

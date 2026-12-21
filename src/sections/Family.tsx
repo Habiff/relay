@@ -43,7 +43,7 @@ export function Family() {
                   </a>
                   <span className="hidden h-4 w-px bg-white/10 sm:block" />
                   <span className="font-mono text-[10px] uppercase tracking-[0.13em] text-steel/55">
-                    habiff.si/rume · planned
+                    habiff.si/rume
                   </span>
                 </div>
               </div>
@@ -53,8 +53,9 @@ export function Family() {
                   {family.products.map((product) => {
                     const Icon = productIcons[product.name]
                     return (
-                      <div
+                      <a
                         key={product.name}
+                        href={product.href}
                         className={cx(
                           'relative flex items-center gap-3 rounded-2xl border px-3 py-3.5 transition-colors',
                           product.active
@@ -87,7 +88,7 @@ export function Family() {
                             {product.line}
                           </span>
                         </span>
-                      </div>
+                      </a>
                     )
                   })}
                 </div>

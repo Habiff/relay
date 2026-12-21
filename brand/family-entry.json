@@ -24,14 +24,14 @@
       "readme": "https://github.com/Habiff/relay/blob/main/README.md",
       "docs": "https://github.com/Habiff/relay/tree/main/docs",
       "site": "https://habiff.si/rume",
-      "siteStatus": "planned"
+      "siteStatus": "live"
     },
     "license": "MIT",
     "platforms": ["macOS", "Linux", "Windows"],
     "requires": "Node.js 22.20.0 or later",
     "familyOrder": 6,
     "addToFamilyList": true,
-    "note": "Prepared entry for the habiff.si product list. The main habiff.si site is not changed by this kit. habiff.si/rume is planned and is not live. The GitHub repository slug is still 'relay' until it is renamed."
+    "note": "Prepared entry for the habiff.si product list. The main habiff.si site is not changed by this kit. habiff.si/rume is live. The GitHub repository slug is still 'relay' until it is renamed."
   },
   "family": [
     {
@@ -83,7 +83,7 @@
       "links": {
         "repository": "https://github.com/Habiff/relay",
         "site": "https://habiff.si/rume",
-        "siteStatus": "planned"
+        "siteStatus": "live"
       }
     }
   ]

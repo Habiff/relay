@@ -275,11 +275,11 @@ Security reports go through the private channel in [SECURITY.md](SECURITY.md). D
 
 ## Brand and family
 
-Rume is part of the Habiff family, alongside Desktop, ONE, TRACE, Talk, and Cloud. The name comes from *room*: one small, local room for your coding agents. The planned product address is `habiff.si/rume` (not live yet). The repository is live at `github.com/Habiff/relay` for now; the slug stays `relay` until it is renamed, and GitHub keeps redirects after a rename. There is also a GitLab mirror.
+Rume is part of the Habiff family, alongside Desktop, ONE, TRACE, Talk, and Cloud. The name comes from *room*: one small, local room for your coding agents. The product site is [habiff.si/rume](https://habiff.si/rume). The repository is at `github.com/Habiff/relay` for now; the slug stays `relay` until it is renamed, and GitHub keeps redirects after a rename.
 
 Rume follows the Habiff way of working: local-first tools, explicit permissions, honest boundaries, and software with an owner, not an audience. See the [brand guide](brand/BRAND.md) and [brand assets](brand/README.md).
 
-The Rume marketing website lives in this repository and builds with `npm run build`. Its planned address is `habiff.si/rume` (not live yet). The repository and its packaged docs are the current public source.
+The Rume marketing website lives in this repository and builds with `npm run build`. It is live at [habiff.si/rume](https://habiff.si/rume). The repository and its packaged docs are the current public source.
 
 ## License
 

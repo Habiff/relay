@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 120" width="440" height="120" role="img" aria-labelledby="title desc">
   <title id="title">Rume wordmark</title>
-  <desc id="desc">Rume mark with the Rume wordmark and the by habiff.si family line, for dark surfaces.</desc>
+  <desc id="desc">Rume mark with the Rume wordmark and the Habiff family line, for dark surfaces.</desc>
   <defs>
     <radialGradient id="wm-glow" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.42"/>
@@ -29,7 +29,6 @@
     <circle cx="59.5" cy="75.5" r="3.4" fill="#FFFFFF" fill-opacity="0.55"/>
   </g>
 
-  <!-- wordmark text: live text keeps the file small; Space Grotesk is the brand display face -->
-  <text x="122" y="74" fill="#F2F5FA" font-family="'Space Grotesk','Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="60" font-weight="600" letter-spacing="-2.2">Rume</text>
-  <text x="125" y="97" fill="#94A3B8" font-family="'Geist Mono','SFMono-Regular',Consolas,'Liberation Mono',monospace" font-size="12.5" letter-spacing="1.8">BY HABIFF.SI</text>
+  <!-- wordmark text: live text keeps the file small; Plus Jakarta Sans is the brand display face -->
+  <text x="122" y="74" fill="#F2F5FA" font-family="'Plus Jakarta Sans','Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="60" font-weight="600" letter-spacing="-2.2">Rume</text>
 </svg>

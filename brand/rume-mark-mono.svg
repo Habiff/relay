@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title desc">
   <title id="title">Rume mark, one-color</title>
-  <desc id="desc">One open doorway with a single light inside, drawn in ink. Rume by habiff.si.</desc>
+  <desc id="desc">One open doorway with a single light inside, drawn in ink. Rume.</desc>
   <path d="M31 108 V64 A33 33 0 0 1 97 64 V108" fill="none" stroke="#0F172A" stroke-width="9" stroke-linecap="round"/>
   <circle cx="64" cy="80" r="13.5" fill="#0F172A"/>
 </svg>

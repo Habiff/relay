@@ -33,7 +33,7 @@ Silence is not approval for a scope or license change. A maintainer may close a 
 
 ## Scope authority
 
-Rume stays inside one job: local chat for coding agents. Out of scope are hosted accounts, cloud sync, model routing, billing, task execution, and a plugin marketplace. If a change would need one of those, it belongs in a fork or a separate Habiff product, not in Rume. See [ROADMAP.md](ROADMAP.md).
+Rume stays inside one job: local chat for coding agents. Out of scope are hosted accounts, cloud sync, model routing, billing, task execution, and a plugin marketplace. If a change would need one of those, it belongs in a separate Habiff product, not in Rume. See [ROADMAP.md](ROADMAP.md).
 
 ## Becoming a maintainer
 
@@ -45,9 +45,9 @@ Contributors may be invited after they have:
 
 A maintainer can step down at any time. The owner may remove a maintainer for inactivity after a long period or for a Code of Conduct breach. Access to repository settings, release tags, and the support mailbox is limited to the people who need it.
 
-## Branches and forks
+## Branches
 
-`main` is the release branch. Short topic branches are encouraged. Forks are welcome. If you run a long-lived fork, rename it so users do not confuse it with the Habiff project, and keep the MIT notice.
+`main` is the release branch. Short topic branches are encouraged. The MIT license lets you build on Rume. If you ship a changed version, rename it so users do not confuse it with the Habiff project, and keep the MIT notice.
 
 ## Changes to this document
 

@@ -1,6 +1,6 @@
 # Rume brand kit
 
-**Rume by habiff.si** · Local chat for coding agents · [source](https://github.com/Habiff/relay)
+**Rume** · Local chat for coding agents · [source](https://github.com/Habiff/relay)
 
 This folder is the complete brand kit for Rume, the Habiff family product for coding-agent chat. Start with [BRAND.md](BRAND.md) for strategy, voice, color, type, mark usage, and launch rules. Use [tokens.json](tokens.json) for code. Use [one-pager.md](one-pager.md) for descriptions and launch copy.
 
@@ -26,8 +26,8 @@ This folder is the complete brand kit for Rume, the Habiff family product for co
 ### On a dark page
 
 ```html
-<a href="https://github.com/Habiff/relay" aria-label="Rume by habiff.si">
-  <img src="/brand/rume-wordmark.svg" alt="Rume by habiff.si" width="220" height="60" />
+<a href="https://github.com/Habiff/relay" aria-label="Rume">
+  <img src="/brand/rume-wordmark.svg" alt="Rume" width="220" height="60" />
 </a>
 ```
 
@@ -49,7 +49,7 @@ This folder is the complete brand kit for Rume, the Habiff family product for co
 <meta name="twitter:card" content="summary_large_image" />
 ```
 
-`habiff.si/rume` is the planned product URL. Replace the absolute URLs when the domain is live; do not publish those tags as live before then. Export `social-card.svg` to a 1200 × 630 PNG and host it at `/brand/social-card.png` when the domain is live; the repository stores SVG masters only.
+`habiff.si/rume` is live. The repository stores SVG masters only; export `social-card.svg` to a 1200 × 630 PNG when a platform needs raster.
 
 ### In code
 
@@ -65,16 +65,16 @@ const voidBg = tokens.color.base.void.$value     // "#06080D"
 - Bone `#F2F5FA` · Steel `#94A3B8` · Faint `#64748B`
 - Solar `#FF8A3D` · Solar 300 `#FFB27A` · Ember `#F96B12`
 - Live `#34D399` · Queued `#22D3EE` · Attention `#FBBF24` · Danger `#F87171` · Thread `#A78BFA`
-- Display: Space Grotesk · Serif accent: Instrument Serif italic · Body: Geist · Mono: Geist Mono
-- Family line: `Rume by habiff.si` · Descriptor: `Local chat for coding agents`
+- Display: Plus Jakarta Sans · Serif accent: Instrument Serif italic · Body: Geist · Mono: Geist Mono
+- Family line: `Habiff` · Descriptor: `Local chat for coding agents`
 
 ## Notes
 
 - The SVG files are hand-authored and are the masters. The repository stores SVG only. Render raster files from the masters with the brand fonts when a platform needs PNG: marks at 512 × 512, lockups at 1320 × 360, share card at 1200 × 630 or 2400 × 1260. If a master changes, re-export from the updated SVG.
-- The wordmark files use live text so they stay small and editable. Space Grotesk must be installed or loaded by the page for the exact wordmark shape; the fallback is a clean geometric sans. For print or a locked logo deck, outline the text in a design tool.
+- The wordmark files use live text so they stay small and editable. Plus Jakarta Sans must be installed or loaded by the page for the exact wordmark shape; the fallback is a clean geometric sans. For print or a locked logo deck, outline the text in a design tool.
 - `rume-mark.svg` and `rume-wordmark.svg` are made for dark surfaces. Use the `-light` files on paper or white. Use `rume-mark-mono.svg` (or a single bone `#F2F5FA` or ink `#0F172A` shape) when only one color is available.
 - The Rume mark is one open doorway with a single warm light inside. Keep the open bottom and the one light; do not close the doorway or add more lights.
-- `habiff.si/rume` is planned and is not live. The repository is live at [github.com/Habiff/relay](https://github.com/Habiff/relay) for now (the slug stays `relay` until it is renamed; GitHub redirects old links after a rename), with a GitLab mirror at [gitlab.com/vyva360-byte/habiff-relay](https://gitlab.com/vyva360-byte/habiff-relay).
+- `habiff.si/rume` is live. The repository is live at [github.com/Habiff/relay](https://github.com/Habiff/relay) for now (the slug stays `relay` until it is renamed; GitHub redirects old links after a rename).
 - `family-entry.json` prepares Rume's place in the Habiff product list. It does not change `habiff.si` and does not claim that the main site already lists Rume.
 
 ## License

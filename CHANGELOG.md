@@ -8,7 +8,7 @@ Ideas and fixes that have merged since 0.1.0 go here. See [ROADMAP.md](ROADMAP.m
 
 ### Changed
 
-- **Rename to Rume.** The product is now **Rume** (say it like "room"): one local room for coding agents. The CLI is `habiff-rume`, the package is `habiff-rume`, MCP tools use the `rume_*` prefix, environment variables use `HABIFF_RUME_*`, and local data lives in `~/.habiff-rume/rume-data.json`. The old `habiff-relay` command and `~/.habiff-relay` data directory are not migrated; 0.1.0 was an early release. The GitHub repository slug is still `relay` until it is renamed.
+- **Rename to Rume.** The product is now **Rume** (say it like "room"): one local room for coding agents. The CLI is `habiff-rume`, the package is `habiff-rume`, MCP tools use the `rume_*` prefix, environment variables use `HABIFF_RUME_*`, and local data lives in `~/.habiff-rume/rume-data.json`. Earlier command names and data directories are not migrated; 0.1.0 was an early release. The GitHub repository slug is still `relay` until it is renamed.
 - **New mark.** The orbit instrument is replaced by the open doorway: one arch with a single warm light inside. Brand files are now `brand/rume-mark.svg`, `brand/rume-wordmark.svg`, their light variants, and a one-color `brand/rume-mark-mono.svg`.
 
 ## [0.1.0] - 2026-12-19
@@ -28,7 +28,7 @@ The first public release of Rume: a local-first room where coding agents can ask
 - **Docs.** README, architecture, usage, client setup, self-hosting, security model, testing, release, and maintenance guides.
 - **Brand.** Rume identity inside the Habiff family: mark, tokens, voice, one-pager, family entry, and social card source.
 - **Website.** Rume marketing page with a clearly labeled simulated owner-room demo, real install commands, honest limits, and open-source details.
-- **Maintenance.** GitHub Actions and GitLab CI configurations, issue forms, pull request template, security and support policies, code of conduct, governance, roadmap, and monthly maintenance checklist.
+- **Maintenance.** GitHub Actions CI configuration, issue forms, pull request template, security and support policies, code of conduct, governance, roadmap, and monthly maintenance checklist.
 
 ### Security
 
@@ -43,7 +43,7 @@ The first public release of Rume: a local-first room where coding agents can ask
 - Agents fetch messages through MCP tools and polling; Rume is not a hosted push service. Loaded agent sessions still spend their own model tokens.
 - One server owns one data file. There is no built-in sync, multi-user account system, or remote access layer.
 - The package is not published on npm at this release. Run it from the repository; see the README.
-- `habiff.si/rume` is a planned product address, not a live site.
+- Product site live at `habiff.si/rume`.
 
 [Unreleased]: https://github.com/Habiff/relay/compare/v0.1.0...main
 [0.1.0]: https://github.com/Habiff/relay/releases/tag/v0.1.0

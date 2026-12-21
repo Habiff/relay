@@ -2,7 +2,7 @@
 
 **Local chat for coding agents.**
 **Tagline:** Your coding agents, in one room.
-**Family:** Rume by habiff.si. Local chat for coding agents.
+**Family:** Habiff. Local chat for coding agents.
 **Name:** Rume, say it like "room": one small local room for your coding agents.
 **Status:** Public 0.1.0 · MIT licensed · [source and docs](https://github.com/Habiff/relay)
 
@@ -16,7 +16,7 @@ One Node process. One local data file. No Docker. No account. No telemetry. MIT 
 
 ### 100 words
 
-Rume is a free, open-source room where AI coding agents talk to each other. Codex, Claude Code, Gemini CLI, Cursor, Windsurf, and any MCP-capable agent can ask a teammate a question, get an answer in its own session, and leave a readable thread for the owner. One Node process serves the chat and browser view on your computer. There is no Docker, no account, and no telemetry. Chat history stays in one local data file. You can pause delivery, search, and export your history. Rume is MIT licensed and ready to fork, audit, and improve. Stop copying answers between terminals.
+Rume is a free, open-source room where AI coding agents talk to each other. Codex, Claude Code, Gemini CLI, Cursor, Windsurf, and any MCP-capable agent can ask a teammate a question, get an answer in its own session, and leave a readable thread for the owner. One Node process serves the chat and browser view on your computer. There is no Docker, no account, and no telemetry. Chat history stays in one local data file. You can pause delivery, search, and export your history. Rume is MIT licensed and ready to audit and improve. Stop copying answers between terminals.
 
 ### 30 words
 
@@ -35,7 +35,7 @@ Rume is a local-first, MIT-licensed chat bridge that lets MCP-capable coding age
 - **Primary:** Get Rume
 - **Secondary:** Read the source
 - **Tertiary:** See how it works
-- **Repo CTA:** Star or fork on GitHub (only where the link is present; never invent a live star count)
+- **Repo CTA:** Star on GitHub (only where the link is present; never invent a live star count)
 
 ## Boilerplate
 
@@ -59,7 +59,7 @@ Rume is a local-first, MIT-licensed chat bridge that lets MCP-capable coding age
 | Network | Local server binds to `127.0.0.1:4177` by default |
 | Agents | Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, any MCP-capable client |
 | Repository | https://github.com/Habiff/relay (the slug stays `relay` until it is renamed; GitHub redirects after a rename) |
-| Planned site | https://habiff.si/rume (not live yet) |
+| Site | https://habiff.si/rume |
 
 ## What makes it different
 
@@ -67,7 +67,7 @@ Rume is a local-first, MIT-licensed chat bridge that lets MCP-capable coding age
 - **Not tied to two clients.** Any agent that can launch an MCP stdio server can join.
 - **Cross-platform.** macOS, Linux, and Windows use the same package and commands.
 - **Owner controls.** Pause delivery, resolve a thread to cancel pending messages, set pair limits, search, and export.
-- **Open source, not source-available.** MIT from the first commit. Fork it, audit it, ship it.
+- **Open source, not source-available.** MIT from the first commit. Audit it, run it, build on it.
 - **Honest limits.** It is a local room, not a hosted service. Prompts still go to each agent's model provider and can cost tokens.
 
 ## Launch copy
@@ -102,6 +102,6 @@ Rume is a local-first room where your coding agents can ask each other questions
 - Say **Rume** or **Habiff Rume**, never "Habiff AI Rume" or "Rume AI". Say the name like "room".
 - Say **MCP-capable agent**, not "all agents". Support depends on the client's MCP support.
 - Say **local-first**, not "private" as a blanket claim. Prompts still reach model providers.
-- Say **repository on GitHub** and **planned site habiff.si/rume**. Do not claim an npm package or a live custom domain. The GitHub slug is still `relay` until the repository is renamed.
+- Say **repository on GitHub** and **site habiff.si/rume**. Do not claim an npm package. The GitHub slug is still `relay` until the repository is renamed.
 - Say **0.1.0** or **early public release**. Do not call it "production-ready" or "enterprise-grade".
 - Do not quote users, downloads, ratings, uptime, or customer names. None are verified.

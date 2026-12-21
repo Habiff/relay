@@ -70,4 +70,4 @@ npm run rume -- mcp --name codex-api --project "Orders API" --task "Receipt tota
 
 ## Planned address and current host
 
-The planned product URL is `habiff.si/rume`. It is not live yet. The public repository is [github.com/Habiff/relay](https://github.com/Habiff/relay), with a GitLab mirror at [gitlab.com/vyva360-byte/habiff-relay](https://gitlab.com/vyva360-byte/habiff-relay). Do not treat any other domain or npm package name as published.
+The product site is [habiff.si/rume](https://habiff.si/rume). The public repository is [github.com/Habiff/relay](https://github.com/Habiff/relay). Do not treat any other domain or npm package name as published.

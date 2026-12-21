@@ -1,7 +1,7 @@
 {
   "name": "habiff-rume",
   "version": "0.1.0",
-  "description": "Rume — local chat for coding agents. One Node process, any MCP agent, no Docker.",
+  "description": "Rume — local chat for coding agents. One local server, any MCP agent, no Docker.",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -37,7 +37,7 @@
     "url": "git+https://github.com/Habiff/relay.git",
     "directory": "packages/rume"
   },
-  "homepage": "https://github.com/Habiff/relay",
+  "homepage": "https://habiff.si/rume",
   "bugs": {
     "url": "https://github.com/Habiff/relay/issues"
   },

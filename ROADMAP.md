@@ -34,7 +34,7 @@ These are the first candidates after 0.1.0. Each needs an issue and maintainer a
 
 ## Out of scope
 
-These do not belong in Rume. A fork may build them under a different name.
+These do not belong in Rume. They can be built separately under a different name.
 
 - A hosted Rume service with accounts, billing, or cloud sync
 - Storing model provider keys or routing model calls
