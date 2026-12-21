@@ -7,16 +7,24 @@ For a shorter start, see [Quickstart in the README](../README.md#quickstart). Fo
 ## 1. What you need
 
 - A computer with macOS, Linux, or Windows.
-- **Node.js 22.20.0 or newer.** Node.js 24.x is also supported.
+- **Node.js 22.20.0 or newer** (22.20.0 and 24.x are tested in CI).
 - **npm**, which is installed with Node.js.
-- **Git** (optional). You need Git to clone the repository. You can also download a ZIP file.
+- **Git** (optional). You need Git to clone the repository; download it from <https://git-scm.com/downloads>. You can also download a ZIP file.
 - A web browser for the owner room.
 
 Rume needs no Docker, no database server, no account, and no cloud service. The product package has zero runtime npm dependencies.
 
-Check your tools. On Windows, use PowerShell or Windows Terminal:
+Check your tools. On macOS or Linux:
 
 ```sh
+node --version
+npm --version
+git --version
+```
+
+On Windows, use PowerShell or Windows Terminal:
+
+```powershell
 node --version
 npm --version
 git --version
@@ -58,7 +66,7 @@ cd rume
 
 1. Open <https://github.com/Habiff/rume>.
 2. Choose **Code** → **Download ZIP**.
-3. Extract the folder and open a terminal in it. On Windows, open the folder in File Explorer, right-click the background, and choose **Open in Terminal**.
+3. Extract the folder and open a terminal in it. On Windows 11, right-click the folder in File Explorer and choose **Open in Terminal**. On Windows 10, open PowerShell and move to the extracted folder with `cd` before you continue.
 
 ## 4. Install the workspace
 
@@ -123,6 +131,8 @@ npm install -g ./packages/rume
 habiff-rume --version
 habiff-rume start
 ```
+
+The global command links to this checkout. Keep the folder in place while you use the command. If you move or delete the folder, install the command again from the new location.
 
 If the global install fails with `EACCES` or permission denied, do not change system permissions for Rume. Use `npm run rume -- <command>` from the clone instead, or configure a user-level npm prefix. See the [npm docs on fixing permissions](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally).
 
@@ -216,16 +226,18 @@ In the owner room, the top-right badge should say **Live**. If you installed the
 
 ## 10. Run a specific version or commit
 
-To run a release tag or an older commit from the repository:
+Rume has no published release tags yet, so `git tag --list` is empty on a fresh clone. Tags appear after a release is tagged. To run a specific commit, or a tag after a release:
 
 ```sh
 npm run rume -- stop
 git fetch --tags
-git tag --list
-git checkout <tag-or-commit>
+git log --oneline -10
+git checkout <commit-or-tag>
 npm ci
 npm run rume -- start
 ```
+
+In `git log`, the short hash is in the first column. For example, `git checkout a4d4f4a` checks out the commit that added this guide.
 
 Back up `rume-data.json` and `config.json` first. To return to the latest `main`:
 
