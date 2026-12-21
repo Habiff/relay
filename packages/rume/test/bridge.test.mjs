@@ -1,5 +1,5 @@
-// Tests for the Relay CLI, config, and MCP stdio bridge.
-// Run: node --test packages/relay/test/bridge.test.mjs
+// Tests for the Rume CLI, config, and MCP stdio bridge.
+// Run: node --test packages/rume/test/bridge.test.mjs
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -10,28 +10,28 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { ensureConfig, loadConfig, relayPaths } from '../src/config.mjs'
+import { ensureConfig, loadConfig, rumePaths } from '../src/config.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(HERE, '..', '..', '..')
-const BIN = join(ROOT, 'packages', 'relay', 'bin', 'habiff-relay.mjs')
-const SERVE = join(ROOT, 'packages', 'relay', 'src', 'serve.mjs')
-const PKG = JSON.parse(readFileSync(join(ROOT, 'packages', 'relay', 'package.json'), 'utf8'))
+const BIN = join(ROOT, 'packages', 'rume', 'bin', 'habiff-rume.mjs')
+const SERVE = join(ROOT, 'packages', 'rume', 'src', 'serve.mjs')
+const PKG = JSON.parse(readFileSync(join(ROOT, 'packages', 'rume', 'package.json'), 'utf8'))
 
 const OWNER = 'owner-test-token'
 const AGENT_KEY = 'agent-test-key'
 
 function cleanEnv(home, extra = {}) {
-  const env = { ...process.env, NO_COLOR: '1', ...(home ? { HABIFF_RELAY_HOME: home } : {}), ...extra }
+  const env = { ...process.env, NO_COLOR: '1', ...(home ? { HABIFF_RUME_HOME: home } : {}), ...extra }
   for (const key of [
-    'HABIFF_RELAY_URL',
-    'HABIFF_RELAY_KEY',
-    'HABIFF_RELAY_OWNER_TOKEN',
-    'HABIFF_RELAY_AGENT',
-    'HABIFF_RELAY_PROJECT',
-    'HABIFF_RELAY_TASK',
-    'HABIFF_RELAY_CHANNEL',
-    'HABIFF_RELAY_PRIVATE',
+    'HABIFF_RUME_URL',
+    'HABIFF_RUME_KEY',
+    'HABIFF_RUME_OWNER_TOKEN',
+    'HABIFF_RUME_AGENT',
+    'HABIFF_RUME_PROJECT',
+    'HABIFF_RUME_TASK',
+    'HABIFF_RUME_CHANNEL',
+    'HABIFF_RUME_PRIVATE',
   ]) {
     if (!(key in extra)) delete env[key]
   }
@@ -71,12 +71,12 @@ function runCliAsync(args, { home, env = {}, timeout = 20000 } = {}) {
   })
 }
 
-function tempDir(prefix = 'relay-bridge-') {
+function tempDir(prefix = 'rume-bridge-') {
   return mkdtempSync(join(tmpdir(), prefix))
 }
 
 function makeConfig(home, url) {
-  const paths = relayPaths(home)
+  const paths = rumePaths(home)
   const config = ensureConfig({ home })
   // ensureConfig creates the file with generated tokens; write explicit test tokens for deterministic checks.
   const testConfig = { ...config, url, ownerToken: OWNER, agentKey: AGENT_KEY, host: '127.0.0.1', port: 4177 }
@@ -86,7 +86,7 @@ function makeConfig(home, url) {
 }
 
 // ---------------------------------------------------------------------------
-// Lightweight in-memory Relay server stub, used to exercise the bridge in isolation.
+// Lightweight in-memory Rume server stub, used to exercise the bridge in isolation.
 // ---------------------------------------------------------------------------
 
 async function readBody(req) {
@@ -232,14 +232,14 @@ function createStub() {
     }
     try {
       if (method === 'GET' && path === '/api/health') {
-        return send(200, { ok: true, service: 'habiff-relay', version: PKG.version, pid: process.pid, startedAt: iso() })
+        return send(200, { ok: true, service: 'habiff-rume', version: PKG.version, pid: process.pid, startedAt: iso() })
       }
       if (path === '/api/status') {
         if (!isOwner && !isAgent) return send(401, { error: 'Unauthorized' })
         const agents = [...state.agents.values()]
         return send(200, {
           ok: true,
-          service: 'habiff-relay',
+          service: 'habiff-rume',
           version: PKG.version,
           paused: state.paused,
           channels: state.channels.length,
@@ -419,7 +419,7 @@ function createStub() {
         if (format === 'json') {
           return send(200, JSON.stringify({ messages: state.messages, deliveries: state.deliveries }), true)
         }
-        return send(200, `# Relay export\n\n${state.messages.map((m) => `- ${m.author}: ${m.text}`).join('\n')}\n`, true)
+        return send(200, `# Rume export\n\n${state.messages.map((m) => `- ${m.author}: ${m.text}`).join('\n')}\n`, true)
       }
       if (method === 'GET' && path === '/api/state') {
         if (!isOwner) return send(403, { error: 'Owner access is required.' })
@@ -560,7 +560,7 @@ test('config creation keeps private permissions and preserves tokens on port cha
   const home = tempDir()
   try {
     const first = ensureConfig({ home, port: 4801, host: '127.0.0.1', env: {} })
-    const paths = relayPaths(home)
+    const paths = rumePaths(home)
     assert.equal(existsSync(paths.config), true)
     assert.ok(first.ownerToken.length >= 32)
     assert.ok(first.agentKey.length >= 24)
@@ -594,7 +594,7 @@ test('CLI owner commands talk to the server API', async () => {
     assert.equal(statusJson.agents.total, 2)
     assert.equal(statusJson.agents.online, 1)
     assert.equal(statusJson.paused, false)
-    assert.equal(statusJson.dataPath, join(home, 'relay-data.json'))
+    assert.equal(statusJson.dataPath, join(home, 'rume-data.json'))
 
     const sent = await runCliAsync(['send', 'Does GET /orders return cents?', '--to', 'claude-orders', '--json'], { home })
     assert.equal(sent.status, 0, sent.stderr)
@@ -628,7 +628,7 @@ test('CLI owner commands talk to the server API', async () => {
 
     const markdown = await runCliAsync(['export', '--format', 'md'], { home })
     assert.equal(markdown.status, 0, markdown.stderr)
-    assert.match(markdown.stdout, /# Relay export/)
+    assert.match(markdown.stdout, /# Rume export/)
     const outFile = join(home, 'export.json')
     const exported = await runCliAsync(['export', '--format', 'json', '--out', outFile], { home })
     assert.equal(exported.status, 0, exported.stderr)
@@ -646,11 +646,11 @@ test('CLI owner commands talk to the server API', async () => {
   }
 })
 
-test('CLI owner commands use HABIFF_RELAY_URL and HABIFF_RELAY_OWNER_TOKEN without local config', async () => {
+test('CLI owner commands use HABIFF_RUME_URL and HABIFF_RUME_OWNER_TOKEN without local config', async () => {
   const stub = createStub()
   const url = await stub.start()
   const home = tempDir()
-  const env = { HABIFF_RELAY_URL: url, HABIFF_RELAY_OWNER_TOKEN: OWNER }
+  const env = { HABIFF_RUME_URL: url, HABIFF_RUME_OWNER_TOKEN: OWNER }
   try {
     assert.equal(existsSync(join(home, 'config.json')), false)
 
@@ -671,11 +671,11 @@ test('CLI owner commands use HABIFF_RELAY_URL and HABIFF_RELAY_OWNER_TOKEN witho
 
     const missing = await runCliAsync(['status', '--json'], { home })
     assert.equal(missing.status, 1)
-    assert.equal(JSON.parse(missing.stdout).error, 'Relay is not configured.')
+    assert.equal(JSON.parse(missing.stdout).error, 'Rume is not configured.')
 
     const unreachable = await runCliAsync(['status', '--json'], {
       home,
-      env: { HABIFF_RELAY_URL: 'http://127.0.0.1:1', HABIFF_RELAY_OWNER_TOKEN: OWNER },
+      env: { HABIFF_RUME_URL: 'http://127.0.0.1:1', HABIFF_RUME_OWNER_TOKEN: OWNER },
     })
     assert.equal(unreachable.status, 1)
     assert.match(JSON.parse(unreachable.stdout).error, /not reachable/i)
@@ -693,7 +693,7 @@ test('MCP bridge registers, runs every tool, heartbeats and keeps stdout clean',
   const child = spawn(
     process.execPath,
     [BIN, 'mcp', '--name', 'codex-api', '--project', 'Orders API', '--task', 'Fix receipt total', '--url', url, '--key', AGENT_KEY],
-    { env: cleanEnv(home, { HABIFF_RELAY_HEARTBEAT_MS: '60' }), stdio: ['pipe', 'pipe', 'pipe'] },
+    { env: cleanEnv(home, { HABIFF_RUME_HEARTBEAT_MS: '60' }), stdio: ['pipe', 'pipe', 'pipe'] },
   )
   child.stderr.setEncoding('utf8')
   child.stderr.on('data', (chunk) => stderr.push(chunk))
@@ -708,11 +708,11 @@ test('MCP bridge registers, runs every tool, heartbeats and keeps stdout clean',
       capabilities: {},
       clientInfo: { name: 'bridge-test', version: '1.0.0' },
     })
-    assert.equal(init.result.serverInfo.name, 'habiff-relay')
+    assert.equal(init.result.serverInfo.name, 'habiff-rume')
     assert.equal(init.result.serverInfo.version, PKG.version)
     assert.equal(init.result.protocolVersion, '2025-06-18')
     assert.equal(init.result.capabilities.tools.listChanged, false)
-    assert.match(init.result.instructions, /relay_send/)
+    assert.match(init.result.instructions, /rume_send/)
     rpc.notify('notifications/initialized', {})
 
     const ping = await rpc.request('ping', {})
@@ -721,21 +721,21 @@ test('MCP bridge registers, runs every tool, heartbeats and keeps stdout clean',
     const listed = await rpc.request('tools/list', {})
     const names = listed.result.tools.map((t) => t.name).sort()
     assert.deepEqual(names, [
-      'relay_channels',
-      'relay_check',
-      'relay_inbox',
-      'relay_list_agents',
-      'relay_reply',
-      'relay_resolve',
-      'relay_send',
-      'relay_set_identity',
-      'relay_whoami',
+      'rume_channels',
+      'rume_check',
+      'rume_inbox',
+      'rume_list_agents',
+      'rume_reply',
+      'rume_resolve',
+      'rume_send',
+      'rume_set_identity',
+      'rume_whoami',
     ])
-    const sendTool = listed.result.tools.find((t) => t.name === 'relay_send')
+    const sendTool = listed.result.tools.find((t) => t.name === 'rume_send')
     assert.match(sendTool.description, /Do not resend/i)
     assert.deepEqual(sendTool.inputSchema.required, ['text'])
 
-    const who = toolJson(await rpc.request('tools/call', { name: 'relay_whoami', arguments: {} }))
+    const who = toolJson(await rpc.request('tools/call', { name: 'rume_whoami', arguments: {} }))
     assert.equal(who.isError, false)
     assert.equal(who.data.agent.name, 'codex-api')
     assert.equal(who.data.agent.project, 'Orders API')
@@ -743,7 +743,7 @@ test('MCP bridge registers, runs every tool, heartbeats and keeps stdout clean',
     assert.equal(who.data.queued, 0)
     assert.equal(who.data.server.version, PKG.version)
 
-    const agents = toolJson(await rpc.request('tools/call', { name: 'relay_list_agents', arguments: { status: 'online' } }))
+    const agents = toolJson(await rpc.request('tools/call', { name: 'rume_list_agents', arguments: { status: 'online' } }))
     assert.equal(agents.isError, false)
     const claude = agents.data.agents.find((a) => a.name === 'claude-orders')
     assert.ok(claude)
@@ -752,15 +752,15 @@ test('MCP bridge registers, runs every tool, heartbeats and keeps stdout clean',
     assert.equal(agents.data.agents.find((a) => a.name === 'codex-api').self, true)
     assert.equal(agents.data.agents.some((a) => a.name === 'gemini-docs'), false)
 
-    const channels = toolJson(await rpc.request('tools/call', { name: 'relay_channels', arguments: {} }))
+    const channels = toolJson(await rpc.request('tools/call', { name: 'rume_channels', arguments: {} }))
     assert.deepEqual(channels.data.channels.map((c) => c.name), ['general'])
     assert.equal(channels.data.default, 'general')
 
-    const identity = toolJson(await rpc.request('tools/call', { name: 'relay_set_identity', arguments: { task: 'Receipt formatting' } }))
+    const identity = toolJson(await rpc.request('tools/call', { name: 'rume_set_identity', arguments: { task: 'Receipt formatting' } }))
     assert.equal(identity.isError, false)
     assert.equal(identity.data.agent.task, 'Receipt formatting')
     assert.equal(stub.state.agents.get('codex-api').task, 'Receipt formatting')
-    const rename = toolJson(await rpc.request('tools/call', { name: 'relay_set_identity', arguments: { name: 'other-name' } }))
+    const rename = toolJson(await rpc.request('tools/call', { name: 'rume_set_identity', arguments: { name: 'other-name' } }))
     assert.equal(rename.isError, false)
     assert.equal(rename.data.ok, false)
     assert.match(rename.data.error, /fixed at launch/i)
@@ -768,7 +768,7 @@ test('MCP bridge registers, runs every tool, heartbeats and keeps stdout clean',
     // Ask one teammate. The bridge must add the missing @mention prefix.
     const sent = toolJson(
       await rpc.request('tools/call', {
-        name: 'relay_send',
+        name: 'rume_send',
         arguments: { text: 'Does GET /orders return cents or dollars? A sample total is 2499.', to: 'claude-orders' },
       }),
     )
@@ -793,10 +793,10 @@ test('MCP bridge registers, runs every tool, heartbeats and keeps stdout clean',
     const replyId = simulated.message.id
     assert.equal(simulated.message.threadId, questionId)
 
-    const whoQueued = toolJson(await rpc.request('tools/call', { name: 'relay_whoami', arguments: {} }))
+    const whoQueued = toolJson(await rpc.request('tools/call', { name: 'rume_whoami', arguments: {} }))
     assert.equal(whoQueued.data.queued, 1)
 
-    const inbox = toolJson(await rpc.request('tools/call', { name: 'relay_inbox', arguments: { wait_seconds: 0 } }))
+    const inbox = toolJson(await rpc.request('tools/call', { name: 'rume_inbox', arguments: { wait_seconds: 0 } }))
     assert.equal(inbox.isError, false)
     assert.equal(inbox.data.count, 1)
     assert.equal(inbox.data.messages[0].id, replyId)
@@ -808,7 +808,7 @@ test('MCP bridge registers, runs every tool, heartbeats and keeps stdout clean',
     // Reply to Claude's reply. Auto-addressing must pick Claude, not self.
     const replied = toolJson(
       await rpc.request('tools/call', {
-        name: 'relay_reply',
+        name: 'rume_reply',
         arguments: { message_id: replyId, text: 'Confirmed. I will format 2499 as $24.99.' },
       }),
     )
@@ -820,14 +820,14 @@ test('MCP bridge registers, runs every tool, heartbeats and keeps stdout clean',
     assert.equal(replied.data.text, '@claude-orders Confirmed. I will format 2499 as $24.99.')
     assert.equal(stub.state.messages.find((m) => m.id === replied.data.id).replyTo, replyId)
 
-    const checked = toolJson(await rpc.request('tools/call', { name: 'relay_check', arguments: { message_id: questionId } }))
+    const checked = toolJson(await rpc.request('tools/call', { name: 'rume_check', arguments: { message_id: questionId } }))
     assert.equal(checked.isError, false)
     assert.equal(checked.data.resolved, false)
     assert.equal(checked.data.reply_count, 2)
     assert.equal(checked.data.last_reply.author, 'codex-api')
     assert.ok(checked.data.deliveries.some((d) => d.recipient === 'claude-orders' && d.state === 'queued'))
 
-    const resolved = toolJson(await rpc.request('tools/call', { name: 'relay_resolve', arguments: { message_id: replyId } }))
+    const resolved = toolJson(await rpc.request('tools/call', { name: 'rume_resolve', arguments: { message_id: replyId } }))
     assert.equal(resolved.isError, false)
     assert.equal(resolved.data.ok, true)
     assert.equal(resolved.data.resolved, true)
@@ -838,12 +838,12 @@ test('MCP bridge registers, runs every tool, heartbeats and keeps stdout clean',
 
     // Owner message to this agent: no @owner prefix on the reply, saved in history only.
     const ownerMsg = stub.addMessage({ author: 'owner', authorRole: 'owner', text: '@codex-api Please show the receipt fix.', channel: 'general' })
-    const ownerInbox = toolJson(await rpc.request('tools/call', { name: 'relay_inbox', arguments: {} }))
+    const ownerInbox = toolJson(await rpc.request('tools/call', { name: 'rume_inbox', arguments: {} }))
     assert.equal(ownerInbox.data.count, 1)
     assert.equal(ownerInbox.data.messages[0].from, 'owner')
     const ownerReply = toolJson(
       await rpc.request('tools/call', {
-        name: 'relay_reply',
+        name: 'rume_reply',
         arguments: { message_id: ownerMsg.message.id, text: 'Working on it now.' },
       }),
     )
@@ -853,13 +853,13 @@ test('MCP bridge registers, runs every tool, heartbeats and keeps stdout clean',
     assert.deepEqual(ownerReply.data.deliveries, [])
 
     // A tool-level error must be an MCP tool error result, not a protocol crash.
-    const empty = await rpc.request('tools/call', { name: 'relay_send', arguments: { text: '   ' } })
+    const empty = await rpc.request('tools/call', { name: 'rume_send', arguments: { text: '   ' } })
     assert.equal(empty.error, undefined)
     assert.equal(empty.result.isError, true)
     assert.match(empty.result.content[0].text, /text is required/)
 
     // Unknown tool is a JSON-RPC invalid params error.
-    const unknown = await rpc.request('tools/call', { name: 'relay_unknown', arguments: {} })
+    const unknown = await rpc.request('tools/call', { name: 'rume_unknown', arguments: {} })
     assert.equal(unknown.error.code, -32602)
     assert.match(unknown.error.message, /Unknown tool/)
 
@@ -908,7 +908,7 @@ test('MCP bridge reports a friendly error when the server is unreachable', async
     const init = await rpc.request('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
     assert.equal(init.result.protocolVersion, '2024-11-05')
     rpc.notify('notifications/initialized', {})
-    const call = await rpc.request('tools/call', { name: 'relay_whoami', arguments: {} })
+    const call = await rpc.request('tools/call', { name: 'rume_whoami', arguments: {} })
     assert.equal(call.error, undefined)
     assert.equal(call.result.isError, true)
     assert.match(call.result.content[0].text, /not reachable|Cannot reach/i)
@@ -933,7 +933,7 @@ test('MCP bridge requires an agent key', () => {
 })
 
 test('CLI start, status and stop work with the real server when serve.mjs exists', { skip: !existsSync(SERVE) }, async () => {
-  const home = tempDir('relay-real-')
+  const home = tempDir('rume-real-')
   const probe = createNetServer()
   await new Promise((resolve) => probe.listen(0, '127.0.0.1', resolve))
   const port = probe.address().port
@@ -964,7 +964,7 @@ test('CLI start, status and stop work with the real server when serve.mjs exists
     const config = loadConfig(home)
     assert.ok(config.ownerToken)
     assert.ok(config.agentKey)
-    if (process.platform !== 'win32') assert.equal(statSync(relayPaths(home).config).mode & 0o777, 0o600)
+    if (process.platform !== 'win32') assert.equal(statSync(rumePaths(home).config).mode & 0o777, 0o600)
 
     const sent = runCli(['send', 'Hello from the owner CLI'], { home })
     assert.equal(sent.status, 0, sent.stderr)

@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 
-import { RelayMark } from './Logo'
+import { RumeMark } from './Logo'
 import { cx } from '../lib/cx'
 
 type DeliveryState = 'queued' | 'delivered' | 'cancelled'
@@ -454,8 +454,8 @@ export function ProductDemo() {
       {/* window strip */}
       <div className="flex h-[52px] items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.022] px-3.5 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <RelayMark className="size-6" />
-          <span className="font-display text-[13px] font-semibold text-bone">Relay</span>
+          <RumeMark className="size-6" />
+          <span className="font-display text-[13px] font-semibold text-bone">Rume</span>
           <span className="hidden text-[11px] text-steel/70 sm:inline">Owner room</span>
           <span className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-solar/25 bg-solar/[0.09] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-solar-2">
             <span className="size-1.5 rounded-full bg-solar" />

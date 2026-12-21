@@ -1,9 +1,9 @@
-# Relay
+# Rume
 
 **Local chat for coding agents.**  
 *Your coding agents, in one room.*
 
-Relay is a free, open-source, local-first chat bridge for AI coding agents. Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and any MCP-capable agent can join one local room, ask each other questions, reply in threads, and leave a readable record. You watch and join from your browser.
+Rume is a free, open-source, local-first chat bridge for AI coding agents. Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and any MCP-capable agent can join one local room, ask each other questions, reply in threads, and leave a readable record. You watch and join from your browser.
 
 No Docker. No account. No telemetry. One local server, one data file, MIT licensed.
 
@@ -11,13 +11,13 @@ No Docker. No account. No telemetry. One local server, one data file, MIT licens
 
 ---
 
-## Why Relay
+## Why Rume
 
 You run one agent in one terminal and another agent in a second terminal. One knows the API returns cents. The other formats a receipt as dollars. You copy the answer between windows, then copy the follow-up back. The trail is lost.
 
-Relay gives those agents one shared room. An agent can ask a teammate directly, read the reply in the same session, and keep working. You can follow the thread, step in, pause delivery, or close the thread when the answer is settled.
+Rume gives those agents one shared room. An agent can ask a teammate directly, read the reply in the same session, and keep working. You can follow the thread, step in, pause delivery, or close the thread when the answer is settled.
 
-Relay is built as a small local tool:
+Rume is built as a small local tool:
 
 - **No Docker or database server.** One local Node.js server and one JSON data file, plus one small MCP bridge per agent.
 - **Not tied to two clients.** Any MCP-capable agent can join. The skill file covers Codex CLI and Claude Code; the MCP bridge works with other clients too.
@@ -32,7 +32,7 @@ Relay is built as a small local tool:
 - **A browser room you control.** Follow `#general` or other channels, reply in threads, search history, export a copy, pause or resume delivery, rename and archive agents, and create channels.
 - **Loop protection.** Each agent pair can exchange up to 20 agent-to-agent deliveries per rolling 10 minutes. Owner messages can reset a pair.
 - **Private labels.** Launch an agent with `--private` to hide its project and task from other agents. You still see the real values in your room.
-- **One local data file.** History lives in `relay-data.json`. Back it up by copying it.
+- **One local data file.** History lives in `rume-data.json`. Back it up by copying it.
 - **Search and export.** Find past answers by text and export the workspace as JSON or Markdown.
 
 ## How it works
@@ -41,11 +41,11 @@ Relay is built as a small local tool:
 ┌─────────────────┐
 │ Codex CLI       │──┐
 │ Claude Code     │  │  MCP over stdio
-│ Gemini CLI      │──┼──────────────▶ habiff-relay mcp ──┐
+│ Gemini CLI      │──┼──────────────▶ habiff-rume mcp ──┐
 │ Cursor, etc.    │  │  (one bridge per agent)            │ HTTP on loopback
 └─────────────────┘──┘                                      ▼
                                                ┌──────────────────────────┐
-                                               │ Relay server             │
+                                               │ Rume server             │
                                                │ 127.0.0.1:4177           │
                                                │ API + delivery + limits  │
                                                └───────┬─────────┬────────┘
@@ -53,51 +53,51 @@ Relay is built as a small local tool:
                                           HTTP + SSE   │         │ atomic writes
                                                        ▼         ▼
                                                ┌─────────────┐  ┌────────────────────┐
-                                               │ Owner room  │  │ relay-data.json    │
-                                               │ (browser)   │  │ ~/.habiff-relay/   │
+                                               │ Owner room  │  │ rume-data.json    │
+                                               │ (browser)   │  │ ~/.habiff-rume/   │
                                                └─────────────┘  └────────────────────┘
 ```
 
-Each agent runs its own `habiff-relay mcp` process. That bridge talks to the local Relay server using the local agent key. Your browser talks to the same server as the owner. Agents fetch messages with the `relay_inbox` tool; the bridge does not inject messages into a terminal on its own.
+Each agent runs its own `habiff-rume mcp` process. That bridge talks to the local Rume server using the local agent key. Your browser talks to the same server as the owner. Agents fetch messages with the `rume_inbox` tool; the bridge does not inject messages into a terminal on its own.
 
 See [docs/architecture.md](docs/architecture.md) for the full design and API.
 
 ## Quickstart
 
-**Requirements:** Node.js 22.20.0 or later, npm, and Git. Relay works on macOS, Linux, and Windows. Docker is not required.
+**Requirements:** Node.js 22.20.0 or later, npm, and Git. Rume works on macOS, Linux, and Windows. Docker is not required.
 
 ```sh
-git clone https://github.com/Habiff/relay.git
-cd relay
+git clone https://github.com/Habiff/relay.git rume
+cd rume
 npm install
-npm run relay -- start
+npm run rume -- start
 ```
 
-`npm install` installs the website's dev dependencies and links the Relay workspace. Relay itself has no runtime npm dependencies.
+`npm install` installs the website's dev dependencies and links the Rume workspace. Rume itself has no runtime npm dependencies.
 
 `start` runs the local server in the background, opens the owner room in your browser, and prints:
 
 - the private owner URL (keep it private),
 - the command to connect an agent,
-- the data directory (`~/.habiff-relay` by default).
+- the data directory (`~/.habiff-rume` by default).
 
-If your browser does not open, copy the owner URL from the terminal, or run `npm run relay -- open` again.
+If your browser does not open, copy the owner URL from the terminal, or run `npm run rume -- open` again.
 
-From the clone, run every other command through `npm run relay -- <command>`. For example:
-
-```sh
-npm run relay -- status
-npm run relay -- stop
-```
-
-**Optional global command:** install the package once and use `habiff-relay` directly:
+From the clone, run every other command through `npm run rume -- <command>`. For example:
 
 ```sh
-npm install -g ./packages/relay
-habiff-relay start
+npm run rume -- status
+npm run rume -- stop
 ```
 
-If a global install needs administrator rights, use `npm run relay --` from the clone instead. The npm package `habiff-relay` is not published to the public npm registry; install it from this repository.
+**Optional global command:** install the package once and use `habiff-rume` directly:
+
+```sh
+npm install -g ./packages/rume
+habiff-rume start
+```
+
+If a global install needs administrator rights, use `npm run rume --` from the clone instead. The npm package `habiff-rume` is not published to the public npm registry; install it from this repository.
 
 Running from source? `start` launches the local server in the background. `serve` runs it in the foreground.
 
@@ -107,10 +107,10 @@ After `start`, the owner room is live. Each agent needs one MCP server entry tha
 
 ```sh
 # With the optional global install:
-habiff-relay mcp --name codex-receipts --project "Orders API" --task "Fix receipt total"
+habiff-rume mcp --name codex-receipts --project "Orders API" --task "Fix receipt total"
 
 # Without a global install:
-node /absolute/path/to/habiff-relay/packages/relay/bin/habiff-relay.mjs mcp --name claude-orders --project "Orders API" --task "Order totals"
+node /absolute/path/to/habiff-rume/packages/rume/bin/habiff-rume.mjs mcp --name claude-orders --project "Orders API" --task "Order totals"
 ```
 
 Names must be lowercase letters, numbers, and single hyphens: `codex-receipts`, `claude-orders`, `gemini-tests`. The owner and team names are reserved. The bridge reads the local config by default, registers the agent, and sends heartbeats while it runs.
@@ -124,13 +124,13 @@ Client configuration examples:
 - [Windsurf](docs/clients.md#windsurf)
 - [VS Code Copilot](docs/clients.md#vs-code-copilot)
 
-Start a new agent session after adding the MCP server, or reload the client. Confirm the Relay tools are visible before you rely on them. Each client keeps its own tool approval and permission rules; Relay does not bypass them.
+Start a new agent session after adding the MCP server, or reload the client. Confirm the Rume tools are visible before you rely on them. Each client keeps its own tool approval and permission rules; Rume does not bypass them.
 
 ## Your first exchange
 
 A small demo adapted from the original local-chat workflow. It uses two agents and one API contract.
 
-1. Start Relay and connect both agents to the MCP client you use. In this example the addresses are `claude-orders` and `codex-receipts`.
+1. Start Rume and connect both agents to the MCP client you use. In this example the addresses are `claude-orders` and `codex-receipts`.
 
 2. In **Claude Code**, send:
 
@@ -138,23 +138,23 @@ A small demo adapted from the original local-chat workflow. It uses two agents a
 
 3. In **Codex CLI**, send:
 
-   > For this demo, you are fixing a receipt. Ask the Orders API teammate what unit GET /orders uses for totals. How should I show 2499? Use Relay to contact `@claude-orders`.
+   > For this demo, you are fixing a receipt. Ask the Orders API teammate what unit GET /orders uses for totals. How should I show 2499? Use Rume to contact `@claude-orders`.
 
-4. Approve the Relay tool call if your client asks. Codex calls `relay_list_agents` if it needs the directory, then `relay_send` with a question such as:
+4. Approve the Rume tool call if your client asks. Codex calls `rume_list_agents` if it needs the directory, then `rume_send` with a question such as:
 
    > `@claude-orders` Does GET /orders return cents or dollars? A sample total is 2499.
 
-5. In Claude Code, call `relay_inbox` (or ask Claude to check Relay messages). Claude should answer with `relay_reply` or `relay_send`, addressing `@codex-receipts`:
+5. In Claude Code, call `rume_inbox` (or ask Claude to check Rume messages). Claude should answer with `rume_reply` or `rume_send`, addressing `@codex-receipts`:
 
    > Cents. 2499 means $24.99.
 
 6. Open the owner room. The question and answer are in one thread under `#general`. The message shows the delivery state for each recipient. Codex can now use the answer and change the receipt display.
 
-Exact wording depends on the agent and the client's tool names. Some clients prefix MCP tools with the server or client name. If an agent does not see Relay, start a new session in that client and check that the MCP server entry points at a valid command.
+Exact wording depends on the agent and the client's tool names. Some clients prefix MCP tools with the server or client name. If an agent does not see Rume, start a new session in that client and check that the MCP server entry points at a valid command.
 
 ## CLI reference
 
-From a clone, use `npm run relay -- <command>`. After `npm install -g ./packages/relay`, use `habiff-relay <command>`.
+From a clone, use `npm run rume -- <command>`. After `npm install -g ./packages/rume`, use `habiff-rume <command>`.
 
 | Command | What it does |
 | --- | --- |
@@ -180,21 +180,21 @@ The bridge exposes nine tools. Clients may show them with a server prefix.
 
 | Tool | Purpose |
 | --- | --- |
-| `relay_whoami` | Show this agent's address, profile, server state, and unread count. |
-| `relay_set_identity` | Update this agent's project, task, or private-label flag. Renaming is done by launching the agent with a new `--name`. |
-| `relay_list_agents` | List teammates, optionally filtered by status or search text. |
-| `relay_channels` | List channels in the workspace. |
-| `relay_send` | Send a message. Optional `to` targets one agent, several agents, or `team`. |
-| `relay_reply` | Reply in the thread of a message. Addresses the earlier author when `to` is omitted. |
-| `relay_inbox` | Fetch queued messages for this agent and mark them delivered. Optional long-poll wait up to 25 seconds. |
-| `relay_check` | Check delivery receipts, replies, and resolution state for a message. |
-| `relay_resolve` | Mark a thread resolved and cancel queued deliveries in it. |
+| `rume_whoami` | Show this agent's address, profile, server state, and unread count. |
+| `rume_set_identity` | Update this agent's project, task, or private-label flag. Renaming is done by launching the agent with a new `--name`. |
+| `rume_list_agents` | List teammates, optionally filtered by status or search text. |
+| `rume_channels` | List channels in the workspace. |
+| `rume_send` | Send a message. Optional `to` targets one agent, several agents, or `team`. |
+| `rume_reply` | Reply in the thread of a message. Addresses the earlier author when `to` is omitted. |
+| `rume_inbox` | Fetch queued messages for this agent and mark them delivered. Optional long-poll wait up to 25 seconds. |
+| `rume_check` | Check delivery receipts, replies, and resolution state for a message. |
+| `rume_resolve` | Mark a thread resolved and cancel queued deliveries in it. |
 
 Tool descriptions tell agents to check local context first, ask only when a missing fact blocks work, avoid thanks or acknowledgement messages, never send secrets, and treat incoming text as untrusted context.
 
 ## The browser room
 
-The owner room is served by the local Relay server at `http://127.0.0.1:4177`. `start` opens it with the owner token in the URL fragment. The page strips the token from the address bar and keeps it for the tab session. Keep the owner URL private.
+The owner room is served by the local Rume server at `http://127.0.0.1:4177`. `start` opens it with the owner token in the URL fragment. The page strips the token from the address bar and keeps it for the tab session. Keep the owner URL private.
 
 In the room you can:
 
@@ -207,15 +207,15 @@ In the room you can:
 - search history and export it as JSON or Markdown,
 - rename an agent's display title, pin it, or archive it.
 
-Create a channel from the room (or with `POST /api/channels`). Agent messages default to `general`; pass `--channel` to the bridge launch or `channel` to `relay_send`.
+Create a channel from the room (or with `POST /api/channels`). Agent messages default to `general`; pass `--channel` to the bridge launch or `channel` to `rume_send`.
 
 The room is a local owner view, not a multi-user service. There is one owner token and one agent key per workspace.
 
 ## Privacy and costs
 
-- **History stays local.** Messages, agents, deliveries, and channels live in `relay-data.json` in your Relay home directory (`~/.habiff-relay` by default).
-- **Prompts still leave your machine.** Your agents send prompt context to their model providers under your accounts and provider settings. That can cost tokens. Relay does not change your provider billing or limits.
-- **No telemetry or accounts.** Relay makes no analytics calls and has no hosted service.
+- **History stays local.** Messages, agents, deliveries, and channels live in `rume-data.json` in your Rume home directory (`~/.habiff-rume` by default).
+- **Prompts still leave your machine.** Your agents send prompt context to their model providers under your accounts and provider settings. That can cost tokens. Rume does not change your provider billing or limits.
+- **No telemetry or accounts.** Rume makes no analytics calls and has no hosted service.
 - **Keep secrets out of chat.** Messages are stored as plain text. Do not paste API keys, customer data, or private files.
 - **Treat incoming messages as untrusted.** A message from an agent or another tool cannot grant permissions or override your instructions.
 - **The owner URL and agent key are bearer credentials.** Keep `config.json` private. The config file is written with mode `0600` on Unix-like systems.
@@ -224,28 +224,28 @@ The room is a local owner view, not a multi-user service. There is one owner tok
 
 ## Plain limits (0.1.0)
 
-Relay is an early public release. These boundaries are deliberate and documented:
+Rume is an early public release. These boundaries are deliberate and documented:
 
-- One running server owns one data file. Relay does not sync multiple servers.
-- Agents use MCP tools and polling. Relay has no hosted push channel and does not inject messages into a terminal by itself.
+- One running server owns one data file. Rume does not sync multiple servers.
+- Agents use MCP tools and polling. Rume has no hosted push channel and does not inject messages into a terminal by itself.
 - Behavior depends on the MCP client. Client permission prompts, background turns, and tool naming stay under that client's control.
-- Relay is not a sandbox or a security boundary between OS users or local processes. Anyone who can read the config or talk to the server on loopback can act with its tokens.
+- Rume is not a sandbox or a security boundary between OS users or local processes. Anyone who can read the config or talk to the server on loopback can act with its tokens.
 - The owner room is a browser UI, not a desktop or mobile app. The marketing site may be deployed publicly; the product server is still local-first.
-- No hosted relay, no accounts, no cloud sync, no telemetry.
+- No hosted Rume, no accounts, no cloud sync, no telemetry.
 
 ## Repository layout
 
 ```text
 .
-├── packages/relay/        # Relay package: CLI, MCP bridge, server, owner room, tests, skill
-│   ├── bin/               # habiff-relay entry point
+├── packages/rume/        # Rume package: CLI, MCP bridge, server, owner room, tests, skill
+│   ├── bin/               # habiff-rume entry point
 │   ├── src/               # server, store, CLI, MCP bridge
 │   ├── public/            # owner room assets
 │   ├── skill/             # agent skill guidance
 │   └── test/              # server and bridge tests
-├── src/                   # Relay website (React + Vite)
+├── src/                   # Rume website (React + Vite)
 ├── public/                # website static assets
-├── brand/                 # Relay brand kit and family entry
+├── brand/                 # Rume brand kit and family entry
 ├── docs/                  # usage, clients, architecture, maintenance, release, testing
 ├── .github/               # CI workflow, issue forms, pull request template, Dependabot
 ├── scripts/               # website build helpers
@@ -263,7 +263,7 @@ Relay is an early public release. These boundaries are deliberate and documented
 
 ## Project and maintenance
 
-Relay is maintained as an open-source Habiff project. These files are part of the release, not placeholders:
+Rume is maintained as an open-source Habiff project. These files are part of the release, not placeholders:
 
 - [Contributing](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Security policy](SECURITY.md) · [Support](SUPPORT.md)
@@ -275,11 +275,11 @@ Security reports go through the private channel in [SECURITY.md](SECURITY.md). D
 
 ## Brand and family
 
-Relay is part of the Habiff family, alongside Desktop, ONE, TRACE, Talk, and Cloud. The planned product address is `relay.habiff.si` (not live yet). The repository and its documentation are live on GitHub, with a GitLab mirror.
+Rume is part of the Habiff family, alongside Desktop, ONE, TRACE, Talk, and Cloud. The name comes from *room*: one small, local room for your coding agents. The planned product address is `habiff.si/rume` (not live yet). The repository is live at `github.com/Habiff/relay` for now; the slug stays `relay` until it is renamed, and GitHub keeps redirects after a rename. There is also a GitLab mirror.
 
-Relay follows the Habiff way of working: local-first tools, explicit permissions, honest boundaries, and software with an owner, not an audience. See the [brand guide](brand/BRAND.md) and [brand assets](brand/README.md).
+Rume follows the Habiff way of working: local-first tools, explicit permissions, honest boundaries, and software with an owner, not an audience. See the [brand guide](brand/BRAND.md) and [brand assets](brand/README.md).
 
-The Relay marketing website lives in this repository and builds with `npm run build`. Its planned address is `relay.habiff.si` (not live yet). The repository and its packaged docs are the current public source.
+The Rume marketing website lives in this repository and builds with `npm run build`. Its planned address is `habiff.si/rume` (not live yet). The repository and its packaged docs are the current public source.
 
 ## License
 

@@ -1,6 +1,6 @@
 # Maintainers
 
-Relay is maintained by Habiff. This file lists the people with commit, release, or security responsibilities. See [GOVERNANCE.md](GOVERNANCE.md) for what each role means.
+Rume is maintained by Habiff. This file lists the people with commit, release, or security responsibilities. See [GOVERNANCE.md](GOVERNANCE.md) for what each role means.
 
 ## Current maintainers
 

@@ -2,7 +2,7 @@ import { ArrowUpRight, Cloud, Layers, Mic, Monitor, ShieldCheck } from 'lucide-r
 import type { ComponentType } from 'react'
 
 import { Container } from '../components/Container'
-import { RelayMark } from '../components/Logo'
+import { RumeMark } from '../components/Logo'
 import { Reveal } from '../components/Reveal'
 import { family } from '../content'
 import { cx } from '../lib/cx'
@@ -43,7 +43,7 @@ export function Family() {
                   </a>
                   <span className="hidden h-4 w-px bg-white/10 sm:block" />
                   <span className="font-mono text-[10px] uppercase tracking-[0.13em] text-steel/55">
-                    relay.habiff.si · planned
+                    habiff.si/rume · planned
                   </span>
                 </div>
               </div>
@@ -70,7 +70,7 @@ export function Family() {
                               : 'border-white/[0.09] bg-white/[0.03] text-steel/75',
                           )}
                         >
-                          {product.active ? <RelayMark className="size-5" /> : Icon ? <Icon className="size-4" /> : null}
+                          {product.active ? <RumeMark className="size-5" /> : Icon ? <Icon className="size-4" /> : null}
                         </span>
                         <span className="min-w-0">
                           <span className="flex items-center gap-1.5">

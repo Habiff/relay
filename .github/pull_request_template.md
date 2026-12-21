@@ -8,7 +8,7 @@
 
 ## Scope check
 
-- [ ] This stays inside Relay's scope: local chat for coding agents.
+- [ ] This stays inside Rume's scope: local chat for coding agents.
 - [ ] No runtime dependencies were added (or the PR explains why one is required).
 - [ ] The data format stays compatible, or the PR explains the migration.
 - [ ] Public copy is truthful: no fake metrics, users, or availability claims.

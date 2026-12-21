@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-labelledby="title desc">
-  <title id="title">Relay — One room. Every agent.</title>
-  <desc id="desc">Dark social card for Relay by habiff.si. One room. Every agent. Local chat for coding agents. Open source, MIT licensed.</desc>
+  <title id="title">Rume — One room. Every agent.</title>
+  <desc id="desc">Dark social card for Rume by habiff.si. One room. Every agent. Local chat for coding agents. Open source, MIT licensed.</desc>
   <defs>
     <linearGradient id="card-bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#080C15"/>
       <stop offset="52%" stop-color="#06080D"/>
       <stop offset="100%" stop-color="#0B0806"/>
     </linearGradient>
-    <radialGradient id="card-aura" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(900 315) rotate(90) scale(400 520)">
-      <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.4"/>
-      <stop offset="36%" stop-color="#F96B12" stop-opacity="0.16"/>
+    <radialGradient id="card-aura" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(900 330) rotate(90) scale(380 500)">
+      <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.38"/>
+      <stop offset="36%" stop-color="#F96B12" stop-opacity="0.15"/>
       <stop offset="68%" stop-color="#F96B12" stop-opacity="0.05"/>
       <stop offset="100%" stop-color="#F96B12" stop-opacity="0"/>
     </radialGradient>
@@ -18,28 +18,25 @@
       <stop offset="100%" stop-color="#FF8A3D" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="card-core-glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#FFB27A" stop-opacity="0.65"/>
-      <stop offset="45%" stop-color="#FF8A3D" stop-opacity="0.25"/>
+      <stop offset="0%" stop-color="#FFB27A" stop-opacity="0.62"/>
+      <stop offset="45%" stop-color="#FF8A3D" stop-opacity="0.22"/>
       <stop offset="100%" stop-color="#FF8A3D" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="card-core" x1="878" y1="296" x2="934" y2="352" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFE8D2"/>
-      <stop offset="32%" stop-color="#FFC08C"/>
-      <stop offset="64%" stop-color="#FF8A3D"/>
+    <radialGradient id="card-core" cx="40%" cy="34%" r="78%">
+      <stop offset="0%" stop-color="#FFF6EC"/>
+      <stop offset="28%" stop-color="#FFD0A3"/>
+      <stop offset="62%" stop-color="#FF8A3D"/>
       <stop offset="100%" stop-color="#F96B12"/>
-    </linearGradient>
-    <linearGradient id="card-arc" x1="720" y1="120" x2="1090" y2="520" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFD0A3"/>
-      <stop offset="48%" stop-color="#FF8A3D"/>
-      <stop offset="100%" stop-color="#F96B12"/>
+    </radialGradient>
+    <linearGradient id="card-arch" x1="900" y1="150" x2="900" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF7EF"/>
+      <stop offset="55%" stop-color="#F2F5FA"/>
+      <stop offset="100%" stop-color="#BFCBDB"/>
     </linearGradient>
     <linearGradient id="card-headline" x1="84" y1="340" x2="520" y2="310" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FFB27A"/>
       <stop offset="100%" stop-color="#FF8A3D"/>
     </linearGradient>
-    <filter id="card-soft" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="14"/>
-    </filter>
     <clipPath id="card-clip">
       <rect width="1200" height="630" rx="0"/>
     </clipPath>
@@ -50,142 +47,62 @@
     <rect width="1200" height="630" fill="url(#card-aura)"/>
     <rect width="1200" height="630" fill="url(#card-warm-floor)"/>
 
-    <!-- starfield void -->
+    <!-- sparse starfield -->
     <g fill="#F2F5FA">
-      <circle cx="42" cy="34" r="1.2" opacity="0.55"/>
-      <circle cx="118" cy="132" r="1" opacity="0.35"/>
-      <circle cx="196" cy="48" r="1.4" opacity="0.4"/>
-      <circle cx="316" cy="26" r="1" opacity="0.5"/>
-      <circle cx="468" cy="76" r="1.2" opacity="0.3"/>
-      <circle cx="598" cy="40" r="1" opacity="0.55"/>
-      <circle cx="692" cy="146" r="1.3" opacity="0.35"/>
-      <circle cx="742" cy="72" r="1" opacity="0.45"/>
-      <circle cx="838" cy="52" r="1.2" opacity="0.5"/>
-      <circle cx="1112" cy="86" r="1.3" opacity="0.45"/>
-      <circle cx="1156" cy="186" r="1" opacity="0.35"/>
-      <circle cx="1168" cy="332" r="1.2" opacity="0.5"/>
-      <circle cx="1122" cy="552" r="1.4" opacity="0.4"/>
-      <circle cx="984" cy="594" r="1" opacity="0.45"/>
-      <circle cx="708" cy="588" r="1.2" opacity="0.35"/>
-      <circle cx="544" cy="606" r="1" opacity="0.5"/>
-      <circle cx="406" cy="566" r="1.2" opacity="0.3"/>
-      <circle cx="56" cy="470" r="1" opacity="0.4"/>
-      <circle cx="146" cy="596" r="1.3" opacity="0.35"/>
-      <circle cx="286" cy="500" r="1" opacity="0.35"/>
-      <circle cx="648" cy="496" r="1" opacity="0.4"/>
-      <circle cx="630" cy="286" r="1.2" opacity="0.3"/>
-      <circle cx="670" cy="230" r="1" opacity="0.45"/>
-      <circle cx="24" cy="272" r="1" opacity="0.35"/>
-    </g>
-    <!-- faint cross glints -->
-    <g stroke="#F2F5FA" stroke-opacity="0.28" stroke-width="1" stroke-linecap="round">
-      <path d="M648 112v10 M643 117h10"/>
-      <path d="M1128 428v8 M1124 432h8"/>
-      <path d="M48 380v8 M44 384h8"/>
-      <path d="M580 544v6 M577 547h6"/>
+      <circle cx="42" cy="34" r="1.2" opacity="0.5"/>
+      <circle cx="118" cy="132" r="1" opacity="0.3"/>
+      <circle cx="196" cy="48" r="1.4" opacity="0.36"/>
+      <circle cx="316" cy="26" r="1" opacity="0.45"/>
+      <circle cx="468" cy="76" r="1.2" opacity="0.28"/>
+      <circle cx="598" cy="40" r="1" opacity="0.5"/>
+      <circle cx="692" cy="146" r="1.3" opacity="0.3"/>
+      <circle cx="742" cy="72" r="1" opacity="0.38"/>
+      <circle cx="1088" cy="72" r="1.2" opacity="0.42"/>
+      <circle cx="1152" cy="168" r="1" opacity="0.3"/>
+      <circle cx="1168" cy="332" r="1.2" opacity="0.42"/>
+      <circle cx="1122" cy="552" r="1.4" opacity="0.36"/>
+      <circle cx="984" cy="594" r="1" opacity="0.38"/>
+      <circle cx="708" cy="588" r="1.2" opacity="0.3"/>
+      <circle cx="544" cy="606" r="1" opacity="0.42"/>
+      <circle cx="406" cy="566" r="1.2" opacity="0.28"/>
+      <circle cx="56" cy="470" r="1" opacity="0.34"/>
+      <circle cx="146" cy="596" r="1.3" opacity="0.3"/>
+      <circle cx="648" cy="496" r="1" opacity="0.34"/>
+      <circle cx="24" cy="272" r="1" opacity="0.3"/>
     </g>
 
-    <!-- relay orbital instrument (right side) -->
+    <!-- rume doorway (right side) -->
     <g>
-      <circle cx="900" cy="315" r="270" fill="none" stroke="#FF8A3D" stroke-opacity="0.08" stroke-width="1.5"/>
+      <!-- one quiet guide ring -->
+      <circle cx="900" cy="318" r="252" fill="none" stroke="#F2F5FA" stroke-opacity="0.07" stroke-width="1.5"/>
 
-      <!-- outer tick ring: 24 marks -->
-      <g transform="translate(900 315)" stroke="#F2F5FA" stroke-opacity="0.3" stroke-width="2" stroke-linecap="round">
-        <line y1="-252" y2="-262" transform="rotate(0)"/>
-        <line y1="-252" y2="-262" transform="rotate(15)"/>
-        <line y1="-252" y2="-262" transform="rotate(30)"/>
-        <line y1="-252" y2="-262" transform="rotate(45)"/>
-        <line y1="-252" y2="-262" transform="rotate(60)"/>
-        <line y1="-252" y2="-262" transform="rotate(75)"/>
-        <line y1="-252" y2="-262" transform="rotate(90)"/>
-        <line y1="-252" y2="-262" transform="rotate(105)"/>
-        <line y1="-252" y2="-262" transform="rotate(120)"/>
-        <line y1="-252" y2="-262" transform="rotate(135)"/>
-        <line y1="-252" y2="-262" transform="rotate(150)"/>
-        <line y1="-252" y2="-262" transform="rotate(165)"/>
-        <line y1="-252" y2="-262" transform="rotate(180)"/>
-        <line y1="-252" y2="-262" transform="rotate(195)"/>
-        <line y1="-252" y2="-262" transform="rotate(210)"/>
-        <line y1="-252" y2="-262" transform="rotate(225)"/>
-        <line y1="-252" y2="-262" transform="rotate(240)"/>
-        <line y1="-252" y2="-262" transform="rotate(255)"/>
-        <line y1="-252" y2="-262" transform="rotate(270)"/>
-        <line y1="-252" y2="-262" transform="rotate(285)"/>
-        <line y1="-252" y2="-262" transform="rotate(300)"/>
-        <line y1="-252" y2="-262" transform="rotate(315)"/>
-        <line y1="-252" y2="-262" transform="rotate(330)"/>
-        <line y1="-252" y2="-262" transform="rotate(345)"/>
-      </g>
+      <!-- warm light inside the doorway -->
+      <circle cx="900" cy="356" r="196" fill="url(#card-core-glow)" opacity="0.72"/>
+      <circle cx="900" cy="356" r="112" fill="none" stroke="#FFB27A" stroke-opacity="0.22" stroke-width="2"/>
 
-      <!-- dotted intermediate orbit -->
-      <circle cx="900" cy="315" r="160" fill="none" stroke="#FFB27A" stroke-opacity="0.42" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 10"/>
+      <!-- open doorway -->
+      <path d="M752 492 V318 A148 148 0 0 1 1048 318 V492" fill="none" stroke="url(#card-arch)" stroke-width="18" stroke-linecap="round"/>
+      <!-- threshold -->
+      <line x1="808" y1="492" x2="992" y2="492" stroke="#F2F5FA" stroke-opacity="0.16" stroke-width="2.5" stroke-linecap="round"/>
 
-      <!-- outer broken orbit -->
-      <g fill="none" stroke="url(#card-arc)" stroke-linecap="round">
-        <path d="M821.3 98.9 A230 230 0 0 1 1116.1 236.3" stroke-width="4.5"/>
-        <path d="M1129.1 295.0 A230 230 0 0 1 978.7 531.1" stroke-width="3" opacity="0.8"/>
-        <path d="M860.1 541.5 A230 230 0 0 1 683.9 393.7" stroke-width="4.5" opacity="0.62"/>
-        <path d="M670.9 335.0 A230 230 0 0 1 802.8 106.5" stroke-width="2.5" opacity="0.42"/>
-      </g>
-
-      <!-- mid arcs -->
-      <g fill="none" stroke="#FFB27A" stroke-linecap="round">
-        <path d="M836.7 141.2 A185 185 0 0 1 1073.8 251.7" stroke-width="2.4" opacity="0.55"/>
-        <path d="M1084.3 298.9 A185 185 0 0 1 963.3 488.8" stroke-width="9" opacity="0.85"/>
-        <path d="M867.9 497.2 A185 185 0 0 1 726.2 378.3" stroke-width="2.4" opacity="0.35"/>
-        <path d="M715.7 331.1 A185 185 0 0 1 821.8 147.3" stroke-width="9" opacity="0.55"/>
-      </g>
-
-      <!-- inner arcs -->
-      <g fill="none" stroke="#FF8A3D" stroke-linecap="round">
-        <path d="M853.8 188.1 A135 135 0 0 1 1026.9 268.8" stroke-width="3" opacity="0.7"/>
-        <path d="M1034.5 303.2 A135 135 0 0 1 946.2 441.9" stroke-width="1.6" opacity="0.5"/>
-        <path d="M876.6 447.9 A135 135 0 0 1 773.1 361.2" stroke-width="6" opacity="0.75"/>
-        <path d="M765.5 326.8 A135 135 0 0 1 842.9 192.6" stroke-width="1.6" opacity="0.4"/>
-      </g>
-
-      <!-- link line between nodes -->
-      <path d="M1031.9 126.6 L768.1 503.4" fill="none" stroke="#F2F5FA" stroke-opacity="0.3" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 10"/>
-
-      <!-- core -->
-      <circle cx="900" cy="315" r="128" fill="url(#card-core-glow)" opacity="0.7"/>
-      <circle cx="900" cy="315" r="104" fill="none" stroke="#FFB27A" stroke-opacity="0.28" stroke-width="1.5"/>
-      <circle cx="900" cy="315" r="72" fill="none" stroke="#FF8A3D" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="2 9" stroke-linecap="round"/>
-      <circle cx="900" cy="315" r="52" fill="#FF8A3D" fill-opacity="0.16" filter="url(#card-soft)"/>
-      <circle cx="900" cy="315" r="38" fill="url(#card-core)"/>
-      <circle cx="888" cy="303" r="10" fill="#FFFFFF" fill-opacity="0.55"/>
-      <path d="M875 337 A38 38 0 0 0 925 337" fill="none" stroke="#B23C06" stroke-opacity="0.28" stroke-width="2" stroke-linecap="round"/>
-
-      <!-- linked nodes -->
-      <g>
-        <circle cx="1031.9" cy="126.6" r="23" fill="#FF8A3D" fill-opacity="0.18"/>
-        <circle cx="1031.9" cy="126.6" r="12" fill="#06080D" stroke="#FFB27A" stroke-width="3.4"/>
-        <circle cx="1031.9" cy="126.6" r="4.6" fill="#FF8A3D"/>
-      </g>
-      <g>
-        <circle cx="768.1" cy="503.4" r="23" fill="#F2F5FA" fill-opacity="0.08"/>
-        <circle cx="768.1" cy="503.4" r="12" fill="#06080D" stroke="#F2F5FA" stroke-width="3.4"/>
-        <circle cx="768.1" cy="503.4" r="4.6" fill="#F2F5FA"/>
-      </g>
+      <!-- warm light -->
+      <circle cx="900" cy="356" r="46" fill="url(#card-core)"/>
+      <circle cx="900" cy="356" r="46" fill="none" stroke="#FFF1E4" stroke-opacity="0.55" stroke-width="1.5"/>
+      <ellipse cx="883" cy="336" rx="14" ry="10" fill="#FFFFFF" fill-opacity="0.45"/>
     </g>
 
     <!-- left copy block -->
     <g>
       <!-- brand lockup -->
-      <g transform="translate(84 54) scale(0.38)">
-        <circle cx="64" cy="64" r="36" fill="url(#card-core-glow)"/>
-        <circle cx="64" cy="64" r="34" fill="none" stroke="#FFB27A" stroke-opacity="0.45" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="0.5 6.5"/>
-        <path d="M108.43 52.09 A46 46 0 0 1 44.56 105.69" fill="none" stroke="url(#card-arc)" stroke-width="4" stroke-linecap="round"/>
-        <path d="M19.57 75.91 A46 46 0 0 1 83.44 22.31" fill="none" stroke="#F2F5FA" stroke-opacity="0.34" stroke-width="2.4" stroke-linecap="round"/>
-        <path d="M99.24 34.43 L28.76 93.57" fill="none" stroke="#F2F5FA" stroke-opacity="0.34" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="2.5 6"/>
-        <circle cx="64" cy="64" r="11.6" fill="url(#card-core)"/>
-        <circle cx="99.24" cy="34.43" r="8.2" fill="#06080D" stroke="#FFB27A" stroke-width="2.6"/>
-        <circle cx="99.24" cy="34.43" r="3.2" fill="#FF8A3D"/>
-        <circle cx="28.76" cy="93.57" r="8.2" fill="#06080D" stroke="#FF8A3D" stroke-width="2.6"/>
-        <circle cx="28.76" cy="93.57" r="3.2" fill="#F2F5FA"/>
+      <g transform="translate(84 46) scale(0.38)">
+        <circle cx="64" cy="72" r="46" fill="url(#card-core-glow)"/>
+        <path d="M31 108 V64 A33 33 0 0 1 97 64 V108" fill="none" stroke="url(#card-arch)" stroke-width="9.5" stroke-linecap="round"/>
+        <circle cx="64" cy="80" r="13.5" fill="url(#card-core)"/>
+        <circle cx="64" cy="80" r="13.5" fill="none" stroke="#FFE8D4" stroke-opacity="0.5" stroke-width="1.4"/>
+        <circle cx="59.5" cy="75.5" r="3.4" fill="#FFFFFF" fill-opacity="0.55"/>
       </g>
-      <text x="145" y="90" fill="#F2F5FA" font-family="'Space Grotesk','Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="28" font-weight="600" letter-spacing="-0.8">Relay</text>
-      <text x="228" y="90" fill="#94A3B8" font-family="'Geist','Inter','Segoe UI',Arial,sans-serif" font-size="15">by habiff.si</text>
+      <text x="145" y="90" fill="#F2F5FA" font-family="'Space Grotesk','Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="28" font-weight="600" letter-spacing="-0.8">Rume</text>
+      <text x="232" y="90" fill="#94A3B8" font-family="'Geist','Inter','Segoe UI',Arial,sans-serif" font-size="15">by habiff.si</text>
 
       <text x="84" y="178" fill="#FFB27A" font-family="'Geist Mono','SFMono-Regular',Consolas,monospace" font-size="13.5" letter-spacing="2.6">LOCAL-FIRST  ·  OPEN SOURCE  ·  MIT</text>
 

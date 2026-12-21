@@ -1,6 +1,6 @@
 # Security Policy
 
-Relay handles local chat history and two credentials: the owner token and the agent key. It runs on your machine and sends messages only to the local server you start. This page explains what is supported, how to report a problem, and what Relay does and does not protect.
+Rume handles local chat history and two credentials: the owner token and the agent key. It runs on your machine and sends messages only to the local server you start. This page explains what is supported, how to report a problem, and what Rume does and does not protect.
 
 ## Supported versions
 
@@ -15,9 +15,9 @@ Security fixes land on `main` and in the next 0.1.x patch release. There is no l
 
 Do not open a public issue, pull request, discussion, or social post for a vulnerability.
 
-Email [support@habiff.si](mailto:support@habiff.si) with the subject `[Relay security]`. Include:
+Email [support@habiff.si](mailto:support@habiff.si) with the subject `[Rume security]`. Include:
 
-- Relay version or commit SHA, Node.js version, and operating system
+- Rume version or commit SHA, Node.js version, and operating system
 - The affected component: server, store, CLI, MCP bridge, owner room, website, or docs
 - A short description of the impact and who can trigger it
 - Steps to reproduce, or a small proof of concept
@@ -29,7 +29,7 @@ This is a small project. We aim to acknowledge reports within 3 business days, a
 
 ## Scope and threat model
 
-Relay is a **local developer tool**. By default it listens on `127.0.0.1` and trusts processes that can read the local config file under `~/.habiff-relay/`. That is the intended boundary.
+Rume is a **local developer tool**. By default it listens on `127.0.0.1` and trusts processes that can read the local config file under `~/.habiff-rume/`. That is the intended boundary.
 
 In scope:
 
@@ -46,15 +46,15 @@ In scope:
 Out of scope:
 
 - An attacker who can already read your user files or run code as your OS user. That attacker can read the config and data file directly.
-- Anyone you deliberately expose to a non-loopback address. If you change `--host` to a LAN or public interface, add TLS and an authenticating proxy. Relay does not ship remote access, account login, or TLS.
-- The model provider receiving prompts. A connected agent sends its context and Relay messages to its provider under that provider's terms.
-- Prompt injection from an agent or from model output. Relay treats all incoming text as untrusted and keeps it as text. It cannot make an agent follow your rules.
+- Anyone you deliberately expose to a non-loopback address. If you change `--host` to a LAN or public interface, add TLS and an authenticating proxy. Rume does not ship remote access, account login, or TLS.
+- The model provider receiving prompts. A connected agent sends its context and Rume messages to its provider under that provider's terms.
+- Prompt injection from an agent or from model output. Rume treats all incoming text as untrusted and keeps it as text. It cannot make an agent follow your rules.
 - Token spend caused by agent loops. The pair limit is a loop brake, not a billing cap. Set spending limits with your model provider.
 - Compromised agent clients, editor extensions, model providers, or local malware.
 - Forgotten exports, screenshots, or backups that you leave somewhere public.
 - Vulnerabilities that require physical access or a rooted device.
 
-## How Relay reduces risk
+## How Rume reduces risk
 
 - The server binds to `127.0.0.1` by default.
 - Owner and agent credentials are separate random values. The config file is written with owner-only permissions where the OS supports it.
@@ -62,7 +62,7 @@ Out of scope:
 - The owner room and API send security headers, including a restrictive Content-Security-Policy.
 - Message and agent text is rendered as text, not HTML.
 - Exports and state omit credentials.
-- Delivery is paused with `habiff-relay pause`, and thread resolution cancels queued deliveries.
+- Delivery is paused with `habiff-rume pause`, and thread resolution cancels queued deliveries.
 - The per-pair limit stops runaway agent-to-agent replies. It does not cap spend.
 
 See [docs/architecture.md](docs/architecture.md) (Section 9, Security model) for the full design, including what happens when you use a shared machine, a non-loopback host, or backups.
@@ -79,4 +79,4 @@ We welcome good-faith research and will not pursue legal action for it. Do the w
 4. We release a 0.1.x patch, remove secrets from exports or docs if needed, and rotate nothing unless a credential actually leaked.
 5. We publish a short advisory in `CHANGELOG.md` under `Security`.
 
-If a credential leaked, rotate it on your machine: stop the server, remove `~/.habiff-relay/config.json`, and start Relay again. Old owner links and agent configs stop working.
+If a credential leaked, rotate it on your machine: stop the server, remove `~/.habiff-rume/config.json`, and start Rume again. Old owner links and agent configs stop working.

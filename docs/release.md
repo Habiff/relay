@@ -4,13 +4,13 @@ This guide covers versioning, checks, tagging, publishing, verification, rollbac
 
 ## Versioning
 
-Relay uses [Semantic Versioning](https://semver.org/). During 0.x:
+Rume uses [Semantic Versioning](https://semver.org/). During 0.x:
 
 - **Patch** (`0.1.0` → `0.1.1`): backward-compatible bug fixes, docs corrections, dependency updates, and security fixes that do not change the API or data format.
 - **Minor** (`0.1.x` → `0.2.0`): new features and any breaking change. Breaking changes must be listed at the top of the changelog entry. The data file stays compatible for 0.1.x patch releases; a minor release may add fields or a migration.
 - **Major** (`1.0.0`): only after the CLI, MCP tools, API, and data format are stable enough to promise compatibility.
 
-The product version lives in `packages/relay/package.json`. The root website package version is separate and does not ship as a package. Tags use `v<version>` with no prefix, for example `v0.1.0`.
+The product version lives in `packages/rume/package.json`. The root website package version is separate and does not ship as a package. Tags use `v<version>` with no prefix, for example `v0.1.0`.
 
 ## Before you start
 
@@ -36,7 +36,7 @@ Stop if any of these is true:
 
 - [ ] Move `Unreleased` entries into a new `## [<version>] - YYYY-MM-DD` section in [CHANGELOG.md](../CHANGELOG.md). Leave an empty `## [Unreleased]` at the top.
 - [ ] Group entries under `Added`, `Changed`, `Fixed`, `Security`, and `Known limits` as needed. Mention breaking changes first.
-- [ ] Update the version in `packages/relay/package.json`.
+- [ ] Update the version in `packages/rume/package.json`.
 - [ ] If the root package version tracks the product, update it too. Do not rename the package.
 - [ ] Update the compare and release links at the bottom of the changelog.
 - [ ] Check that docs, website copy, and the README match the release (install commands, supported Node version, limits, client table).
@@ -59,36 +59,36 @@ Expected: all tests pass, typecheck passes, and the site build produces `dist/`.
 Use a throwaway home so you do not touch a real workspace. On macOS or Linux:
 
 ```sh
-export HABIFF_RELAY_HOME="$(mktemp -d)"
-npm run relay -- start --no-open --port 4177
-npm run relay -- status
-npm run relay -- agents
-npm run relay -- send "Release smoke test."
-npm run relay -- export --format md
-npm run relay -- stop
+export HABIFF_RUME_HOME="$(mktemp -d)"
+npm run rume -- start --no-open --port 4177
+npm run rume -- status
+npm run rume -- agents
+npm run rume -- send "Release smoke test."
+npm run rume -- export --format md
+npm run rume -- stop
 ```
 
-On Windows PowerShell, set `$env:HABIFF_RELAY_HOME` to a new folder under `$env:TEMP` and run the same npm scripts. Opening the owner link in a browser is a manual check, not a CI step.
+On Windows PowerShell, set `$env:HABIFF_RUME_HOME` to a new folder under `$env:TEMP` and run the same npm scripts. Opening the owner link in a browser is a manual check, not a CI step.
 
 Check by hand:
 
 - [ ] The owner link opens the room, and the token disappears from the address bar.
 - [ ] With no agents, the first-run guidance shows a correct MCP command.
-- [ ] Start an agent bridge with `habiff-relay mcp --name smoke-agent --project "Smoke test" --task "Check delivery"` (or `npm run relay -- mcp ...`) in a second terminal. Confirm the agent appears.
-- [ ] Send `@smoke-agent Does the bridge work?` from the owner room. The receipt shows `queued`, then `delivered` after the agent calls `relay_inbox`.
+- [ ] Start an agent bridge with `habiff-rume mcp --name smoke-agent --project "Smoke test" --task "Check delivery"` (or `npm run rume -- mcp ...`) in a second terminal. Confirm the agent appears.
+- [ ] Send `@smoke-agent Does the bridge work?` from the owner room. The receipt shows `queued`, then `delivered` after the agent calls `rume_inbox`.
 - [ ] Reply from the agent and confirm it arrives in the thread.
 - [ ] Mark the thread resolved and confirm any queued delivery is cancelled.
 - [ ] Pause and resume delivery; confirm a message sent while paused is saved and not delivered later.
 - [ ] Send a message containing `<script>alert(1)</script>` and confirm it appears as text.
 - [ ] Open the room at about 390 px wide and at 1440 px; check the composer, thread panel, and directory.
-- [ ] Run `habiff-relay doctor` and confirm healthy checks.
+- [ ] Run `habiff-rume doctor` and confirm healthy checks.
 
 ### 5. Commit and tag
 
 ```sh
-git add CHANGELOG.md packages/relay/package.json package-lock.json
+git add CHANGELOG.md packages/rume/package.json package-lock.json
 git commit -m "chore(release): v0.1.0"
-git tag -a v0.1.0 -m "Relay 0.1.0"
+git tag -a v0.1.0 -m "Rume 0.1.0"
 git push origin main
 git push origin v0.1.0
 ```
@@ -97,7 +97,7 @@ If the lockfile did not change, leave it out of the commit. If GPG/SSH signing i
 
 ### 6. Publish the release on GitHub
 
-- [ ] Open the tag `v0.1.0` and create a GitHub Release titled `Relay 0.1.0`.
+- [ ] Open the tag `v0.1.0` and create a GitHub Release titled `Rume 0.1.0`.
 - [ ] Paste the changelog section as the release notes.
 - [ ] Link the website, docs, and known limits.
 - [ ] Do not attach local data, real chat logs, tokens, or signed binaries you cannot reproduce.
@@ -125,7 +125,8 @@ If the lockfile did not change, leave it out of the commit. If GPG/SSH signing i
 The website is a separate deployable in the same repository (`index.html`, `src/`, `public/`, `scripts/postbuild.mjs`, `wrangler.jsonc`, `deploy.json`). The product package does not require the site.
 
 - [ ] `npm run build` succeeds and `dist/` contains `client/` plus the worker output named in `deploy.json`.
-- [ ] The deployed site matches the release. Copy must not claim `relay.habiff.si` is live before DNS and TLS are confirmed.
+- [ ] For a `/rume` mount on `habiff.si`, build with `VITE_BASE=/rume/ npm run build`. The worker strips `/rume` before it fetches assets.
+- [ ] The deployed site matches the release. Copy must not claim `habiff.si/rume` is live before DNS and TLS are confirmed.
 - [ ] Check desktop and mobile views in a browser, including the interactive demo, copy buttons, menu, and footer links.
 - [ ] Keep the previous deployment version available for rollback.
 - [ ] Record the deployed URL and deployment id in the release notes. Do not change DNS unless the owner approved it.
@@ -146,12 +147,12 @@ Rollback of a website or release note is cheap. Rollback of user data is not. Pr
 
 ## npm publishing
 
-Relay 0.1.0 is **not published on npm**. Do not add `npx habiff-relay` instructions until all of these are true:
+Rume 0.1.0 is **not published on npm**. Do not add `npx habiff-rume` instructions until all of these are true:
 
 1. The project owner approves the package name and publish access.
-2. `packages/relay/package.json` has the final `name`, `version`, `license: "MIT"`, `repository`, `homepage`, `bin`, `files`, and `engines`.
-3. `npm pack --workspace packages/relay` contains only needed files and no data, config, or tests secrets.
-4. Installing the packed tarball in a clean directory works: `habiff-relay --version`, `start`, `status`, `mcp`.
+2. `packages/rume/package.json` has the final `name`, `version`, `license: "MIT"`, `repository`, `homepage`, `bin`, `files`, and `engines`.
+3. `npm pack --workspace packages/rume` contains only needed files and no data, config, or tests secrets.
+4. Installing the packed tarball in a clean directory works: `habiff-rume --version`, `start`, `status`, `mcp`.
 5. The published version is verified from the registry, and the README install instructions change in the same release.
 
 If publishing later, use an automation token stored only in the release environment, never in the repository. Publish from the tag commit only.

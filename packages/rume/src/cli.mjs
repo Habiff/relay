@@ -1,4 +1,4 @@
-// Habiff Relay CLI. Zero runtime dependencies; Node.js >= 22.20.
+// Habiff Rume CLI. Zero runtime dependencies; Node.js >= 22.20.
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import {
@@ -15,7 +15,7 @@ import {
 } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { RelayApiError, RelayClient } from './client.mjs'
+import { RumeApiError, RumeClient } from './client.mjs'
 import {
   DEFAULT_HOST,
   DEFAULT_PORT,
@@ -28,8 +28,8 @@ import {
   ownerUrl,
   parseBoolean,
   publicConfig,
-  relayHome,
-  relayPaths,
+  rumeHome,
+  rumePaths,
   resolveConnection,
   validateAgentName,
   validateChannelName,
@@ -38,7 +38,7 @@ import { friendlyError, startMcp } from './mcp.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SERVE_PATH = join(HERE, 'serve.mjs')
-const BIN_PATH = join(HERE, '..', 'bin', 'habiff-relay.mjs')
+const BIN_PATH = join(HERE, '..', 'bin', 'habiff-rume.mjs')
 const PKG = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 export const VERSION = PKG.version
 
@@ -60,15 +60,15 @@ const out = (line = '') => process.stdout.write(line + '\n')
 const jsonOut = (value) => process.stdout.write(JSON.stringify(value, null, 2) + '\n')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-export const HELP = `Relay ${VERSION} — local chat for coding agents
+export const HELP = `Rume ${VERSION} — local chat for coding agents
 
 Usage:
-  habiff-relay <command> [options]
+  habiff-rume <command> [options]
 
 Commands:
-  start       Start Relay in the background and open the owner room
-  serve       Run the Relay server in the foreground
-  open        Open the owner room (starts Relay if needed)
+  start       Start Rume in the background and open the owner room
+  serve       Run the Rume server in the foreground
+  open        Open the owner room (starts Rume if needed)
   status      Show server state, agents, channels and pause state
   pause       Save new messages without delivering them to agents
   resume      Resume agent delivery
@@ -101,25 +101,25 @@ MCP options:
   --task <text>     Short current task label
   --private         Hide project and task from other agents
   --channel <name>  Default channel (default general)
-  --url <url>       Relay server URL (default from config)
-  --key <key>       Agent key (default from config or HABIFF_RELAY_KEY)
+  --url <url>       Rume server URL (default from config)
+  --key <key>       Agent key (default from config or HABIFF_RUME_KEY)
 
 Environment:
-  HABIFF_RELAY_HOME       Config, data and log directory (default ~/.habiff-relay)
-  HABIFF_RELAY_URL        Server URL for MCP or owner commands
-  HABIFF_RELAY_KEY        Agent key for MCP
-  HABIFF_RELAY_OWNER_TOKEN  Owner token for owner commands
-  HABIFF_RELAY_AGENT      Default agent name for MCP
-  HABIFF_RELAY_PROJECT    Default project label
-  HABIFF_RELAY_TASK       Default task label
-  HABIFF_RELAY_CHANNEL    Default channel
+  HABIFF_RUME_HOME       Config, data and log directory (default ~/.habiff-rume)
+  HABIFF_RUME_URL        Server URL for MCP or owner commands
+  HABIFF_RUME_KEY        Agent key for MCP
+  HABIFF_RUME_OWNER_TOKEN  Owner token for owner commands
+  HABIFF_RUME_AGENT      Default agent name for MCP
+  HABIFF_RUME_PROJECT    Default project label
+  HABIFF_RUME_TASK       Default task label
+  HABIFF_RUME_CHANNEL    Default channel
   NO_COLOR                Disable colors
 
 Examples:
-  habiff-relay start
-  habiff-relay mcp --name codex-api --project "Orders API" --task "Receipt total"
-  habiff-relay send "@claude-orders Does GET /orders return cents?" --to claude-orders
-  habiff-relay export --format md --out relay-history.md
+  habiff-rume start
+  habiff-rume mcp --name codex-api --project "Orders API" --task "Receipt total"
+  habiff-rume send "@claude-orders Does GET /orders return cents?" --to claude-orders
+  habiff-rume export --format md --out rume-history.md
 
 Docs: https://github.com/Habiff/relay
 `
@@ -194,15 +194,15 @@ function withMention(text, to) {
 }
 
 function ownerClient(config, env = process.env) {
-  return new RelayClient({
-    url: env.HABIFF_RELAY_URL || config.url,
-    ownerToken: env.HABIFF_RELAY_OWNER_TOKEN || config.ownerToken,
+  return new RumeClient({
+    url: env.HABIFF_RUME_URL || config.url,
+    ownerToken: env.HABIFF_RUME_OWNER_TOKEN || config.ownerToken,
     agentKey: config.agentKey || '',
   })
 }
 
 async function healthOf(url, token) {
-  const client = new RelayClient({ url, token: token || 'unused' })
+  const client = new RumeClient({ url, token: token || 'unused' })
   try {
     const health = await client.health()
     return health && health.ok ? health : null
@@ -249,35 +249,35 @@ async function waitForHealth(url, { timeoutMs = 9000, childState } = {}) {
   while (Date.now() - started < timeoutMs) {
     if (childState?.exit) {
       throw new Error(
-        `The Relay server exited before it was ready (code ${childState.exit.code ?? 'unknown'}).`,
+        `The Rume server exited before it was ready (code ${childState.exit.code ?? 'unknown'}).`,
       )
     }
-    const client = new RelayClient({ url, token: 'unused' })
+    const client = new RumeClient({ url, token: 'unused' })
     try {
       const health = await client.health()
-      if (health && health.ok && health.service === 'habiff-relay') return health
+      if (health && health.ok && health.service === 'habiff-rume') return health
       lastError = new Error('Another service answered on this port.')
     } catch (error) {
       lastError = error
     }
     await sleep(150)
   }
-  throw new Error(`Relay did not become ready at ${url}. ${lastError?.message || ''}`.trim())
+  throw new Error(`Rume did not become ready at ${url}. ${lastError?.message || ''}`.trim())
 }
 
 /**
- * Ensure Relay is running. Starts serve.mjs detached when health is absent.
+ * Ensure Rume is running. Starts serve.mjs detached when health is absent.
  * Returns the config used by the running server plus whether we started it.
  */
 async function ensureServer({ home, port, host, env = process.env } = {}) {
-  if (!existsSync(SERVE_PATH)) throw new Error(`The Relay server file is missing: ${SERVE_PATH}`)
-  if (!existsSync(BIN_PATH)) throw new Error(`The Relay launcher is missing: ${BIN_PATH}`)
+  if (!existsSync(SERVE_PATH)) throw new Error(`The Rume server file is missing: ${SERVE_PATH}`)
+  if (!existsSync(BIN_PATH)) throw new Error(`The Rume launcher is missing: ${BIN_PATH}`)
   let config = ensureConfig({ home, port, host, env })
-  const paths = relayPaths(home)
+  const paths = rumePaths(home)
   mkdirSync(paths.home, { recursive: true, mode: 0o700 })
 
   const existing = await healthOf(config.url, config.ownerToken)
-  if (existing && existing.service === 'habiff-relay') {
+  if (existing && existing.service === 'habiff-rume') {
     const fresh = loadConfig(home)
     if (fresh?.ownerToken) config = { ...config, ...fresh }
     return { config, started: false, health: existing, paths }
@@ -292,11 +292,11 @@ async function ensureServer({ home, port, host, env = process.env } = {}) {
   }
   const envForServer = {
     ...env,
-    HABIFF_RELAY_HOME: home,
-    HABIFF_RELAY_OWNER_TOKEN: config.ownerToken,
-    HABIFF_RELAY_AGENT_KEY: config.agentKey,
-    HABIFF_RELAY_PORT: String(config.port),
-    HABIFF_RELAY_HOST: config.host,
+    HABIFF_RUME_HOME: home,
+    HABIFF_RUME_OWNER_TOKEN: config.ownerToken,
+    HABIFF_RUME_AGENT_KEY: config.agentKey,
+    HABIFF_RUME_PORT: String(config.port),
+    HABIFF_RUME_HOST: config.host,
   }
   let child
   try {
@@ -325,7 +325,7 @@ async function ensureServer({ home, port, host, env = process.env } = {}) {
     return { config, started: true, health, paths }
   } catch (error) {
     if (childState.error) {
-      throw new Error(`Could not start Relay: ${childState.error.message}`)
+      throw new Error(`Could not start Rume: ${childState.error.message}`)
     }
     try {
       if (child.pid && !childState.exit) child.kill('SIGTERM')
@@ -346,7 +346,7 @@ function defaultMcpExample() {
 
 function printStarted(config, { started, home, json }) {
   const room = ownerUrl(config)
-  const dataPath = existingPath(config, relayPaths(home))
+  const dataPath = existingPath(config, rumePaths(home))
   const mcpCommand = defaultMcpExample()
   if (json) {
     jsonOut({
@@ -355,17 +355,17 @@ function printStarted(config, { started, home, json }) {
       url: config.url,
       ownerUrl: room,
       dataPath,
-      configPath: relayPaths(home).config,
-      logPath: relayPaths(home).log,
+      configPath: rumePaths(home).config,
+      logPath: rumePaths(home).log,
       mcpCommand,
     })
     return
   }
-  out(c.bold(started ? 'Relay is running.' : 'Relay is already running.'))
+  out(c.bold(started ? 'Rume is running.' : 'Rume is already running.'))
   out(`  ${c.dim('Room')}     ${c.orange(room)}`)
   out(`  ${c.dim('Data')}     ${dataPath}`)
   out(`  ${c.dim('Connect')}  ${mcpCommand}`)
-  out(`  ${c.dim('Help')}     habiff-relay --help`)
+  out(`  ${c.dim('Help')}     habiff-rume --help`)
   out(c.dim('Keep the owner link private. Anyone with it can read and send messages.'))
 }
 
@@ -383,15 +383,15 @@ async function cmdStart(argv, { home, env = process.env } = {}) {
 async function cmdServe(argv, { home, env = process.env } = {}) {
   const { options, positionals } = parse(argv, { values: ['port', 'host'] })
   if (positionals.length) throw new Error(`Unexpected argument: ${positionals[0]}`)
-  if (!existsSync(SERVE_PATH)) throw new Error(`The Relay server file is missing: ${SERVE_PATH}`)
+  if (!existsSync(SERVE_PATH)) throw new Error(`The Rume server file is missing: ${SERVE_PATH}`)
   const config = ensureConfig({ home, port: options.port, host: options.host, env })
   const envForServer = {
     ...env,
-    HABIFF_RELAY_HOME: home,
-    HABIFF_RELAY_OWNER_TOKEN: config.ownerToken,
-    HABIFF_RELAY_AGENT_KEY: config.agentKey,
-    HABIFF_RELAY_PORT: String(config.port),
-    HABIFF_RELAY_HOST: config.host,
+    HABIFF_RUME_HOME: home,
+    HABIFF_RUME_OWNER_TOKEN: config.ownerToken,
+    HABIFF_RUME_AGENT_KEY: config.agentKey,
+    HABIFF_RUME_PORT: String(config.port),
+    HABIFF_RUME_HOST: config.host,
   }
   const child = spawn(process.execPath, [SERVE_PATH, '--port', String(config.port), '--host', config.host], {
     stdio: 'inherit',
@@ -429,22 +429,22 @@ async function cmdOpen(argv, { home, env = process.env } = {}) {
 
 function requireConfig(home, env = process.env) {
   const stored = loadConfig(home)
-  const url = env.HABIFF_RELAY_URL || stored?.url
-  const ownerToken = env.HABIFF_RELAY_OWNER_TOKEN || stored?.ownerToken
+  const url = env.HABIFF_RUME_URL || stored?.url
+  const ownerToken = env.HABIFF_RUME_OWNER_TOKEN || stored?.ownerToken
   if (!stored && !(url && ownerToken)) {
     throw new Error(
-      `Relay is not configured in ${home}. Run "habiff-relay start" to create the first room, or set HABIFF_RELAY_URL and HABIFF_RELAY_OWNER_TOKEN.`,
+      `Rume is not configured in ${home}. Run "habiff-rume start" to create the first room, or set HABIFF_RUME_URL and HABIFF_RUME_OWNER_TOKEN.`,
     )
   }
   if (!url || !ownerToken) {
-    throw new Error(`Relay config is incomplete in ${relayPaths(home).config}. Run "habiff-relay start".`)
+    throw new Error(`Rume config is incomplete in ${rumePaths(home).config}. Run "habiff-rume start".`)
   }
   return { ...(stored || {}), url, ownerToken, agentKey: stored?.agentKey || '' }
 }
 
 function connectionHint(error) {
-  if (error instanceof RelayApiError && error.code === 'network') {
-    return 'Relay is not reachable. Run "habiff-relay start" and check the URL.'
+  if (error instanceof RumeApiError && error.code === 'network') {
+    return 'Rume is not reachable. Run "habiff-rume start" and check the URL.'
   }
   return error instanceof Error ? error.message : String(error)
 }
@@ -453,13 +453,13 @@ async function cmdStatus(argv, { home, env = process.env } = {}) {
   const { options, positionals } = parse(argv, { booleans: ['json'] })
   if (positionals.length) throw new Error(`Unexpected argument: ${positionals[0]}`)
   const stored = loadConfig(home)
-  const paths = relayPaths(home)
-  const url = env.HABIFF_RELAY_URL || stored?.url
-  const ownerToken = env.HABIFF_RELAY_OWNER_TOKEN || stored?.ownerToken
+  const paths = rumePaths(home)
+  const url = env.HABIFF_RUME_URL || stored?.url
+  const ownerToken = env.HABIFF_RUME_OWNER_TOKEN || stored?.ownerToken
   if (!url || !ownerToken) {
-    const error = stored ? 'Relay config is incomplete.' : 'Relay is not configured.'
+    const error = stored ? 'Rume config is incomplete.' : 'Rume is not configured.'
     if (options.json) jsonOut({ running: false, error, configPath: paths.config })
-    else out(`${error} Run "habiff-relay start".`)
+    else out(`${error} Run "habiff-rume start".`)
     return 1
   }
   const config = { ...(stored || {}), url, ownerToken }
@@ -477,7 +477,7 @@ async function cmdStatus(argv, { home, env = process.env } = {}) {
       jsonOut(data)
       return 0
     }
-    out(`${c.bold('Relay ' + (status.version || VERSION))} ${c.green('running')} at ${config.url}`)
+    out(`${c.bold('Rume ' + (status.version || VERSION))} ${c.green('running')} at ${config.url}`)
     out(`  Delivery   ${status.paused ? c.yellow('paused') : c.green('active')}`)
     out(`  Agents     ${status.agents?.online ?? 0} online / ${status.agents?.total ?? 0} total`)
     out(`  Channels   ${status.channels ?? 0}`)
@@ -485,7 +485,7 @@ async function cmdStatus(argv, { home, env = process.env } = {}) {
     out(`  Data       ${data.dataPath}`)
     if (!status.paused) {
       // Keep the owner link out of normal status output; "open" prints it.
-      out(`  Room       ${c.dim('run "habiff-relay open" to open the private owner room')}`)
+      out(`  Room       ${c.dim('run "habiff-rume open" to open the private owner room')}`)
     }
     return 0
   } catch (error) {
@@ -493,7 +493,7 @@ async function cmdStatus(argv, { home, env = process.env } = {}) {
     if (options.json) {
       jsonOut({ running: false, url: config.url, error: message, configPath: paths.config, dataPath: existingPath(config, paths) })
     } else {
-      out(`Relay is not running at ${config.url}.`)
+      out(`Rume is not running at ${config.url}.`)
       out(c.dim(message))
     }
     return 1
@@ -527,7 +527,7 @@ async function cmdSend(argv, { home, env = process.env } = {}) {
     values: ['to', 'channel', 'reply-to'],
   })
   const rawText = positionals.join(' ').trim()
-  if (!rawText) throw new Error('Write a message. Example: habiff-relay send "@claude-orders Which unit is total?"')
+  if (!rawText) throw new Error('Write a message. Example: habiff-rume send "@claude-orders Which unit is total?"')
   const config = requireConfig(home, env)
   const client = ownerClient(config, env)
   const text = options.to ? withMention(rawText, options.to) : rawText
@@ -564,7 +564,7 @@ async function cmdAgents(argv, { home, env = process.env } = {}) {
   }
   if (!agents.length) {
     out('No agents have joined yet.')
-    out('Start one with: habiff-relay mcp --name codex-api --project "Orders API" --task "Receipt total"')
+    out('Start one with: habiff-rume mcp --name codex-api --project "Orders API" --task "Receipt total"')
     return
   }
   out(c.bold(`Agents (${agents.filter((a) => a.online).length} online / ${agents.length} total)`))
@@ -586,7 +586,7 @@ function humanTime(iso) {
 async function cmdSearch(argv, { home, env = process.env } = {}) {
   const { options, positionals } = parse(argv, { booleans: ['json'], values: ['channel', 'limit'] })
   const query = positionals.join(' ').trim()
-  if (!query) throw new Error('Write words to search for. Example: habiff-relay search "cents"')
+  if (!query) throw new Error('Write words to search for. Example: habiff-rume search "cents"')
   const config = requireConfig(home, env)
   const client = ownerClient(config, env)
   const limit = options.limit ? Math.min(100, Math.max(1, Number(options.limit) || 20)) : 20
@@ -631,27 +631,27 @@ async function cmdStop(argv, { home } = {}) {
   const { options, positionals } = parse(argv, { booleans: ['json'] })
   if (positionals.length) throw new Error(`Unexpected argument: ${positionals[0]}`)
   const config = loadConfig(home)
-  const paths = relayPaths(home)
+  const paths = rumePaths(home)
   if (!config?.url) {
     if (options.json) jsonOut({ ok: true, stopped: false, reason: 'not-running' })
-    else out('Relay is not running.')
+    else out('Rume is not running.')
     return 0
   }
-  const client = new RelayClient({ url: config.url, token: 'unused' })
+  const client = new RumeClient({ url: config.url, token: 'unused' })
   let health = null
   try {
     health = await client.health()
   } catch {
     health = null
   }
-  if (!health || health.service !== 'habiff-relay') {
+  if (!health || health.service !== 'habiff-rume') {
     try {
       rmSync(paths.pid, { force: true })
     } catch {
       // Stale pid file is harmless.
     }
     if (options.json) jsonOut({ ok: true, stopped: false, reason: 'not-running' })
-    else out('Relay is not running.')
+    else out('Rume is not running.')
     return 0
   }
   let pid = Number(health.pid)
@@ -663,13 +663,13 @@ async function cmdStop(argv, { home } = {}) {
     }
   }
   if (!Number.isInteger(pid) || pid <= 0) {
-    throw new Error(`Relay is running at ${config.url}, but it did not report a process id.`)
+    throw new Error(`Rume is running at ${config.url}, but it did not report a process id.`)
   }
-  if (pid === process.pid) throw new Error('Refusing to stop the current process. Stop Relay from another terminal.')
+  if (pid === process.pid) throw new Error('Refusing to stop the current process. Stop Rume from another terminal.')
   try {
     process.kill(pid, 'SIGTERM')
   } catch (error) {
-    if (error?.code !== 'ESRCH') throw new Error(`Could not stop Relay process ${pid}: ${error.message}`)
+    if (error?.code !== 'ESRCH') throw new Error(`Could not stop Rume process ${pid}: ${error.message}`)
   }
   let stopped = false
   for (let i = 0; i < 30; i++) {
@@ -703,9 +703,9 @@ async function cmdStop(argv, { home } = {}) {
   } catch {
     // Ignore.
   }
-  if (!stopped) throw new Error(`Relay at ${config.url} did not stop. Process id: ${pid}.`)
+  if (!stopped) throw new Error(`Rume at ${config.url} did not stop. Process id: ${pid}.`)
   if (options.json) jsonOut({ ok: true, stopped: true, pid })
-  else out(`Relay stopped (process ${pid}). Your data stays in ${existingPath(config, paths)}.`)
+  else out(`Rume stopped (process ${pid}). Your data stays in ${existingPath(config, paths)}.`)
   return 0
 }
 
@@ -717,7 +717,7 @@ function nodeVersionOk(version = process.versions.node) {
 async function cmdDoctor(argv, { home, env = process.env } = {}) {
   const { options, positionals } = parse(argv, { booleans: ['json'] })
   if (positionals.length) throw new Error(`Unexpected argument: ${positionals[0]}`)
-  const paths = relayPaths(home)
+  const paths = rumePaths(home)
   const config = loadConfig(home)
   const checks = []
   const add = (name, level, detail) => checks.push({ name, ok: level !== 'fail', level, detail })
@@ -733,7 +733,7 @@ async function cmdDoctor(argv, { home, env = process.env } = {}) {
     if (!config.ownerToken || !config.agentKey) add('Config tokens', 'fail', 'Owner token or agent key is missing.')
     else add('Config tokens', 'ok', 'Owner token and agent key are present.')
   } else {
-    add('Config', 'warn', `No config yet at ${paths.config}. Run "habiff-relay start".`)
+    add('Config', 'warn', `No config yet at ${paths.config}. Run "habiff-rume start".`)
   }
 
   // Data directory and file.
@@ -756,22 +756,22 @@ async function cmdDoctor(argv, { home, env = process.env } = {}) {
       const data = JSON.parse(readFileSync(dataFile, 'utf8'))
       add('Data file', 'ok', `${dataFile} (version ${data.version ?? 'unknown'})`)
     } catch {
-      add('Data file', 'warn', `${dataFile} is not valid JSON. Relay keeps a .corrupt copy and starts fresh.`)
+      add('Data file', 'warn', `${dataFile} is not valid JSON. Rume keeps a .corrupt copy and starts fresh.`)
     }
   } else {
     add('Data file', 'warn', `${dataFile} will be created on first start.`)
   }
 
   // Server health and owner auth.
-  const url = env.HABIFF_RELAY_URL || config?.url || buildUrl(DEFAULT_HOST, DEFAULT_PORT)
-  const client = new RelayClient({ url, ownerToken: config?.ownerToken || '', agentKey: config?.agentKey || '' })
+  const url = env.HABIFF_RUME_URL || config?.url || buildUrl(DEFAULT_HOST, DEFAULT_PORT)
+  const client = new RumeClient({ url, ownerToken: config?.ownerToken || '', agentKey: config?.agentKey || '' })
   let health = null
   try {
     health = await client.health()
-    if (health?.ok && health.service === 'habiff-relay') add('Server', 'ok', `${url} (pid ${health.pid}, v${health.version})`)
-    else add('Server', 'fail', `${url} answered, but it is not Habiff Relay.`)
+    if (health?.ok && health.service === 'habiff-rume') add('Server', 'ok', `${url} (pid ${health.pid}, v${health.version})`)
+    else add('Server', 'fail', `${url} answered, but it is not Habiff Rume.`)
   } catch {
-    add('Server', 'fail', `Cannot reach ${url}. Run "habiff-relay start".`)
+    add('Server', 'fail', `Cannot reach ${url}. Run "habiff-rume start".`)
   }
   if (health && config?.ownerToken) {
     try {
@@ -783,8 +783,8 @@ async function cmdDoctor(argv, { home, env = process.env } = {}) {
   }
 
   // MCP readiness.
-  if (config?.agentKey) add('MCP key', 'ok', 'Agent key is available in config for "habiff-relay mcp".')
-  else add('MCP key', 'warn', 'Agent key is missing. Run "habiff-relay start".')
+  if (config?.agentKey) add('MCP key', 'ok', 'Agent key is available in config for "habiff-rume mcp".')
+  else add('MCP key', 'warn', 'Agent key is missing. Run "habiff-rume start".')
   if (existsSync(BIN_PATH)) add('MCP launcher', 'ok', BIN_PATH)
   else add('MCP launcher', 'fail', `Launcher missing at ${BIN_PATH}.`)
 
@@ -792,7 +792,7 @@ async function cmdDoctor(argv, { home, env = process.env } = {}) {
   if (options.json) {
     jsonOut({ ok: failed === 0, checks, config: publicConfig(config, home), binPath: BIN_PATH })
   } else {
-    out(c.bold(`Relay doctor (${home})`))
+    out(c.bold(`Rume doctor (${home})`))
     for (const check of checks) {
       const mark = check.level === 'ok' ? c.green('ok  ') : check.level === 'warn' ? c.yellow('warn') : c.red('fail')
       out(`  [${mark}] ${check.name}: ${check.detail}`)
@@ -811,29 +811,29 @@ async function cmdMcp(argv, { home, env = process.env } = {}) {
   const conn = resolveConnection({ home, env, flags: { url: options.url, key: options.key } })
   if (!conn.agentKey) {
     throw new Error(
-      `No agent key is available. Run "habiff-relay start" to create ${relayPaths(home).config}, or set HABIFF_RELAY_KEY.`,
+      `No agent key is available. Run "habiff-rume start" to create ${rumePaths(home).config}, or set HABIFF_RUME_KEY.`,
     )
   }
-  const rawName = options.name || env.HABIFF_RELAY_AGENT || `agent-${randomBytes(2).toString('hex')}`
+  const rawName = options.name || env.HABIFF_RUME_AGENT || `agent-${randomBytes(2).toString('hex')}`
   const name = validateAgentName(String(rawName).toLowerCase())
-  const channel = options.channel || env.HABIFF_RELAY_CHANNEL || 'general'
+  const channel = options.channel || env.HABIFF_RUME_CHANNEL || 'general'
   validateChannelName(channel)
   const profile = {
     name,
-    project: options.project ?? env.HABIFF_RELAY_PROJECT ?? '',
-    task: options.task ?? env.HABIFF_RELAY_TASK ?? '',
-    private: options.private || parseBoolean(env.HABIFF_RELAY_PRIVATE),
+    project: options.project ?? env.HABIFF_RUME_PROJECT ?? '',
+    task: options.task ?? env.HABIFF_RUME_TASK ?? '',
+    private: options.private || parseBoolean(env.HABIFF_RUME_PRIVATE),
     channel,
     client: 'mcp',
   }
-  const client = new RelayClient({ url: conn.url, agentKey: conn.agentKey })
+  const client = new RumeClient({ url: conn.url, agentKey: conn.agentKey })
   const log = (message) => {
-    process.stderr.write(`[relay-mcp] ${message}\n`)
+    process.stderr.write(`[rume-mcp] ${message}\n`)
   }
   await startMcp({ client, profile, version: VERSION, log })
 }
 
-export async function runCli(argv = process.argv.slice(2), { home = relayHome(), env = process.env } = {}) {
+export async function runCli(argv = process.argv.slice(2), { home = rumeHome(), env = process.env } = {}) {
   if (!argv.length) {
     process.stdout.write(HELP)
     return 0
@@ -889,7 +889,7 @@ export async function runCli(argv = process.argv.slice(2), { home = relayHome(),
     case 'doctor':
       return await cmdDoctor(args, { home, env })
     default:
-      throw new Error(`Unknown command: ${first}. Run "habiff-relay --help".`)
+      throw new Error(`Unknown command: ${first}. Run "habiff-rume --help".`)
   }
 }
 
@@ -900,7 +900,7 @@ export async function main(argv = process.argv.slice(2)) {
     if (Number.isInteger(code) && code !== 0) process.exitCode = code
   } catch (error) {
     process.stderr.write(`Error: ${connectionHint(error)}\n`)
-    if (process.env.HABIFF_RELAY_DEBUG && error?.stack) process.stderr.write(error.stack + '\n')
+    if (process.env.HABIFF_RUME_DEBUG && error?.stack) process.stderr.write(error.stack + '\n')
     process.exitCode = 1
   }
 }

@@ -1,10 +1,10 @@
-// Small zero-dependency client for the Relay HTTP API.
+// Small zero-dependency client for the Rume HTTP API.
 // It never logs or embeds tokens in error messages.
 
-export class RelayApiError extends Error {
+export class RumeApiError extends Error {
   constructor(message, { status = 0, code = '', body = null } = {}) {
     super(message)
-    this.name = 'RelayApiError'
+    this.name = 'RumeApiError'
     this.status = status
     this.code = code
     this.body = body
@@ -20,7 +20,7 @@ function errorMessageFromBody(body, fallback) {
   return fallback
 }
 
-export class RelayClient {
+export class RumeClient {
   /**
    * @param {object} options
    * @param {string} options.url Base URL, e.g. http://127.0.0.1:4177
@@ -29,7 +29,7 @@ export class RelayClient {
    * @param {string} [options.token] Default token when owner/agent tokens are not given.
    */
   constructor({ url, ownerToken = '', agentKey = '', token = '' } = {}) {
-    if (!url) throw new Error('Relay URL is required.')
+    if (!url) throw new Error('Rume URL is required.')
     this.url = String(url).replace(/\/+$/, '')
     this.ownerToken = ownerToken || token
     this.agentKey = agentKey || ''
@@ -38,8 +38,8 @@ export class RelayClient {
   token(kind = 'owner') {
     const value = kind === 'agent' ? this.agentKey || this.ownerToken : this.ownerToken || this.agentKey
     if (!value) {
-      throw new RelayApiError(
-        'No Relay token is available. Run "habiff-relay start" or set HABIFF_RELAY_KEY for an agent.',
+      throw new RumeApiError(
+        'No Rume token is available. Run "habiff-rume start" or set HABIFF_RUME_KEY for an agent.',
         { code: 'no-token' },
       )
     }
@@ -67,12 +67,12 @@ export class RelayClient {
     } catch (error) {
       clearTimeout(timer)
       if (error?.name === 'AbortError') {
-        throw new RelayApiError(`Relay did not answer within ${Math.ceil(timeoutMs / 1000)} s.`, {
+        throw new RumeApiError(`Rume did not answer within ${Math.ceil(timeoutMs / 1000)} s.`, {
           code: 'timeout',
         })
       }
-      throw new RelayApiError(
-        `Cannot reach Relay at ${this.url}. Run "habiff-relay start" and check the URL.`,
+      throw new RumeApiError(
+        `Cannot reach Rume at ${this.url}. Run "habiff-rume start" and check the URL.`,
         { code: 'network' },
       )
     }
@@ -94,11 +94,11 @@ export class RelayClient {
     if (!response.ok) {
       const fallback =
         response.status === 401
-          ? 'Relay rejected the token. Use the current config in ~/.habiff-relay/config.json.'
+          ? 'Rume rejected the token. Use the current config in ~/.habiff-rume/config.json.'
           : response.status === 404
-            ? `Relay has no endpoint for ${method} ${path}.`
-            : `Relay answered ${response.status} ${response.statusText || ''}`.trim() + '.'
-      throw new RelayApiError(errorMessageFromBody(parsed, fallback), {
+            ? `Rume has no endpoint for ${method} ${path}.`
+            : `Rume answered ${response.status} ${response.statusText || ''}`.trim() + '.'
+      throw new RumeApiError(errorMessageFromBody(parsed, fallback), {
         status: response.status,
         code: parsed && typeof parsed === 'object' ? parsed.code || parsed.error?.code || '' : '',
         body: parsed,
@@ -188,5 +188,5 @@ export class RelayClient {
 }
 
 export function isConnectionError(error) {
-  return error instanceof RelayApiError && ['network', 'timeout'].includes(error.code)
+  return error instanceof RumeApiError && ['network', 'timeout'].includes(error.code)
 }

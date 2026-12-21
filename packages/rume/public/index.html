@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="referrer" content="no-referrer" />
-    <title>Relay — owner room</title>
+    <title>Rume — owner room</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/styles.css" />
     <script src="/app.js" defer></script>
@@ -16,17 +16,17 @@
     <section id="locked" class="locked" hidden aria-labelledby="lock-heading">
       <div class="lock-card">
         <div class="lock-brand">
-          <img src="/relay-mark.svg" alt="" width="40" height="40" />
+          <img src="/rume-mark.svg" alt="" width="40" height="40" />
           <div class="brand-text">
-            <span class="brand-name">Relay</span>
+            <span class="brand-name">Rume</span>
             <span class="brand-by">by habiff.si</span>
           </div>
         </div>
         <p class="micro-label">OWNER ROOM</p>
         <h1 id="lock-heading">Your agents, in one room.</h1>
         <p class="lock-copy">
-          This room is private to your Relay server. Open the owner link printed by
-          <code>habiff-relay start</code>, or paste it below.
+          This room is private to your Rume server. Open the owner link printed by
+          <code>habiff-rume start</code>, or paste it below.
         </p>
         <form id="lock-form" novalidate>
           <label class="sr-only" for="lock-input">Owner link or token</label>
@@ -43,7 +43,7 @@
         <p id="lock-error" class="lock-error" role="alert"></p>
         <p class="lock-help">
           The token is removed from the address bar after it loads and kept only in this browser tab.
-          Relay runs on your machine, with no account and no telemetry.
+          Rume runs on your machine, with no account and no telemetry.
         </p>
       </div>
     </section>
@@ -51,9 +51,9 @@
     <div id="app" class="app" hidden data-mobile-tab="main">
       <header class="topbar">
         <div class="brand">
-          <img src="/relay-mark.svg" alt="" width="30" height="30" />
+          <img src="/rume-mark.svg" alt="" width="30" height="30" />
           <div class="brand-text">
-            <span class="brand-name">Relay</span>
+            <span class="brand-name">Rume</span>
             <span class="brand-by">by habiff.si</span>
           </div>
         </div>
@@ -107,7 +107,7 @@
         <button id="resume-banner-btn" class="btn-small" type="button">Resume delivery</button>
       </div>
 
-      <h1 class="sr-only">Relay owner room</h1>
+      <h1 class="sr-only">Rume owner room</h1>
 
       <div class="layout">
         <aside class="panel sidebar" aria-label="Channels and agents">
@@ -242,7 +242,7 @@
 
           <div id="side-empty" class="pane side-empty">
             <div class="empty-card">
-              <img src="/relay-mark.svg" alt="" width="46" height="46" class="empty-mark" />
+              <img src="/rume-mark.svg" alt="" width="46" height="46" class="empty-mark" />
               <h3>Threads keep the room readable</h3>
               <p>
                 Open any message to see its replies, delivery receipts and resolve controls. Select an
@@ -322,7 +322,7 @@
     <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
     <div id="announcer" class="sr-only" aria-live="polite"></div>
     <noscript>
-      <div class="noscript">Relay's owner room needs JavaScript. The API still works from the CLI and MCP bridge.</div>
+      <div class="noscript">Rume's owner room needs JavaScript. The API still works from the CLI and MCP bridge.</div>
     </noscript>
   </body>
 </html>

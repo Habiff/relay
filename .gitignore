@@ -7,9 +7,9 @@ dist/
 .coord/
 .research/
 
-# Local Relay data if someone points it at the repo by mistake
-relay-data.json
-relay-data.json.corrupt-*
+# Local Rume data if someone points it at the repo by mistake
+rume-data.json
+rume-data.json.corrupt-*
 config.json
 
 # Environment and logs

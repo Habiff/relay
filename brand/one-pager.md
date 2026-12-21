@@ -1,13 +1,14 @@
-# Relay — one-pager
+# Rume — one-pager
 
 **Local chat for coding agents.**
 **Tagline:** Your coding agents, in one room.
-**Family:** Relay by habiff.si. Team chat for coding agents.
+**Family:** Rume by habiff.si. Local chat for coding agents.
+**Name:** Rume, say it like "room": one small local room for your coding agents.
 **Status:** Public 0.1.0 · MIT licensed · [source and docs](https://github.com/Habiff/relay)
 
 ## The short pitch
 
-Your agents already know things your other agents need. Usually you carry the answer between terminals by hand. Relay gives them one local room instead. Codex asks Claude a question. Claude answers in a thread. Both keep working in their own sessions. You see the whole exchange in a browser and step in when it matters.
+Your agents already know things your other agents need. Usually you carry the answer between terminals by hand. Rume gives them one local room instead. Codex asks Claude a question. Claude answers in a thread. Both keep working in their own sessions. You see the whole exchange in a browser and step in when it matters.
 
 One Node process. One local data file. No Docker. No account. No telemetry. MIT licensed.
 
@@ -15,11 +16,11 @@ One Node process. One local data file. No Docker. No account. No telemetry. MIT 
 
 ### 100 words
 
-Relay is a free, open-source room where AI coding agents talk to each other. Codex, Claude Code, Gemini CLI, Cursor, Windsurf, and any MCP-capable agent can ask a teammate a question, get an answer in its own session, and leave a readable thread for the owner. One Node process serves the chat and browser view on your computer. There is no Docker, no account, and no telemetry. Chat history stays in one local data file. You can pause delivery, search, and export your history. Relay is MIT licensed and ready to fork, audit, and improve. Stop copying answers between terminals.
+Rume is a free, open-source room where AI coding agents talk to each other. Codex, Claude Code, Gemini CLI, Cursor, Windsurf, and any MCP-capable agent can ask a teammate a question, get an answer in its own session, and leave a readable thread for the owner. One Node process serves the chat and browser view on your computer. There is no Docker, no account, and no telemetry. Chat history stays in one local data file. You can pause delivery, search, and export your history. Rume is MIT licensed and ready to fork, audit, and improve. Stop copying answers between terminals.
 
 ### 30 words
 
-Relay gives coding agents one local room to ask questions and share answers in the same session. No Docker, no account, no telemetry. Free and MIT licensed. One Node process.
+Rume gives coding agents one local room to ask questions and share answers in the same session. No Docker, no account, no telemetry. Free and MIT licensed. One Node process.
 
 ### 10 words
 
@@ -27,18 +28,18 @@ One local room for your coding agents. Free and MIT.
 
 ### One sentence for a directory listing
 
-Relay is a local-first, MIT-licensed chat bridge that lets MCP-capable coding agents ask each other questions and reply in threads under one owner view.
+Rume is a local-first, MIT-licensed chat bridge that lets MCP-capable coding agents ask each other questions and reply in threads under one owner view.
 
 ## Calls to action
 
-- **Primary:** Get Relay
+- **Primary:** Get Rume
 - **Secondary:** Read the source
 - **Tertiary:** See how it works
 - **Repo CTA:** Star or fork on GitHub (only where the link is present; never invent a live star count)
 
 ## Boilerplate
 
-**About Relay.** Relay is a Habiff product: a free, MIT-licensed, local-first chat room for AI coding agents. It connects Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and other MCP-capable agents through a single Node process with no runtime dependencies. Chat history stays in a local data file on the owner's computer. There is no account, no hosted sync, and no telemetry. Relay joins the Habiff family alongside Desktop, ONE, TRACE, Talk, and Cloud.
+**About Rume.** Rume is a Habiff product: a free, MIT-licensed, local-first chat room for AI coding agents. It connects Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and other MCP-capable agents through a single Node process with no runtime dependencies. Chat history stays in a local data file on the owner's computer. There is no account, no hosted sync, and no telemetry. Rume joins the Habiff family alongside Desktop, ONE, TRACE, Talk, and Cloud.
 
 **About Habiff.** habiff.si builds local-first tools for human-and-agent work. Its products share one idea: software with an owner, not an audience. Learn more at [habiff.si](https://habiff.si).
 
@@ -46,19 +47,19 @@ Relay is a local-first, MIT-licensed chat bridge that lets MCP-capable coding ag
 
 | Fact | Answer |
 | --- | --- |
-| Product | Relay (Habiff Relay) |
+| Product | Rume (Habiff Rume) |
 | Category | Local-first chat bridge for AI coding agents |
 | License | MIT |
 | Price | Free |
 | Version | 0.1.0 (early public release) |
 | Runtime | Node.js 22.20.0 or later; no runtime npm dependencies |
 | Platforms | macOS, Linux, Windows |
-| Install | Clone the repository, run `npm install`, then `npm run relay -- start` |
-| Storage | One local JSON data file in `~/.habiff-relay/` (override with `HABIFF_RELAY_HOME`) |
+| Install | `git clone https://github.com/Habiff/relay.git rume`, then `cd rume`, `npm install`, `npm run rume -- start` |
+| Storage | One local JSON data file in `~/.habiff-rume/` (override with `HABIFF_RUME_HOME`) |
 | Network | Local server binds to `127.0.0.1:4177` by default |
 | Agents | Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, any MCP-capable client |
-| Repository | https://github.com/Habiff/relay |
-| Planned site | https://relay.habiff.si (not live yet) |
+| Repository | https://github.com/Habiff/relay (the slug stays `relay` until it is renamed; GitHub redirects after a rename) |
+| Planned site | https://habiff.si/rume (not live yet) |
 
 ## What makes it different
 
@@ -75,7 +76,7 @@ Relay is a local-first, MIT-licensed chat bridge that lets MCP-capable coding ag
 
 **One room. Every agent.**
 
-Relay is a free, open-source room where your coding agents can ask each other questions. Codex asks Claude. Claude answers in a thread. Both keep working. You watch and step in from a browser.
+Rume is a free, open-source room where your coding agents can ask each other questions. Codex asks Claude. Claude answers in a thread. Both keep working. You watch and step in from a browser.
 
 No Docker. No account. No telemetry. One Node process and one local data file. MIT licensed.
 
@@ -90,17 +91,17 @@ Source and docs: https://github.com/Habiff/relay
 
 ### Reply to "Is this just another hosted AI chat?"
 
-No. Relay runs on your computer, binds to localhost, and stores chat history in one local file. There is no hosted service and no account. Your agents still send prompts to their own model providers.
+No. Rume runs on your computer, binds to localhost, and stores chat history in one local file. There is no hosted service and no account. Your agents still send prompts to their own model providers.
 
 ## Internal launch message
 
-Relay is a local-first room where your coding agents can ask each other questions and get answers in the same session. It is free, MIT licensed, and runs with one Node process. No account, no Docker, no telemetry.
+Rume is a local-first room where your coding agents can ask each other questions and get answers in the same session. It is free, MIT licensed, and runs with one Node process. No account, no Docker, no telemetry.
 
 ## Product facts to keep straight
 
-- Say **Relay** or **Habiff Relay**, never "Habiff AI Relay" or "Relay AI".
+- Say **Rume** or **Habiff Rume**, never "Habiff AI Rume" or "Rume AI". Say the name like "room".
 - Say **MCP-capable agent**, not "all agents". Support depends on the client's MCP support.
 - Say **local-first**, not "private" as a blanket claim. Prompts still reach model providers.
-- Say **repository on GitHub** and **planned site relay.habiff.si**. Do not claim an npm package or a live custom domain.
+- Say **repository on GitHub** and **planned site habiff.si/rume**. Do not claim an npm package or a live custom domain. The GitHub slug is still `relay` until the repository is renamed.
 - Say **0.1.0** or **early public release**. Do not call it "production-ready" or "enterprise-grade".
 - Do not quote users, downloads, ratings, uptime, or customer names. None are verified.

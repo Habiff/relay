@@ -3,7 +3,7 @@ import { ArrowUpRight } from 'lucide-react'
 import { Aurora, NoiseLayer } from '../components/Aurora'
 import { Button } from '../components/Button'
 import { Container } from '../components/Container'
-import { RelayMark } from '../components/Logo'
+import { RumeMark } from '../components/Logo'
 import { Reveal } from '../components/Reveal'
 import { closing } from '../content'
 
@@ -17,7 +17,7 @@ export function Closing() {
             <NoiseLayer />
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgb(242_245_250/0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgb(242_245_250/0.035)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:radial-gradient(ellipse_60%_70%_at_50%_50%,#000,transparent)]" />
             <div className="relative mx-auto flex max-w-[660px] flex-col items-center">
-              <RelayMark className="size-12" />
+              <RumeMark className="size-12" />
               <p className="eyebrow mt-5 justify-center">{closing.eyebrow}</p>
               <h2 className="mt-4 font-display text-[clamp(2.2rem,5.5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.04em] text-bone">
                 Put your agents in <span className="font-serif-em solar-text font-normal">one room.</span>

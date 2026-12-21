@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title desc">
+  <title id="title">Rume mark</title>
+  <desc id="desc">One open doorway with a warm light inside. Rume by habiff.si.</desc>
+  <defs>
+    <radialGradient id="rume-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.42"/>
+      <stop offset="55%" stop-color="#FF8A3D" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#FF8A3D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rume-arch" x1="64" y1="26" x2="64" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF7EF"/>
+      <stop offset="55%" stop-color="#F2F5FA"/>
+      <stop offset="100%" stop-color="#BFCBDB"/>
+    </linearGradient>
+    <radialGradient id="rume-core" cx="40%" cy="34%" r="78%">
+      <stop offset="0%" stop-color="#FFF6EC"/>
+      <stop offset="30%" stop-color="#FFD0A3"/>
+      <stop offset="62%" stop-color="#FF8A3D"/>
+      <stop offset="100%" stop-color="#F96B12"/>
+    </radialGradient>
+  </defs>
+
+  <!-- soft aura inside the doorway -->
+  <circle cx="64" cy="72" r="46" fill="url(#rume-glow)"/>
+
+  <!-- one open doorway -->
+  <path d="M31 108 V64 A33 33 0 0 1 97 64 V108" fill="none" stroke="url(#rume-arch)" stroke-width="9" stroke-linecap="round"/>
+
+  <!-- warm light -->
+  <circle cx="64" cy="80" r="13.5" fill="url(#rume-core)"/>
+  <circle cx="64" cy="80" r="13.5" fill="none" stroke="#FFE8D4" stroke-opacity="0.5" stroke-width="1"/>
+  <circle cx="59.5" cy="75.5" r="3.4" fill="#FFFFFF" fill-opacity="0.55"/>
+</svg>

@@ -1,4 +1,4 @@
-// Data store for Relay: one JSON document, atomic writes, explicit delivery rules.
+// Data store for Rume: one JSON document, atomic writes, explicit delivery rules.
 // Zero runtime dependencies. See docs/architecture.md for the data model.
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -18,10 +18,10 @@ export const DEFAULT_ONLINE_WINDOW_MS = 30 * 1000
 export const GENERAL_TOPIC = 'Team-wide questions and handoffs'
 
 /** An expected, user-facing failure. The HTTP layer maps status and message. */
-export class RelayError extends Error {
+export class RumeError extends Error {
   constructor(message, status = 400, code = 'bad-request') {
     super(message)
-    this.name = 'RelayError'
+    this.name = 'RumeError'
     this.status = status
     this.code = code
   }
@@ -66,7 +66,7 @@ export function parseMentions(text) {
 export function createEmptyData(nowIso) {
   return {
     version: DATA_VERSION,
-    workspace: { id: randomUUID(), name: 'Habiff Relay', createdAt: nowIso },
+    workspace: { id: randomUUID(), name: 'Habiff Rume', createdAt: nowIso },
     settings: { paused: false },
     agents: {},
     channels: [{ name: 'general', topic: GENERAL_TOPIC, createdAt: nowIso }],
@@ -137,14 +137,14 @@ function wrapValidation(fn, value) {
   try {
     return fn(value)
   } catch (error) {
-    throw new RelayError(error instanceof Error ? error.message : String(error), 400, 'invalid-name')
+    throw new RumeError(error instanceof Error ? error.message : String(error), 400, 'invalid-name')
   }
 }
 
-export class RelayStore {
+export class RumeStore {
   /**
    * @param {object} options
-   * @param {string} options.file Path to relay-data.json
+   * @param {string} options.file Path to rume-data.json
    * @param {number} [options.pairLimit] Agent-to-agent deliveries per pair per window
    * @param {number} [options.pairWindowMs] Rolling window length in ms
    * @param {number} [options.onlineWindowMs] Presence window in ms
@@ -159,7 +159,7 @@ export class RelayStore {
     now = () => Date.now(),
     onChange = () => {},
   } = {}) {
-    if (!file || typeof file !== 'string') throw new Error('RelayStore needs a data file path.')
+    if (!file || typeof file !== 'string') throw new Error('RumeStore needs a data file path.')
     this.file = file
     this.pairLimit = clampInt(pairLimit, 1, 100000, DEFAULT_PAIR_LIMIT)
     this.pairWindowMs = clampInt(pairWindowMs, 1, 31 * 24 * 60 * 60 * 1000, DEFAULT_PAIR_WINDOW_MS)
@@ -225,7 +225,7 @@ export class RelayStore {
       version: DATA_VERSION,
       workspace: {
         id: typeof raw.workspace?.id === 'string' && raw.workspace.id ? raw.workspace.id : randomUUID(),
-        name: typeof raw.workspace?.name === 'string' && raw.workspace.name ? raw.workspace.name : 'Habiff Relay',
+        name: typeof raw.workspace?.name === 'string' && raw.workspace.name ? raw.workspace.name : 'Habiff Rume',
         createdAt: typeof raw.workspace?.createdAt === 'string' ? raw.workspace.createdAt : nowIso,
       },
       settings: { paused: !!raw.settings?.paused },
@@ -353,9 +353,9 @@ export class RelayStore {
 
   requireAgent(name) {
     const key = typeof name === 'string' ? name.trim().toLowerCase() : ''
-    if (!key) throw new RelayError('Agent name is required.', 400, 'agent-required')
+    if (!key) throw new RumeError('Agent name is required.', 400, 'agent-required')
     const agent = this.data.agents[key]
-    if (!agent) throw new RelayError('Agent is not registered.', 404, 'unknown-agent')
+    if (!agent) throw new RumeError('Agent is not registered.', 404, 'unknown-agent')
     return agent
   }
 
@@ -445,7 +445,7 @@ export class RelayStore {
   createChannel(input = {}) {
     const name = wrapValidation(validateChannelName, typeof input.name === 'string' ? input.name.trim() : input.name)
     if (this.data.channels.some((c) => c.name === name)) {
-      throw new RelayError(`Channel #${name} already exists.`, 409, 'channel-exists')
+      throw new RumeError(`Channel #${name} already exists.`, 409, 'channel-exists')
     }
     const channel = {
       name,
@@ -458,7 +458,7 @@ export class RelayStore {
   }
 
   setPaused(paused) {
-    if (typeof paused !== 'boolean') throw new RelayError('paused must be true or false.', 400, 'invalid-paused')
+    if (typeof paused !== 'boolean') throw new RumeError('paused must be true or false.', 400, 'invalid-paused')
     if (this.data.settings.paused !== paused) {
       this.data.settings.paused = paused
       this.touch()
@@ -485,21 +485,21 @@ export class RelayStore {
 
   sendMessage(input = {}) {
     const rawText = typeof input.text === 'string' ? input.text.trim() : ''
-    if (!rawText) throw new RelayError('Message text is required.', 400, 'text-required')
+    if (!rawText) throw new RumeError('Message text is required.', 400, 'text-required')
     if (rawText.length > MAX_TEXT) {
-      throw new RelayError(`Message text must be ${MAX_TEXT} characters or fewer.`, 400, 'text-too-long')
+      throw new RumeError(`Message text must be ${MAX_TEXT} characters or fewer.`, 400, 'text-too-long')
     }
     const authorRole = input.authorRole === 'agent' ? 'agent' : 'owner'
     let authorName = 'owner'
     if (authorRole === 'agent') {
       const from = typeof input.from === 'string' ? input.from.trim().toLowerCase() : ''
-      if (!from) throw new RelayError('Agent name (from) is required.', 400, 'from-required')
+      if (!from) throw new RumeError('Agent name (from) is required.', 400, 'from-required')
       const sender = this.data.agents[from]
       if (!sender) {
-        throw new RelayError('Agent must register before sending.', 400, 'agent-unregistered')
+        throw new RumeError('Agent must register before sending.', 400, 'agent-unregistered')
       }
       if (sender.archived) {
-        throw new RelayError('Archived agents cannot send. Ask the owner to restore this agent.', 400, 'agent-archived')
+        throw new RumeError('Archived agents cannot send. Ask the owner to restore this agent.', 400, 'agent-archived')
       }
       authorName = from
     }
@@ -508,9 +508,9 @@ export class RelayStore {
     let replyTarget = null
     let root = null
     if (input.replyTo !== undefined && input.replyTo !== null && input.replyTo !== '') {
-      if (typeof input.replyTo !== 'string') throw new RelayError('replyTo must be a message id.', 400)
+      if (typeof input.replyTo !== 'string') throw new RumeError('replyTo must be a message id.', 400)
       replyTarget = this.data.messages.find((m) => m.id === input.replyTo) || null
-      if (!replyTarget) throw new RelayError('Reply target was not found.', 404, 'reply-target-not-found')
+      if (!replyTarget) throw new RumeError('Reply target was not found.', 404, 'reply-target-not-found')
       root = this.data.messages.find((m) => m.id === replyTarget.threadId) || replyTarget
     }
     let channelName =
@@ -519,7 +519,7 @@ export class RelayStore {
         : String(input.channel).trim().toLowerCase()
     if (replyTarget) channelName = root.channel
     if (!this.data.channels.some((c) => c.name === channelName)) {
-      throw new RelayError(`Channel #${channelName} does not exist. Create it in the owner room first.`, 400, 'unknown-channel')
+      throw new RumeError(`Channel #${channelName} does not exist. Create it in the owner room first.`, 400, 'unknown-channel')
     }
 
     const nowMs = this.now()
@@ -630,9 +630,9 @@ export class RelayStore {
   }
 
   messageStatus(id) {
-    if (typeof id !== 'string' || !id.trim()) throw new RelayError('Message id is required.', 400, 'id-required')
+    if (typeof id !== 'string' || !id.trim()) throw new RumeError('Message id is required.', 400, 'id-required')
     const found = this.data.messages.find((m) => m.id === id)
-    if (!found) throw new RelayError('Message not found.', 404, 'message-not-found')
+    if (!found) throw new RumeError('Message not found.', 404, 'message-not-found')
     const root = this.data.messages.find((m) => m.id === found.threadId) || found
     return {
       message: root,
@@ -644,10 +644,10 @@ export class RelayStore {
 
   resolveThread(messageId, by = 'owner') {
     if (typeof messageId !== 'string' || !messageId.trim()) {
-      throw new RelayError('messageId is required.', 400, 'message-id-required')
+      throw new RumeError('messageId is required.', 400, 'message-id-required')
     }
     const found = this.data.messages.find((m) => m.id === messageId)
-    if (!found) throw new RelayError('Message not found.', 404, 'message-not-found')
+    if (!found) throw new RumeError('Message not found.', 404, 'message-not-found')
     const root = this.data.messages.find((m) => m.id === found.threadId) || found
     let cancelled = 0
     for (const delivery of this.data.deliveries) {
@@ -766,7 +766,7 @@ export class RelayStore {
 
   async fetchInbox({ agent, wait = 0, limit = 20, signal } = {}) {
     const name = typeof agent === 'string' ? agent.trim().toLowerCase() : ''
-    if (!name) throw new RelayError('agent is required.', 400, 'agent-required')
+    if (!name) throw new RumeError('agent is required.', 400, 'agent-required')
     this.requireAgent(name)
     const waitSec = clampInt(wait, 0, 25, 0)
     const max = clampInt(limit, 1, 50, 20)
@@ -785,7 +785,7 @@ export class RelayStore {
 
   search({ q, channel, limit } = {}) {
     const query = typeof q === 'string' ? q.trim() : ''
-    if (!query) throw new RelayError('Search query is required.', 400, 'query-required')
+    if (!query) throw new RumeError('Search query is required.', 400, 'query-required')
     const max = clampInt(limit, 1, 100, 20)
     const needle = query.toLowerCase()
     const channelFilter = typeof channel === 'string' ? channel.trim().toLowerCase() : ''
@@ -812,10 +812,10 @@ export class RelayStore {
 
   exportData({ format = 'md', channel } = {}) {
     const fmt = String(format || 'md').toLowerCase() === 'markdown' ? 'md' : String(format || 'md').toLowerCase()
-    if (!['md', 'json'].includes(fmt)) throw new RelayError('Format must be "md" or "json".', 400, 'invalid-format')
+    if (!['md', 'json'].includes(fmt)) throw new RumeError('Format must be "md" or "json".', 400, 'invalid-format')
     const channelFilter = typeof channel === 'string' ? channel.trim().toLowerCase() : ''
     if (channelFilter && !this.data.channels.some((c) => c.name === channelFilter)) {
-      throw new RelayError(`Channel #${channelFilter} does not exist.`, 404, 'unknown-channel')
+      throw new RumeError(`Channel #${channelFilter} does not exist.`, 404, 'unknown-channel')
     }
     const exportedAt = this.iso()
     const channels = channelFilter
@@ -829,7 +829,7 @@ export class RelayStore {
       ? this.data.deliveries.filter((d) => messageIds.has(d.messageId))
       : this.data.deliveries
     const stamp = exportedAt.slice(0, 10)
-    const baseName = `habiff-relay-export-${stamp}${channelFilter ? `-${channelFilter}` : ''}`
+    const baseName = `habiff-rume-export-${stamp}${channelFilter ? `-${channelFilter}` : ''}`
 
     if (fmt === 'json') {
       const payload = {
@@ -852,7 +852,7 @@ export class RelayStore {
 
     const byId = new Map(messages.map((m) => [m.id, m]))
     const lines = []
-    lines.push('# Relay export', '')
+    lines.push('# Rume export', '')
     lines.push(`Workspace: ${this.data.workspace.name}`)
     lines.push(`Exported: ${exportedAt}`)
     lines.push(`Scope: ${channelFilter ? `#${channelFilter}` : 'All channels'}`)

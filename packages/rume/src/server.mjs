@@ -1,4 +1,4 @@
-// Relay HTTP server: owner API, agent API, SSE stream, and static owner room.
+// Rume HTTP server: owner API, agent API, SSE stream, and static owner room.
 // Zero runtime dependencies. Built with node:http.
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -16,8 +16,8 @@ import {
   DEFAULT_ONLINE_WINDOW_MS,
   DEFAULT_PAIR_LIMIT,
   DEFAULT_PAIR_WINDOW_MS,
-  RelayError,
-  RelayStore,
+  RumeError,
+  RumeStore,
 } from './store.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -35,7 +35,7 @@ const STATIC_FILES = {
   '/app.js': { file: 'app.js', type: 'text/javascript; charset=utf-8', cache: 'no-cache' },
   '/styles.css': { file: 'styles.css', type: 'text/css; charset=utf-8', cache: 'no-cache' },
   '/favicon.svg': { file: 'favicon.svg', type: 'image/svg+xml', cache: 'public, max-age=3600' },
-  '/relay-mark.svg': { file: 'relay-mark.svg', type: 'image/svg+xml', cache: 'public, max-age=3600' },
+  '/rume-mark.svg': { file: 'rume-mark.svg', type: 'image/svg+xml', cache: 'public, max-age=3600' },
 }
 
 function envInt(value, fallback, min = 1) {
@@ -105,14 +105,14 @@ function readJsonBody(req) {
       if (failed) return
       size += chunk.length
       if (size > MAX_BODY_BYTES) {
-        fail(new RelayError('Request body is too large.', 413, 'body-too-large'))
+        fail(new RumeError('Request body is too large.', 413, 'body-too-large'))
         req.resume()
         return
       }
       chunks.push(chunk)
     })
-    req.on('error', () => fail(new RelayError('Could not read the request body.', 400, 'body-read-failed')))
-    req.on('aborted', () => fail(new RelayError('Request was aborted.', 400, 'request-aborted')))
+    req.on('error', () => fail(new RumeError('Could not read the request body.', 400, 'body-read-failed')))
+    req.on('aborted', () => fail(new RumeError('Request was aborted.', 400, 'request-aborted')))
     req.on('end', () => {
       if (failed) return
       const raw = Buffer.concat(chunks).toString('utf8').trim()
@@ -121,10 +121,10 @@ function readJsonBody(req) {
       try {
         parsed = JSON.parse(raw)
       } catch {
-        return reject(new RelayError('Request body must be valid JSON.', 400, 'invalid-json'))
+        return reject(new RumeError('Request body must be valid JSON.', 400, 'invalid-json'))
       }
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return reject(new RelayError('Request body must be a JSON object.', 400, 'invalid-body'))
+        return reject(new RumeError('Request body must be a JSON object.', 400, 'invalid-body'))
       }
       resolve(parsed)
     })
@@ -132,12 +132,12 @@ function readJsonBody(req) {
 }
 
 /**
- * Start the Relay HTTP server.
+ * Start the Rume HTTP server.
  *
  * @param {object} options
  * @param {string} options.ownerToken  Required. Bearer token for owner endpoints.
  * @param {string} options.agentKey    Required. Bearer token for agent endpoints.
- * @param {string} [options.home]      Relay home directory (data file sits inside it).
+ * @param {string} [options.home]      Rume home directory (data file sits inside it).
  * @param {string} [options.dataFile]  Explicit data file path (overrides home).
  * @param {number} [options.port]      Port to bind. 0 picks a free port. Default 4177.
  * @param {string} [options.host]      Bind address. Default 127.0.0.1.
@@ -147,26 +147,26 @@ function readJsonBody(req) {
  * @param {() => number} [options.now]
  * @param {(message: string) => void} [options.logger]
  */
-export async function startRelayServer(options = {}) {
+export async function startRumeServer(options = {}) {
   const env = options.env || process.env
   const ownerToken = typeof options.ownerToken === 'string' ? options.ownerToken : ''
   const agentKey = typeof options.agentKey === 'string' ? options.agentKey : ''
-  if (!ownerToken || !agentKey) throw new Error('Relay needs both an owner token and an agent key.')
+  if (!ownerToken || !agentKey) throw new Error('Rume needs both an owner token and an agent key.')
   if (ownerToken === agentKey) throw new Error('The owner token and agent key must be different values.')
 
   const home = options.home || null
-  const dataFile = options.dataFile || (home ? join(home, 'relay-data.json') : '')
-  if (!dataFile) throw new Error('Relay needs a home directory or data file path.')
+  const dataFile = options.dataFile || (home ? join(home, 'rume-data.json') : '')
+  if (!dataFile) throw new Error('Rume needs a home directory or data file path.')
 
   const version = options.version || VERSION
-  const bindHost = options.host || env.HABIFF_RELAY_HOST || DEFAULT_HOST
+  const bindHost = options.host || env.HABIFF_RUME_HOST || DEFAULT_HOST
   // Tests may bind port 0 for an ephemeral port; everything else is validated.
-  const rawPort = options.port ?? env.HABIFF_RELAY_PORT ?? DEFAULT_PORT
+  const rawPort = options.port ?? env.HABIFF_RUME_PORT ?? DEFAULT_PORT
   const port = Number(rawPort) === 0 && rawPort !== '' && rawPort !== null && typeof rawPort !== 'boolean' ? 0 : normalizePort(rawPort)
 
-  const pairLimit = envInt(options.pairLimit ?? env.HABIFF_RELAY_PAIR_LIMIT, DEFAULT_PAIR_LIMIT, 1)
+  const pairLimit = envInt(options.pairLimit ?? env.HABIFF_RUME_PAIR_LIMIT, DEFAULT_PAIR_LIMIT, 1)
   const pairWindowMs = envInt(
-    options.pairWindowMs ?? env.HABIFF_RELAY_PAIR_WINDOW_MS,
+    options.pairWindowMs ?? env.HABIFF_RUME_PAIR_WINDOW_MS,
     DEFAULT_PAIR_WINDOW_MS,
     1,
   )
@@ -175,7 +175,7 @@ export async function startRelayServer(options = {}) {
   const startedAt = new Date().toISOString()
 
   let broadcast = () => {}
-  const store = new RelayStore({
+  const store = new RumeStore({
     file: dataFile,
     pairLimit,
     pairWindowMs,
@@ -271,12 +271,12 @@ export async function startRelayServer(options = {}) {
         }
         return
       }
-      if (error instanceof RelayError) {
+      if (error instanceof RumeError) {
         sendError(res, error.status, error.message, error.code)
         return
       }
       logger(`request failed: ${error instanceof Error ? error.stack || error.message : String(error)}`)
-      sendError(res, 500, 'Relay hit an unexpected error. Check the server log.', 'internal-error')
+      sendError(res, 500, 'Rume hit an unexpected error. Check the server log.', 'internal-error')
     })
   })
 
@@ -315,18 +315,18 @@ export async function startRelayServer(options = {}) {
     const token = readBearer(req)
     const role = tokenMatches(ownerToken, token) ? 'owner' : tokenMatches(agentKey, token) ? 'agent' : null
     const requireOwner = () => {
-      if (!role) throw new RelayError('Unauthorized. Send Authorization: Bearer <token>.', 401, 'unauthorized')
-      if (role !== 'owner') throw new RelayError('Owner access is required for this endpoint.', 403, 'owner-required')
+      if (!role) throw new RumeError('Unauthorized. Send Authorization: Bearer <token>.', 401, 'unauthorized')
+      if (role !== 'owner') throw new RumeError('Owner access is required for this endpoint.', 403, 'owner-required')
     }
     const requireAgent = () => {
-      if (!role) throw new RelayError('Unauthorized. Send Authorization: Bearer <token>.', 401, 'unauthorized')
-      if (role !== 'agent') throw new RelayError('Agent access is required for this endpoint.', 403, 'agent-required')
+      if (!role) throw new RumeError('Unauthorized. Send Authorization: Bearer <token>.', 401, 'unauthorized')
+      if (role !== 'agent') throw new RumeError('Agent access is required for this endpoint.', 403, 'agent-required')
     }
     const requireAny = () => {
-      if (!role) throw new RelayError('Unauthorized. Send Authorization: Bearer <token>.', 401, 'unauthorized')
+      if (!role) throw new RumeError('Unauthorized. Send Authorization: Bearer <token>.', 401, 'unauthorized')
     }
     const methodNotAllowed = (allowed) => {
-      throw new RelayError(`Method ${method} is not allowed here. Use ${allowed}.`, 405, 'method-not-allowed')
+      throw new RumeError(`Method ${method} is not allowed here. Use ${allowed}.`, 405, 'method-not-allowed')
     }
 
     switch (path) {

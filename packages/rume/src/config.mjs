@@ -1,4 +1,4 @@
-// Configuration and local paths for Relay.
+// Configuration and local paths for Rume.
 // One directory per OS user keeps config, the data file, logs and the pid together.
 import { randomBytes } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -7,21 +7,21 @@ import { join, resolve } from 'node:path'
 
 export const DEFAULT_PORT = 4177
 export const DEFAULT_HOST = '127.0.0.1'
-export const SERVICE = 'habiff-relay'
+export const SERVICE = 'habiff-rume'
 export const CONFIG_VERSION = 1
 
-export function relayHome(env = process.env) {
-  const raw = env.HABIFF_RELAY_HOME || env.RELAY_HOME
-  return raw ? resolve(raw) : join(homedir(), '.habiff-relay')
+export function rumeHome(env = process.env) {
+  const raw = env.HABIFF_RUME_HOME || env.RUME_HOME
+  return raw ? resolve(raw) : join(homedir(), '.habiff-rume')
 }
 
-export function relayPaths(home = relayHome()) {
+export function rumePaths(home = rumeHome()) {
   return {
     home,
     config: join(home, 'config.json'),
-    data: join(home, 'relay-data.json'),
-    pid: join(home, 'relay.pid'),
-    log: join(home, 'relay.log'),
+    data: join(home, 'rume-data.json'),
+    pid: join(home, 'rume.pid'),
+    log: join(home, 'rume.log'),
   }
 }
 
@@ -57,8 +57,8 @@ export function parseBoolean(value, fallback = false) {
 }
 
 /** Read config.json. Returns null when it is missing or unreadable. */
-export function loadConfig(home = relayHome()) {
-  const { config: file } = relayPaths(home)
+export function loadConfig(home = rumeHome()) {
+  const { config: file } = rumePaths(home)
   if (!existsSync(file)) return null
   try {
     const raw = JSON.parse(readFileSync(file, 'utf8'))
@@ -70,8 +70,8 @@ export function loadConfig(home = relayHome()) {
 }
 
 /** Write config.json atomically with owner-only permissions. */
-export function saveConfig(config, home = relayHome()) {
-  const { home: dir, config: file } = relayPaths(home)
+export function saveConfig(config, home = rumeHome()) {
+  const { home: dir, config: file } = rumePaths(home)
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const next = {
     version: CONFIG_VERSION,
@@ -99,11 +99,11 @@ export function saveConfig(config, home = relayHome()) {
  * Ensure a usable local config. Existing tokens are kept unless explicit
  * overrides are supplied. Port/host changes rebuild the URL.
  */
-export function ensureConfig({ home = relayHome(), port, host, env = process.env } = {}) {
+export function ensureConfig({ home = rumeHome(), port, host, env = process.env } = {}) {
   const existing = loadConfig(home) || {}
   const nextPort =
-    port !== undefined ? normalizePort(port) : normalizePort(existing.port ?? env.HABIFF_RELAY_PORT ?? DEFAULT_PORT)
-  const nextHost = host || existing.host || env.HABIFF_RELAY_HOST || DEFAULT_HOST
+    port !== undefined ? normalizePort(port) : normalizePort(existing.port ?? env.HABIFF_RUME_PORT ?? DEFAULT_PORT)
+  const nextHost = host || existing.host || env.HABIFF_RUME_HOST || DEFAULT_HOST
   const sameAddress = existing.url && existing.port === nextPort && existing.host === nextHost
   const dataDir = existing.dataDir || home
   return saveConfig(
@@ -112,8 +112,8 @@ export function ensureConfig({ home = relayHome(), port, host, env = process.env
       host: nextHost,
       port: nextPort,
       url: sameAddress && existing.url ? existing.url : buildUrl(nextHost, nextPort),
-      ownerToken: existing.ownerToken || env.HABIFF_RELAY_OWNER_TOKEN || newToken(32),
-      agentKey: existing.agentKey || env.HABIFF_RELAY_AGENT_KEY || newToken(24),
+      ownerToken: existing.ownerToken || env.HABIFF_RUME_OWNER_TOKEN || newToken(32),
+      agentKey: existing.agentKey || env.HABIFF_RUME_AGENT_KEY || newToken(24),
       dataDir,
       createdAt: existing.createdAt || new Date().toISOString(),
     },
@@ -122,8 +122,8 @@ export function ensureConfig({ home = relayHome(), port, host, env = process.env
 }
 
 /** Config fields safe to show in diagnostics. Never includes tokens. */
-export function publicConfig(config, home = relayHome()) {
-  const paths = relayPaths(home)
+export function publicConfig(config, home = rumeHome()) {
+  const paths = rumePaths(home)
   if (!config) return { exists: false, configPath: paths.config, dataPath: paths.data }
   return {
     exists: true,
@@ -138,7 +138,7 @@ export function publicConfig(config, home = relayHome()) {
 }
 
 export function existingPath(config, paths) {
-  return config?.dataDir ? join(config.dataDir, 'relay-data.json') : paths.data
+  return config?.dataDir ? join(config.dataDir, 'rume-data.json') : paths.data
 }
 
 export function ownerUrl(config) {
@@ -146,14 +146,14 @@ export function ownerUrl(config) {
 }
 
 /** Resolve connection settings for the MCP bridge and CLI owner calls. */
-export function resolveConnection({ home = relayHome(), env = process.env, flags = {} } = {}) {
+export function resolveConnection({ home = rumeHome(), env = process.env, flags = {} } = {}) {
   const config = loadConfig(home) || {}
-  const url = (flags.url || env.HABIFF_RELAY_URL || config.url || buildUrl(DEFAULT_HOST, DEFAULT_PORT)).replace(
+  const url = (flags.url || env.HABIFF_RUME_URL || config.url || buildUrl(DEFAULT_HOST, DEFAULT_PORT)).replace(
     /\/+$/,
     '',
   )
-  const ownerToken = flags.ownerToken || env.HABIFF_RELAY_OWNER_TOKEN || config.ownerToken || ''
-  const agentKey = flags.key || env.HABIFF_RELAY_KEY || config.agentKey || ''
+  const ownerToken = flags.ownerToken || env.HABIFF_RUME_OWNER_TOKEN || config.ownerToken || ''
+  const agentKey = flags.key || env.HABIFF_RUME_KEY || config.agentKey || ''
   return { url, ownerToken, agentKey, config, home }
 }
 

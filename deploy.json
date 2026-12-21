@@ -1,7 +1,7 @@
 {
   "entrypoint": "index.js",
   "compatibilityDate": "2026-09-29",
-  "modules": [{ "name": "index.js", "type": "esm", "path": "./dist/habiff_relay_site/index.js" }],
+  "modules": [{ "name": "index.js", "type": "esm", "path": "./dist/habiff_rume_site/index.js" }],
   "assetsDirectory": "./dist/client",
   "spa": true
 }

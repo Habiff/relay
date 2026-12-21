@@ -23,7 +23,7 @@ export function Demo() {
               Look inside <span className="font-serif-em solar-text font-normal">the room.</span>
             </>
           }
-          description="This is a working simulation of the Relay owner view. Send a message, pause delivery, open a thread, and resolve it. Sample data only — nothing leaves this page."
+          description="This is a working simulation of the Rume owner view. Send a message, pause delivery, open a thread, and resolve it. Sample data only — nothing leaves this page."
         />
 
         <Reveal delay={0.08} className="mx-auto mt-11 max-w-[1100px]">

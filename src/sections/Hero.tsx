@@ -4,7 +4,7 @@ import { ArrowRight, Check, Play } from 'lucide-react'
 import { Aurora, NoiseLayer } from '../components/Aurora'
 import { Button } from '../components/Button'
 import { Container } from '../components/Container'
-import { OrbitInstrument } from '../components/OrbitInstrument'
+import { RoomInstrument } from '../components/RoomInstrument'
 import { hero } from '../content'
 
 const ease = [0.22, 1, 0.36, 1] as const
@@ -93,7 +93,7 @@ export function Hero() {
             transition={{ duration: 1.05, delay: 0.2, ease }}
             className="relative mx-auto w-full min-w-0 max-w-[620px] px-1 sm:px-4 lg:px-0"
           >
-            <OrbitInstrument />
+            <RoomInstrument />
           </motion.div>
         </div>
       </Container>

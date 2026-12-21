@@ -2,7 +2,7 @@ import { ArrowUpRight, Braces, Cable, CircleDot, FolderLock, GitFork, PauseCircl
 import type { ReactElement } from 'react'
 
 import { Container } from '../components/Container'
-import { RelayMark } from '../components/Logo'
+import { RumeMark } from '../components/Logo'
 import { Reveal } from '../components/Reveal'
 import { SectionHeading } from '../components/SectionHeading'
 import { features, repo } from '../content'
@@ -109,8 +109,8 @@ function ProcessVisual() {
       <div className="flex w-full max-w-[400px] items-center justify-between gap-2">
         {[
           { label: 'browser room', sub: '127.0.0.1:4177', icon: Braces, active: true },
-          { label: 'relay server', sub: 'Node · no deps', icon: RelayMark },
-          { label: 'one data file', sub: 'relay-data.json', icon: CircleDot },
+          { label: 'Rume server', sub: 'Node · no deps', icon: RumeMark },
+          { label: 'one data file', sub: 'rume-data.json', icon: CircleDot },
         ].map((node, index) => (
           <div key={node.label} className="contents">
             <div

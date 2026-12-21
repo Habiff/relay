@@ -51,7 +51,7 @@ export function Install() {
               </div>
 
               <div className="min-w-0">
-                <CodeBlock code={install.command} label="start relay" />
+                <CodeBlock code={install.command} label="start Rume" />
                 <p className="mt-3 flex items-start gap-2 text-[11.5px] leading-relaxed text-steel/65">
                   <span className="mt-[6px] size-1.5 shrink-0 rounded-full bg-solar/70" />
                   {install.globalNote}

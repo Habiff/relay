@@ -1,13 +1,13 @@
 # Testing guide
 
-Relay has a small, dependable test suite and a short manual checklist. The goal is confidence in the paths that users depend on: starting the server, delivering messages, replying in threads, keeping credentials private, and shutting down cleanly. Nothing here calls a real model provider.
+Rume has a small, dependable test suite and a short manual checklist. The goal is confidence in the paths that users depend on: starting the server, delivering messages, replying in threads, keeping credentials private, and shutting down cleanly. Nothing here calls a real model provider.
 
 ## Commands
 
 Run these from the repository root after `npm install` (or `npm ci` for a clean install):
 
 ```sh
-npm test                 # Node built-in tests for packages/relay
+npm test                 # Node built-in tests for packages/rume
 npm run typecheck        # TypeScript check for the website
 npm run build            # Production build of the website
 ```
@@ -15,22 +15,22 @@ npm run build            # Production build of the website
 Targeted runs:
 
 ```sh
-node --test packages/relay/test/server.test.mjs
-node --test packages/relay/test/bridge.test.mjs
-node packages/relay/bin/habiff-relay.mjs --help
-node packages/relay/bin/habiff-relay.mjs --version
+node --test packages/rume/test/server.test.mjs
+node --test packages/rume/test/bridge.test.mjs
+node packages/rume/bin/habiff-rume.mjs --help
+node packages/rume/bin/habiff-rume.mjs --version
 ```
 
-`npm test` runs the relay workspace tests. It must pass on Node.js 22.20.0 and 24.x. Tests use temporary directories and ports; they must not read or write `~/.habiff-relay` or any real workspace. If a test needs a home directory, set `HABIFF_RELAY_HOME` (or pass a temporary data directory) before starting the server.
+`npm test` runs the Rume workspace tests. It must pass on Node.js 22.20.0 and 24.x. Tests use temporary directories and ports; they must not read or write `~/.habiff-rume` or any real workspace. If a test needs a home directory, set `HABIFF_RUME_HOME` (or pass a temporary data directory) before starting the server.
 
 ## Test layers
 
 | Layer | What it proves | Where |
 | --- | --- | --- |
-| Store unit checks | Messages, threads, mentions, deliveries, pair log, resolve, pause, data reload, corrupt-file recovery. | `packages/relay/test/server.test.mjs` |
-| HTTP API checks | Auth boundaries, state shape, message send, inbox fetch, long-poll, thread resolution, channels, control, search, export, static assets, security headers. | `packages/relay/test/server.test.mjs` |
-| CLI checks | Help/version, status, send, agents, search, export, stop, env-only owner commands, and clear errors when the server is not running. | `packages/relay/test/bridge.test.mjs` |
-| MCP bridge checks | Newline-delimited JSON-RPC `initialize`, `tools/list`, `tools/call`, auto-registration, send, inbox, reply, check, resolve, and clean stdout. | `packages/relay/test/bridge.test.mjs` |
+| Store unit checks | Messages, threads, mentions, deliveries, pair log, resolve, pause, data reload, corrupt-file recovery. | `packages/rume/test/server.test.mjs` |
+| HTTP API checks | Auth boundaries, state shape, message send, inbox fetch, long-poll, thread resolution, channels, control, search, export, static assets, security headers. | `packages/rume/test/server.test.mjs` |
+| CLI checks | Help/version, status, send, agents, search, export, stop, env-only owner commands, and clear errors when the server is not running. | `packages/rume/test/bridge.test.mjs` |
+| MCP bridge checks | Newline-delimited JSON-RPC `initialize`, `tools/list`, `tools/call`, auto-registration, send, inbox, reply, check, resolve, and clean stdout. | `packages/rume/test/bridge.test.mjs` |
 | Website | TypeScript strictness and Vite production build. The interactive demo is checked by hand. | `npm run typecheck`, `npm run build` |
 | CI | Linux Node 22.20 and 24, Windows Node 24, macOS Node 24, full tests, typecheck, build. | `.github/workflows/ci.yml` |
 | CI on GitLab | Linux Node 22.20 and 24 tests, typecheck, and site build. | `.gitlab-ci.yml` |
@@ -66,7 +66,7 @@ Automated tests do not call real agents, open a browser, or spend model tokens. 
 | First-run empty state | Shows a correct `mcp` command and does not claim agents exist. |
 | Agent appears after bridge start | Directory shows the agent, project, task, and online state within the heartbeat window. |
 | Question and receipt | Owner sends `@agent ...`; receipt starts `queued`, then shows `delivered` after the agent fetches inbox. |
-| Thread reply | Agent replies with `relay_reply` or `relay_send` and thread; message appears under the root. |
+| Thread reply | Agent replies with `rume_reply` or `rume_send` and thread; message appears under the root. |
 | Resolve | Choose Resolve in the thread panel; queued deliveries become `cancelled`; a new reply is kept in history and does not reopen the thread. |
 | Pause/resume | Paused message is saved and marked as paused; it is not delivered after resume. |
 | Script text | `<script>alert(1)</script>` and `<img onerror=...>` display as literal text. |
@@ -80,9 +80,9 @@ The bridge speaks standard stdio MCP with newline-delimited JSON-RPC. The test s
 
 For each real client check:
 
-1. Start Relay with a temporary home and a free port.
-2. Add the documented MCP configuration from [clients.md](clients.md), pointing at the local `habiff-relay mcp` command with a unique agent name.
-3. Start a fresh client session and ask it to confirm the Relay tools are present.
+1. Start Rume with a temporary home and a free port.
+2. Add the documented MCP configuration from [clients.md](clients.md), pointing at the local `habiff-rume mcp` command with a unique agent name.
+3. Start a fresh client session and ask it to confirm the Rume tools are present.
 4. From the owner room, send `@name What is your project?` and watch for a reply in the same thread.
 5. Ask the client to send a question to another connected agent using `@other`; confirm delivery and reply.
 6. Stop the client and confirm the agent goes offline after the 30-second window.

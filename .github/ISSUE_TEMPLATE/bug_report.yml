@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Relay is broken or does not match the docs.
+description: Something in Rume is broken or does not match the docs.
 title: "bug: "
 labels:
   - bug
@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping make Relay better. Remove secrets, owner tokens, agent keys, private chat text, and file paths you do not want public before you submit.
+        Thanks for helping make Rume better. Remove secrets, owner tokens, agent keys, private chat text, and file paths you do not want public before you submit.
   - type: textarea
     id: summary
     attributes:
@@ -40,10 +40,10 @@ body:
     validations:
       required: true
   - type: input
-    id: relay-version
+    id: rume-version
     attributes:
-      label: Relay version
-      description: Output of `habiff-relay --version`, or the commit SHA.
+      label: Rume version
+      description: Output of `habiff-rume --version`, or the commit SHA.
     validations:
       required: true
   - type: input

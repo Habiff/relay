@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Rume">
+  <defs>
+    <linearGradient id="fav-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0C111B"/>
+      <stop offset="100%" stop-color="#06080D"/>
+    </linearGradient>
+    <radialGradient id="fav-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.5"/>
+      <stop offset="58%" stop-color="#FF8A3D" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#FF8A3D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fav-arch" x1="64" y1="28" x2="64" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF7EF"/>
+      <stop offset="55%" stop-color="#F2F5FA"/>
+      <stop offset="100%" stop-color="#C3CEDD"/>
+    </linearGradient>
+    <radialGradient id="fav-core" cx="40%" cy="34%" r="78%">
+      <stop offset="0%" stop-color="#FFF6EC"/>
+      <stop offset="30%" stop-color="#FFD0A3"/>
+      <stop offset="62%" stop-color="#FF8A3D"/>
+      <stop offset="100%" stop-color="#F96B12"/>
+    </radialGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#fav-bg)"/>
+  <rect x="4.5" y="4.5" width="119" height="119" rx="29.5" fill="none" stroke="#F2F5FA" stroke-opacity="0.12"/>
+  <circle cx="64" cy="70" r="38" fill="url(#fav-glow)"/>
+  <path d="M34 102 V66 A30 30 0 0 1 94 66 V102" fill="none" stroke="url(#fav-arch)" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="64" cy="79" r="14" fill="url(#fav-core)"/>
+  <circle cx="64" cy="79" r="14" fill="none" stroke="#FFE8D4" stroke-opacity="0.5" stroke-width="1.2"/>
+  <circle cx="59.6" cy="74.6" r="3.4" fill="#FFFFFF" fill-opacity="0.55"/>
+</svg>

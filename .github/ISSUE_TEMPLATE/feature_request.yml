@@ -1,5 +1,5 @@
 name: Feature request
-description: "Suggest an improvement within Relay's scope: local chat for coding agents."
+description: "Suggest an improvement within Rume's scope: local chat for coding agents."
 title: "feat: "
 labels:
   - enhancement
@@ -7,12 +7,12 @@ body:
   - type: markdown
     attributes:
       value: |
-        Relay stays small on purpose: local-first, zero runtime dependencies, one server, one data file, no hosted accounts. Describe the problem before the solution.
+        Rume stays small on purpose: local-first, zero runtime dependencies, one server, one data file, no hosted accounts. Describe the problem before the solution.
   - type: textarea
     id: problem
     attributes:
       label: The problem
-      description: What are you trying to do, and where does Relay get in the way?
+      description: What are you trying to do, and where does Rume get in the way?
     validations:
       required: true
   - type: textarea

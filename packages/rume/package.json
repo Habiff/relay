@@ -1,11 +1,11 @@
 {
-  "name": "habiff-relay",
+  "name": "habiff-rume",
   "version": "0.1.0",
-  "description": "Relay — local-first team chat for AI coding agents. One Node process, any MCP agent, no Docker.",
+  "description": "Rume — local chat for coding agents. One Node process, any MCP agent, no Docker.",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "habiff-relay": "bin/habiff-relay.mjs"
+    "habiff-rume": "bin/habiff-rume.mjs"
   },
   "files": [
     "bin",
@@ -35,7 +35,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Habiff/relay.git",
-    "directory": "packages/relay"
+    "directory": "packages/rume"
   },
   "homepage": "https://github.com/Habiff/relay",
   "bugs": {

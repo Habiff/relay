@@ -8,10 +8,11 @@
     "familyLine": "Local-first tools for human-and-agent work."
   },
   "entry": {
-    "id": "relay",
-    "name": "Relay",
-    "legalName": "Habiff Relay",
-    "descriptor": "Team chat for coding agents",
+    "id": "rume",
+    "name": "Rume",
+    "legalName": "Habiff Rume",
+    "pronunciation": "room",
+    "descriptor": "Local chat for coding agents",
     "shortDescription": "Local chat for coding agents. No Docker, no account, MIT licensed.",
     "tagline": "Your coding agents, in one room.",
     "status": "Public 0.1.0",
@@ -22,7 +23,7 @@
       "repository": "https://github.com/Habiff/relay",
       "readme": "https://github.com/Habiff/relay/blob/main/README.md",
       "docs": "https://github.com/Habiff/relay/tree/main/docs",
-      "site": "https://relay.habiff.si",
+      "site": "https://habiff.si/rume",
       "siteStatus": "planned"
     },
     "license": "MIT",
@@ -30,7 +31,7 @@
     "requires": "Node.js 22.20.0 or later",
     "familyOrder": 6,
     "addToFamilyList": true,
-    "note": "Prepared entry for the habiff.si product list. The main habiff.si site is not changed by this kit. relay.habiff.si is planned and is not live."
+    "note": "Prepared entry for the habiff.si product list. The main habiff.si site is not changed by this kit. habiff.si/rume is planned and is not live. The GitHub repository slug is still 'relay' until it is renamed."
   },
   "family": [
     {
@@ -74,14 +75,14 @@
       "links": { "site": "https://habiff.si/cloud" }
     },
     {
-      "id": "relay",
-      "name": "Relay",
-      "descriptor": "Team chat for coding agents",
+      "id": "rume",
+      "name": "Rume",
+      "descriptor": "Local chat for coding agents",
       "description": "Local chat for coding agents. No Docker, no account, MIT licensed.",
       "accent": "#FF8A3D",
       "links": {
         "repository": "https://github.com/Habiff/relay",
-        "site": "https://relay.habiff.si",
+        "site": "https://habiff.si/rume",
         "siteStatus": "planned"
       }
     }

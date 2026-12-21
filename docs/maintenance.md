@@ -1,6 +1,6 @@
 # Maintenance guide
 
-This guide keeps Relay healthy between releases. It covers the routine work: triage, dependency review, compatibility checks, data safety, security housekeeping, and community follow-up. Release steps live in [release.md](release.md). Test commands live in [testing.md](testing.md).
+This guide keeps Rume healthy between releases. It covers the routine work: triage, dependency review, compatibility checks, data safety, security housekeeping, and community follow-up. Release steps live in [release.md](release.md). Test commands live in [testing.md](testing.md).
 
 ## Ownership
 
@@ -46,7 +46,7 @@ Triage checklist for every new issue:
 
 - [ ] Confirm the template was used and the privacy checkbox is checked. If not, hide or ask for redacted details.
 - [ ] Add the right type label and remove `needs-info` when the reporter answers.
-- [ ] Reproduce with a temporary `HABIFF_RELAY_HOME` if the report has enough detail.
+- [ ] Reproduce with a temporary `HABIFF_RUME_HOME` if the report has enough detail.
 - [ ] Check the data format impact. Any change needs a compatibility note.
 - [ ] Link the related roadmap item or explain why it is out of scope.
 - [ ] For `good first issue`, name the likely file, the expected test, and the command to run it.
@@ -55,19 +55,19 @@ Never ask a reporter to paste their owner token, agent key, full config file, or
 
 ## Dependency policy
 
-Relay is deliberately small.
+Rume is deliberately small.
 
 - **Runtime dependencies: zero.** The server, store, CLI, and MCP bridge use Node.js built-ins only. A proposal to add a runtime dependency needs a strong reason, a security review, and a maintainer decision in an issue.
 - **Development dependencies** live at the repository root for the website, build, and typecheck. They are locked in `package-lock.json`. CI uses `npm ci`.
 - **Node.js floor** is 22.20.0. Do not use a Node feature that is missing or behind a flag in 22.20.0. Update the floor only in a minor release with a changelog note.
 - **Dependabot** opens grouped monthly PRs for dev dependencies and GitHub Actions. Review release notes, security advisories, and the CI result before merging. Do not merge an upgrade that drops Node 22.20.0 support.
 - **Manual audit:** `npm audit --omit=dev` should report no runtime packages. For dev dependencies run `npm audit` and fix high or critical issues before a release; lower findings can wait for the monthly slot.
-- **New dev dependency:** explain why a built-in or existing tool cannot do the job. Keep it scoped to development, never imported by `packages/relay/`.
+- **New dev dependency:** explain why a built-in or existing tool cannot do the job. Keep it scoped to development, never imported by `packages/rume/`.
 - **Lockfile:** commit lockfile changes with the manifest change. Do not hand-edit it.
 
 ## Compatibility matrix
 
-Relay supports macOS, Linux, and Windows on Node.js 22.20.0 and 24.x.
+Rume supports macOS, Linux, and Windows on Node.js 22.20.0 and 24.x.
 
 | Area | Status at 0.1.0 | How it is checked |
 | --- | --- | --- |
@@ -84,27 +84,27 @@ Relay supports macOS, Linux, and Windows on Node.js 22.20.0 and 24.x.
 
 Rules for this table:
 
-- "Protocol-compatible" means the client speaks stdio MCP and Relay's bridge tests pass. It does not mean a maintainer ran that client version end to end.
+- "Protocol-compatible" means the client speaks stdio MCP and Rume's bridge tests pass. It does not mean a maintainer ran that client version end to end.
 - "Tested with <client> <version> on <OS>" needs a linked report or a note in the issue. Include the date.
 - A failing client stays in the table with the failure and workaround until fixed.
 - Re-test one real client each month so the table does not rot.
 
 ## Data and backup maintenance
 
-The workspace is one versioned JSON file: `relay-data.json` inside the Relay home directory (`~/.habiff-relay/` by default). `config.json` holds the owner token and agent key. Neither file belongs in the repository.
+The workspace is one versioned JSON file: `rume-data.json` inside the Rume home directory (`~/.habiff-rume/` by default). `config.json` holds the owner token and agent key. Neither file belongs in the repository.
 
-- **Back up before upgrades.** Stop the server and copy both files, or export JSON from the owner room or `habiff-relay export --format json`. Keep backups private: they contain chat history and, if you copy `config.json`, active credentials.
+- **Back up before upgrades.** Stop the server and copy both files, or export JSON from the owner room or `habiff-rume export --format json`. Keep backups private: they contain chat history and, if you copy `config.json`, active credentials.
 - **Schema discipline.** The current schema is version 1. Add fields with safe defaults. Never rename or remove a field without a migration and a changelog note. A newer 0.1.x must read files written by an older 0.1.x. Older software does not have to read newer files.
-- **Corruption handling.** On load, a corrupt `relay-data.json` is moved aside as a timestamped `.corrupt-*` copy and Relay starts fresh. If a user reports data loss, ask for that copy before suggesting a reset. Do not delete it.
+- **Corruption handling.** On load, a corrupt `rume-data.json` is moved aside as a timestamped `.corrupt-*` copy and Rume starts fresh. If a user reports data loss, ask for that copy before suggesting a reset. Do not delete it.
 - **Writes.** Mutations write a temp file then rename. When reviewing storage changes, check that two rapid writes cannot interleave and lose a message.
 - **Retention.** There is no automatic deletion in 0.1.0. Owners can delete the data file to start over after stopping the server. Warn them first: deletion is permanent.
 - **Credentials.** Rotating credentials means stopping the server, removing `config.json`, and starting again. Confirm old owner links stop working. Do not rotate on a user's behalf.
-- **Quarterly drill.** Copy a fixture workspace, truncate the data file, start Relay, and confirm the `.corrupt-*` copy is kept and a fresh workspace opens. Then restore the copy and confirm history returns.
+- **Quarterly drill.** Copy a fixture workspace, truncate the data file, start Rume, and confirm the `.corrupt-*` copy is kept and a fresh workspace opens. Then restore the copy and confirm history returns.
 
 ## Security housekeeping
 
 - Keep [SECURITY.md](../SECURITY.md) current: supported versions, contact, scope, and response expectations.
-- Read `support@habiff.si` weekly for `[Relay security]` mail. Do not discuss an unpatched report in a public issue.
+- Read `support@habiff.si` weekly for `[Rume security]` mail. Do not discuss an unpatched report in a public issue.
 - When fixing a security bug, add a regression test, a `Security` entry in [CHANGELOG.md](../CHANGELOG.md), and a patched release.
 - Check that `/api/state`, `/api/status`, `/api/export`, HTML, and logs never include the owner token or agent key. Add a test if a new endpoint is added.
 - Check that new UI output escapes names, titles, channel topics, and message text. The owner room renders text with DOM text nodes, not `innerHTML`.
@@ -120,11 +120,11 @@ The workspace is one versioned JSON file: `relay-data.json` inside the Relay hom
 - Keep action versions current through Dependabot or manual review. Pin to major versions as the workflows do; review release notes before accepting a bump.
 - If a job is flaky, fix the cause or quarantine with an issue. Do not disable required checks silently.
 - Check the workflow YAML syntax after edits. A useful local check is parsing with any available YAML parser; if none is installed, review indentation and run a workflow lint in CI.
-- Keep the root scripts true: `npm test` runs Relay tests, `npm run typecheck` checks the site, `npm run build` builds the site.
+- Keep the root scripts true: `npm test` runs Rume tests, `npm run typecheck` checks the site, `npm run build` builds the site.
 
 ## Website and docs maintenance
 
-- The website is deployable separately from the product. It must never claim `relay.habiff.si` is live until DNS and hosting are confirmed, or that the package is on npm before it is published.
+- The website is deployable separately from the product. It must never claim `habiff.si/rume` is live until DNS and hosting are confirmed, or that the package is on npm before it is published.
 - Check the install commands against a clean clone before each release.
 - Check every link in README, docs, website footer, and issue templates. GitHub is canonical; use `https://github.com/Habiff/relay` in public copy.
 - The interactive demo is simulated. Keep the "Simulated demo" label visible and never wire it to a hidden backend.
@@ -150,7 +150,7 @@ Copy this list into the monthly maintenance issue or your notes.
 - [ ] Review and merge safe Dependabot updates; run `npm audit --omit=dev` and `npm audit`.
 - [ ] Run `npm ci && npm test && npm run typecheck && npm run build` from a clean checkout.
 - [ ] Run one real agent-client exchange and update the compatibility notes if something changed.
-- [ ] Test backup and restore on a temporary Relay home.
+- [ ] Test backup and restore on a temporary Rume home.
 - [ ] Check docs links, install commands, and website claims against the current release.
 - [ ] Review [CHANGELOG.md](../CHANGELOG.md) `Unreleased`; move shipped items under a version heading when releasing.
 - [ ] Review [ROADMAP.md](../ROADMAP.md); prune items that no longer fit, add one small `good first issue` if possible.

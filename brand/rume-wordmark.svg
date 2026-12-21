@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 120" width="440" height="120" role="img" aria-labelledby="title desc">
+  <title id="title">Rume wordmark</title>
+  <desc id="desc">Rume mark with the Rume wordmark and the by habiff.si family line, for dark surfaces.</desc>
+  <defs>
+    <radialGradient id="wm-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.42"/>
+      <stop offset="55%" stop-color="#FF8A3D" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#FF8A3D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wm-arch" x1="64" y1="26" x2="64" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF7EF"/>
+      <stop offset="55%" stop-color="#F2F5FA"/>
+      <stop offset="100%" stop-color="#BFCBDB"/>
+    </linearGradient>
+    <radialGradient id="wm-core" cx="40%" cy="34%" r="78%">
+      <stop offset="0%" stop-color="#FFF6EC"/>
+      <stop offset="30%" stop-color="#FFD0A3"/>
+      <stop offset="62%" stop-color="#FF8A3D"/>
+      <stop offset="100%" stop-color="#F96B12"/>
+    </radialGradient>
+  </defs>
+
+  <!-- mark, drawn at 0.8 scale -->
+  <g transform="translate(8 8) scale(0.8)">
+    <circle cx="64" cy="72" r="46" fill="url(#wm-glow)"/>
+    <path d="M31 108 V64 A33 33 0 0 1 97 64 V108" fill="none" stroke="url(#wm-arch)" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="64" cy="80" r="13.5" fill="url(#wm-core)"/>
+    <circle cx="64" cy="80" r="13.5" fill="none" stroke="#FFE8D4" stroke-opacity="0.5" stroke-width="1.2"/>
+    <circle cx="59.5" cy="75.5" r="3.4" fill="#FFFFFF" fill-opacity="0.55"/>
+  </g>
+
+  <!-- wordmark text: live text keeps the file small; Space Grotesk is the brand display face -->
+  <text x="122" y="74" fill="#F2F5FA" font-family="'Space Grotesk','Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="60" font-weight="600" letter-spacing="-2.2">Rume</text>
+  <text x="125" y="97" fill="#94A3B8" font-family="'Geist Mono','SFMono-Regular',Consolas,'Liberation Mono',monospace" font-size="12.5" letter-spacing="1.8">BY HABIFF.SI</text>
+</svg>

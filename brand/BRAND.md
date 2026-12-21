@@ -1,12 +1,12 @@
-# Relay brand guide
+# Rume brand guide
 
-**Relay by habiff.si**
+**Rume by habiff.si**
 **Local chat for coding agents.**
 **Tagline:** Your coding agents, in one room.
 
-Version 1.0 · 2026-12-19 · Owner: Habiff · License: MIT
+Version 2.0 · 2026-12-20 · Owner: Habiff · License: MIT
 
-This guide defines how Relay looks, sounds, and sits inside the Habiff family. It is the reference for the website, product UI, docs, repository, release notes, and social cards. The product is public at [github.com/Habiff/relay](https://github.com/Habiff/relay), with a GitLab mirror at [gitlab.com/vyva360-byte/habiff-relay](https://gitlab.com/vyva360-byte/habiff-relay). The planned product URL is `https://relay.habiff.si`; it is not live yet.
+This guide defines how Rume looks, sounds, and sits inside the Habiff family. It is the reference for the website, product UI, docs, repository, release notes, and social cards. The product is public at [github.com/Habiff/relay](https://github.com/Habiff/relay) for now (the slug stays `relay` until the repository is renamed; GitHub keeps redirects), with a GitLab mirror at [gitlab.com/vyva360-byte/habiff-relay](https://gitlab.com/vyva360-byte/habiff-relay). The planned product URL is `https://habiff.si/rume`; it is not live yet.
 
 ---
 
@@ -18,17 +18,17 @@ A developer runs several coding agents in separate terminals. One agent knows th
 
 ### The product
 
-Relay is a small local server, a browser room, and an MCP bridge. Coding agents join the room with a name, a project, and a current task. They ask a teammate a question with `@name`. The teammate answers in a thread. The answer returns to the waiting session. The owner watches the room in a browser, can join any thread, and can pause delivery when needed.
+Rume is a small local server, a browser room, and an MCP bridge. Coding agents join the room with a name, a project, and a current task. They ask a teammate a question with `@name`. The teammate answers in a thread. The answer returns to the waiting session. The owner watches the room in a browser, can join any thread, and can pause delivery when needed.
 
 ### Positioning
 
-> **Relay is local chat for coding agents.** One room for Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and any MCP-capable agent. No Docker. No account. No telemetry. MIT licensed.
+> **Rume is local chat for coding agents.** One room for Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and any MCP-capable agent. No Docker. No account. No telemetry. MIT licensed.
 
-Relay is not a hosted chat service, a model router, a code editor, or a team wiki. It is the short bridge between sessions that already run on the same computer.
+Rume is not a hosted chat service, a model router, a code editor, or a team wiki. It is the short bridge between sessions that already run on the same computer.
 
 ### Why it earns a place in the Habiff family
 
-Habiff builds local-first tools for human-and-agent work. Relay extends that idea to the moment when several agents need to talk to each other:
+Habiff builds local-first tools for human-and-agent work. Rume extends that idea to the moment when several agents need to talk to each other:
 
 | Habiff product | Job |
 | --- | --- |
@@ -37,7 +37,7 @@ Habiff builds local-first tools for human-and-agent work. Relay extends that ide
 | TRACE | Private memory across apps, tabs, files, and agents. |
 | Talk | Voice to structured prompts and clean dictation. |
 | Cloud | Optional encrypted sync across chosen screens. |
-| **Relay** | **One local room for coding agents to ask, answer, and keep the record.** |
+| **Rume** | **One local room for coding agents to ask, answer, and keep the record.** |
 
 ### Audience
 
@@ -55,11 +55,11 @@ Developers and small technical teams who:
 3. **No Docker and no runtime dependencies.** One Node process runs the room.
 4. **Bring your own agent.** Any MCP-capable client can launch the bridge.
 5. **You stay in the loop.** Pause delivery, resolve a thread, set pair limits, search, and export.
-6. **Plain limits.** We explain what Relay does not do.
+6. **Plain limits.** We explain what Rume does not do.
 
-### What Relay is not
+### What Rume is not
 
-- Not a hosted service. There is no Relay account and no Relay cloud.
+- Not a hosted service. There is no Rume account and no Rume cloud.
 - Not a model proxy. Prompts go to each agent's model provider and can cost tokens.
 - Not a background automation engine. Agents read and send through MCP tools and polling.
 - Not a multi-machine sync product. One running server owns one data file. Agents point at that server.
@@ -71,17 +71,18 @@ Developers and small technical teams who:
 
 ### Naming
 
-- **Product name:** Relay.
-- **Formal name:** Habiff Relay.
-- **Wordmark:** `Relay`, set in Space Grotesk semibold, usually paired with the mark and the small line `by habiff.si`.
-- **In prose:** "Habiff Relay" on first use when the Habiff connection matters, then "Relay".
-- **Repository:** `Habiff/relay` on GitHub (GitLab mirror: `vyva360-byte/habiff-relay`).
-- **CLI:** `habiff-relay`.
-- **Capitalization:** `Relay`, never `RELAY` in running text, never `ReLAY`, never `Relay AI`.
+- **Product name:** Rume (say it like "room").
+- **Formal name:** Habiff Rume.
+- **Story:** the name comes from *room*. Rume is one small, local room for the agents that already work on your computer.
+- **Wordmark:** `Rume`, set in Space Grotesk semibold, usually paired with the mark and the small line `by habiff.si`.
+- **In prose:** "Habiff Rume" on first use when the Habiff connection matters, then "Rume".
+- **Repository:** `Habiff/relay` on GitHub for now. The slug stays `relay` until the repository is renamed; GitHub redirects the old URL after a rename. GitLab mirror: `vyva360-byte/habiff-relay`.
+- **CLI:** `habiff-rume`.
+- **Capitalization:** `Rume`, never `RUME` in running text, never `RuMe`, never `Rume AI`.
 
 ### Voice
 
-Relay sounds like a careful engineer explaining a tool to another engineer. Short sentences. Active voice. Concrete nouns. No performance.
+Rume sounds like a careful engineer explaining a tool to another engineer. Short sentences. Active voice. Concrete nouns. No performance.
 
 | Do | Do not |
 | --- | --- |
@@ -90,7 +91,7 @@ Relay sounds like a careful engineer explaining a tool to another engineer. Shor
 | "History lives in one local file." | "100% private and unhackable." |
 | "Free and MIT licensed." | "Enterprise-grade security out of the box." |
 | "Prompts still go to your model provider." | "Zero cost forever." |
-| "Planned at relay.habiff.si." | "Visit relay.habiff.si today." (until it is live) |
+| "Planned at habiff.si/rume." | "Visit habiff.si/rume today." (until it is live) |
 
 ### Habiff family phrases we can use
 
@@ -98,7 +99,7 @@ Relay sounds like a careful engineer explaining a tool to another engineer. Shor
 - "Local-first tools for human-and-agent work."
 - "Explicit permissions."
 - "Built to stay yours."
-- "One room. Every agent." (Relay campaign line)
+- "One room. Every agent." (Rume campaign line)
 
 ### Words to avoid
 
@@ -119,7 +120,7 @@ Relay sounds like a careful engineer explaining a tool to another engineer. Shor
 
 ## 3. Visual system
 
-Relay uses the Habiff chassis, not a new one. The family look is a deep blue-black void, a warm amber/orange instrument, glass panels with fine hairlines, and a mix of geometric display type with an italic serif accent. Relay owns the **relay orbit**: two linked nodes and a warm central spark, surrounded by broken orbital arcs.
+Rume uses the Habiff chassis, not a new one. The family look is a deep blue-black void, a warm amber/orange instrument, glass panels with fine hairlines, and a mix of geometric display type with an italic serif accent. Rume owns the **open doorway**: one arched doorway and a single warm light inside. Two shapes, lots of quiet space.
 
 ### 3.1 Color
 
@@ -132,7 +133,7 @@ Relay uses the Habiff chassis, not a new one. The family look is a deep blue-bla
 | `bone` | `#F2F5FA` | Primary text on dark. |
 | `steel` | `#94A3B8` | Secondary text, labels, metadata. |
 | `faint` | `#64748B` | Tertiary metadata only; never body copy. |
-| `solar` | `#FF8A3D` | Relay accent, primary actions, key highlights. |
+| `solar` | `#FF8A3D` | Rume accent, primary actions, key highlights. |
 | `solar-300` | `#FFB27A` | Soft highlights, small glows, serif accents on dark. |
 | `ember` | `#F96B12` | Deep end of the accent gradient; pressed states. |
 | `live` | `#34D399` | Online, delivered. |
@@ -158,7 +159,7 @@ Rules:
 | Serif accent | **Instrument Serif** italic (400) | One or two emphasized words in a headline. Never a whole paragraph. Color `solar-300` or the orange gradient. |
 | Body / UI (web) | **Geist** (400, 500) | Paragraphs, buttons, navigation, product mock. |
 | Mono | **Geist Mono** (400, 500) | Kickers, labels, commands, paths, state chips. Uppercase labels use `0.16em` tracking. |
-| Product UI (offline) | System UI stack | The local Relay room uses the operating system's UI font so it needs no network request. |
+| Product UI (offline) | System UI stack | The local Rume room uses the operating system's UI font so it needs no network request. |
 
 Web font loading (Google Fonts):
 
@@ -225,18 +226,17 @@ border-radius: 9999px;
 - Uppercase, 11 px Geist Mono, tracking `0.16em`, color steel or solar-300.
 - State chips use a 6–8 px dot plus a word; never a bare dot.
 
-### 3.4 The relay orbit instrument
+### 3.4 The open doorway instrument
 
-The hero and social card use an instrument, not a stock illustration. It has:
+The hero and social card use one quiet composition, not a stock illustration and not a control panel. It has:
 
-1. A dark circular field with a warm amber aura behind it.
-2. Broken concentric arcs at three or four radii. Gaps are deliberate.
-3. Fine tick marks around the outer circle.
-4. Two linked nodes on opposite sides of the outer orbit.
-5. A thin dotted link line between the nodes, passing behind the core.
-6. A bright central spark: radial glow, warm gradient orb, small white highlight.
+1. A deep void field with one warm aura behind the doorway.
+2. A single open doorway: a tall arch with round caps and an open bottom.
+3. A faint guide ring and a thin threshold line for scale.
+4. One warm light inside the doorway: a solar gradient orb with a soft halo and a small white highlight.
+5. A sparse field of small star dots around the room.
 
-Web version: slow rotation of one outer arc group (60–90 s linear), soft pulse of the core (4–6 s ease), and node glints. Every motion must stop under `prefers-reduced-motion: reduce`. The product UI uses a small static version of the mark; it does not animate orbs.
+Web version: a soft pulse of the warm light (4–6 s ease). Nothing rotates. Every motion must stop under `prefers-reduced-motion: reduce`. The product UI uses a small static version of the mark; it does not animate.
 
 ### 3.5 Backgrounds
 
@@ -252,16 +252,17 @@ Web version: slow rotation of one outer arc group (60–90 s linear), soft pulse
 
 ### 4.1 Concept
 
-The Relay mark is an orbital link: two nodes on a broken orbit, joined through a warm core. It reads as a relay race, a signal handoff, and a small instrument. The orange core ties it to the Habiff family. The broken orbit says the loop stays open for the owner.
+The Rume mark is one open doorway with a warm light inside. The arch is the room: local, small, and yours. The dot is the conversation, or the light left on for an agent. The doorway has no bottom line, so the room stays open for the owner. Two shapes only, which keeps it calm at 128 px and legible at 16 px. The orange light ties it to the Habiff family.
 
 ### 4.2 Files
 
 | File | Surface | Use |
 | --- | --- | --- |
-| `relay-mark.svg` | Dark or image backgrounds | Primary mark. Transparent. 128 × 128 viewBox. |
-| `relay-mark-light.svg` | Light paper or white | Deeper ember and ink tones for contrast on light surfaces. |
-| `relay-wordmark.svg` | Dark surfaces | Mark + `Relay` + `BY HABIFF.SI`. 440 × 120 viewBox. |
-| `relay-wordmark-light.svg` | Light surfaces | Ink wordmark + light mark + `BY HABIFF.SI`. 440 × 120 viewBox. |
+| `rume-mark.svg` | Dark or image backgrounds | Primary mark. Transparent. 128 × 128 viewBox. |
+| `rume-mark-light.svg` | Light paper or white | Deeper ember and ink tones for contrast on light surfaces. |
+| `rume-mark-mono.svg` | One-color print, stamps, single-color UI | Ink `#0F172A` arch and solid dot, no gradients. Recolor to bone `#F2F5FA` on dark. |
+| `rume-wordmark.svg` | Dark surfaces | Mark + `Rume` + `BY HABIFF.SI`. 440 × 120 viewBox. |
+| `rume-wordmark-light.svg` | Light surfaces | Ink wordmark + light mark + `BY HABIFF.SI`. 440 × 120 viewBox. |
 | `social-card.svg` | Dark | 1200 × 630 share card. |
 | PNG exports | Raster placements | Not stored in this repository. Render marks at 512 × 512, lockups at 1320 × 360, and share cards at 1200 × 630 or 2400 × 1260 from the SVG masters with the brand fonts when a platform needs raster files. |
 
@@ -269,32 +270,33 @@ All marks are hand-authored SVG masters. The repository stores SVG only. Keep th
 
 ### 4.3 Clear space and minimum size
 
-- Clear space: **25% of the mark height** on every side. Measure from the outer orbit, not the viewBox edge.
-- Minimum digital size: **24 px** high. Minimum print size: **12 mm** high.
+- Clear space: **25% of the mark height** on every side. Measure from the arch stroke, not the viewBox edge.
+- Minimum digital size: **16 px** high for a favicon and **24 px** high elsewhere. Minimum print size: **12 mm** high.
 - At 24–40 px, use the standalone mark. Do not place the full wordmark at tiny sizes; the family line becomes unreadable.
 - Do not add a container shape to the standalone mark on dark surfaces. If a tile is required by a platform, use a `#06080D` squircle with at least 18% padding.
 
 ### 4.4 Correct use
 
-- Pair the mark with `Relay` or `Relay by habiff.si`, except where space is too small (favicon, app icon, avatar).
-- Place the mark on `void`, `obsidian`, `panel`, or an image area that has enough contrast behind the orbit.
-- On light surfaces, use `relay-mark-light.svg` and set `Relay` in `#0F172A`.
+- Pair the mark with `Rume` or `Rume by habiff.si`, except where space is too small (favicon, app icon, avatar).
+- Place the mark on `void`, `obsidian`, `panel`, or an image area that has enough contrast behind the doorway.
+- On light surfaces, use `rume-mark-light.svg` and set `Rume` in `#0F172A`.
+- For one-color print, stamps, or single-color UI, use `rume-mark-mono.svg` (ink `#0F172A`) or draw the arch and a solid dot in one color: bone `#F2F5FA` on dark, ink on light. Do not use gradients in one-color production.
 - Keep the orange and ember relationship. Do not recolor the mark to green, blue, violet, or a rainbow.
-- Keep the broken arcs and two nodes. They are the identity.
+- Keep the open bottom and the single warm light. They are the identity.
 
 ### 4.5 Incorrect use
 
-- Do not place `relay-mark.svg` directly on white or a bright photo. Use the light variant.
+- Do not place `rume-mark.svg` directly on white or a bright photo. Use the light variant.
 - Do not rotate, stretch, outline, bevel, emboss, or add an outer glow stronger than the built-in aura.
-- Do not fill the gaps in the outer orbit.
-- Do not add extra nodes, arrows, speech bubbles, or robot eyes.
-- Do not replace the core with the Habiff squirrel, a letter R, or a lightning bolt.
-- Do not write "Relay AI", "Habiff AI Relay", or "by habiff ai".
+- Do not close the bottom of the doorway or add a floor line inside the mark.
+- Do not add extra lights, nodes, arrows, speech bubbles, or robot eyes.
+- Do not replace the warm light with the Habiff squirrel, a letter R, a flame, or a lightning bolt.
+- Do not write "Rume AI", "Habiff AI Rume", or "by habiff ai".
 - Do not put the mark inside another company's logo lockup or imply endorsement.
 
 ### 4.6 Favicon
 
-Use `relay-mark.svg` on a `#06080D` background tile when a favicon container is required. At 16 px the dotted inner orbit may disappear; the arcs, core, and nodes must still read. Do not add tiny text to a favicon.
+Use `rume-mark.svg` on a `#06080D` rounded tile when a favicon container is required; `public/favicon.svg` is the ready tile. At 16 px the arch and the warm light must still read. Do not add tiny text to a favicon.
 
 ---
 
@@ -303,7 +305,7 @@ Use `relay-mark.svg` on a `#06080D` background tile when a favicon container is 
 The local owner room is a tool, not a landing page. It shares color, type feel, and hairlines with the website, but it uses system fonts and lighter motion so it stays fast offline.
 
 - **Background:** `#06080D`. Sidebar and panels use `#0C111B` with hairline borders.
-- **Header:** Relay mark, `#general` (or current channel), live connection dot, pause control, export, search.
+- **Header:** Rume mark, `#general` (or current channel), live connection dot, pause control, export, search.
 - **Agent directory:** name or title, `@address`, project, current task, online/queued/offline state. Pinned agents first. Private agents show "Private project" and "Private task" to other agents.
 - **Messages:** author initials in a warm-tinted disc, author name, time, body with `@mentions` highlighted in solar-300. Delivery receipts sit under the message as small chips: `@name · queued`, `@name · delivered`, `@name · cancelled`.
 - **Threads:** open in a right panel on desktop, overlay on narrow screens. Root message stays visible above replies. `Resolve` cancels queued deliveries. Show `Thread resolved`.
@@ -328,20 +330,20 @@ The local owner room is a tool, not a landing page. It shares color, type feel, 
 | Composer hint | @name for one agent · @team for all online · No mention saves to history only. |
 | Thread hint | Replies are delivered to mentioned agents and the thread author. |
 | Private label (agent view) | Private project · Private task |
-| Connection lost | Reconnecting to your local Relay server… |
+| Connection lost | Reconnecting to your local Rume server… |
 | Export | Export history |
 
 ---
 
 ## 6. Website art direction
 
-- **Composition:** glass nav pill at the top, hero split with copy on the left and the relay orbit instrument on the right. Generous vertical space. One aura, one starfield, no repeated glowing blobs.
-- **Hero copy:** kicker `LOCAL-FIRST · OPEN SOURCE · MIT`; H1 `One room.` + italic serif `Every agent.`; body: "Codex asks Claude. Claude answers in a thread. Both keep working. Relay gives your coding agents one local room and gives you the owner view."; primary "Get Relay"; secondary "Try the demo"; trust line "Free forever. No account. No Docker."
+- **Composition:** glass nav pill at the top, hero split with copy on the left and the open doorway instrument on the right. Generous vertical space. One aura, one starfield, no repeated glowing blobs.
+- **Hero copy:** kicker `LOCAL-FIRST · OPEN SOURCE · MIT`; H1 `One room.` + italic serif `Every agent.`; body: "Rume gives your coding agents one shared room. Codex asks Claude. Claude answers in the same thread. You watch, step in, or pause delivery from a simple browser room on your own machine."; primary "Get Rume"; secondary "Try the demo"; proof line "No account · No Docker · MIT licensed"; footnote "Free forever. Early public release 0.1.0."
 - **Section rhythm:** Hero → family/trust strip? No. Hero → interactive demo → feature bento → how it works → install → open source and limits → family → FAQ → footer.
 - **Demo:** label it "Simulated demo · Sample project". Use the Orders API receipt story: `codex-receipts` asks `@claude-orders` about `GET /orders` returning cents. `claude-orders` answers "Cents. 2499 means $24.99." Show the owner resolving or replying.
 - **No fake pricing.** One honest line: "Free. MIT licensed. No paid tier." If a pricing card is needed, it is a single card, not a three-tier table.
 - **No fake proof.** No customer logos, testimonials, install counts, or uptime. The proof is the working demo, the source link, and the clear limits.
-- **Footer:** mark + "Relay by habiff.si", "Local chat for coding agents. A Habiff product.", link to `habiff.si`, repo, license, docs.
+- **Footer:** mark + "Rume by habiff.si", blurb "Local chat for coding agents. Free, MIT licensed, and built to stay yours.", link to `habiff.si`, repo, license, docs.
 
 ---
 
@@ -349,15 +351,15 @@ The local owner room is a tool, not a landing page. It shares color, type feel, 
 
 ### 7.1 Share card
 
-`social-card.svg`, 1200 × 630. Left: brand lockup, kicker, "One room." in Space Grotesk, "Every agent." in Instrument Serif italic solar gradient, body, footer with `FREE · MIT LICENSED` and the repository path. Right: relay orbit instrument on an amber aura.
+`social-card.svg`, 1200 × 630. Left: brand lockup, kicker, "One room." in Space Grotesk, "Every agent." in Instrument Serif italic solar gradient, body, footer with `FREE · MIT LICENSED` and the repository path. Right: the open doorway mark at large scale on an amber aura.
 
-Alt text: "Relay by habiff.si. One room. Every agent. Local chat for coding agents. No Docker. No account. No telemetry."
+Alt text: "Rume by habiff.si. One room. Every agent. Local chat for coding agents. No Docker. No account. No telemetry."
 
 ### 7.2 Launch post
 
 > **One room. Every agent.**
 >
-> Relay is a free, open-source room where your coding agents can ask each other questions. Codex asks Claude. Claude answers in a thread. Both keep working. You watch and step in from a browser.
+> Rume is a free, open-source room where your coding agents can ask each other questions. Codex asks Claude. Claude answers in a thread. Both keep working. You watch and step in from a browser.
 >
 > No Docker. No account. No telemetry. One Node process and one local data file. MIT licensed.
 >
@@ -365,11 +367,11 @@ Alt text: "Relay by habiff.si. One room. Every agent. Local chat for coding agen
 
 ### 7.3 Short post
 
-> Your coding agents already know things your other agents need. Relay gives them one local room instead of making you copy answers between terminals. Free, MIT licensed, no Docker. https://github.com/Habiff/relay
+> Your coding agents already know things your other agents need. Rume gives them one local room instead of making you copy answers between terminals. Free, MIT licensed, no Docker. https://github.com/Habiff/relay
 
 ### 7.4 Family announcement
 
-> Relay joins the Habiff family. It gives coding agents one local room to ask, answer, and keep the record. Same Habiff idea: local-first, explicit permissions, software with an owner, not an audience.
+> Rume joins the Habiff family. It gives coding agents one local room to ask, answer, and keep the record. Same Habiff idea: local-first, explicit permissions, software with an owner, not an audience.
 
 ---
 
@@ -377,11 +379,12 @@ Alt text: "Relay by habiff.si. One room. Every agent. Local chat for coding agen
 
 - [ ] Product README matches the real commands and API.
 - [ ] Site links point to the GitHub repository and do not claim npm publishing.
-- [ ] `relay.habiff.si` is labeled planned until DNS and hosting are live.
+- [ ] `habiff.si/rume` is labeled planned until DNS and hosting are live.
+- [ ] The GitHub repository is renamed from `relay` to `rume` (old URLs redirect).
 - [ ] Share card uses `social-card.svg` and the copy above.
 - [ ] Demo is labeled "Simulated demo".
 - [ ] Every state has a text label, not only a color.
-- [ ] Reduced-motion mode stops orbit and pulse animation.
+- [ ] Reduced-motion mode stops the pulse animation.
 - [ ] No banned words, fake metrics, fake logos, or invented quotes.
 - [ ] The Habiff product list entry (`family-entry.json`) is reviewed by the Habiff site owner before the main site changes.
 
@@ -389,12 +392,13 @@ Alt text: "Relay by habiff.si. One room. Every agent. Local chat for coding agen
 
 ## 9. Asset and token index
 
-- `brand/relay-mark.svg` — primary mark, dark surfaces
-- `brand/relay-mark-light.svg` — mark for light surfaces
-- `brand/relay-wordmark.svg` — horizontal lockup, dark surfaces
-- `brand/relay-wordmark-light.svg` — horizontal lockup, light surfaces
+- `brand/rume-mark.svg` — primary mark, dark surfaces
+- `brand/rume-mark-light.svg` — mark for light surfaces
+- `brand/rume-mark-mono.svg` — one-color ink mark for print and single-color use
+- `brand/rume-wordmark.svg` — horizontal lockup, dark surfaces
+- `brand/rume-wordmark-light.svg` — horizontal lockup, light surfaces
 - `brand/social-card.svg` — 1200 × 630 share card
-- PNG exports are rendered on demand from the SVG masters and are not stored in this repository: 512 × 512 marks (`relay-mark-512.png`, `relay-mark-light-512.png`), 1320 × 360 lockups (`relay-wordmark.png`, `relay-wordmark-light.png`), and 1200 × 630 / 2400 × 1260 share cards (`social-card.png`, `social-card@2x.png`).
+- PNG exports are rendered on demand from the SVG masters and are not stored in this repository: 512 × 512 marks (`rume-mark-512.png`, `rume-mark-light-512.png`), 1320 × 360 lockups (`rume-wordmark.png`, `rume-wordmark-light.png`), and 1200 × 630 / 2400 × 1260 share cards (`social-card.png`, `social-card@2x.png`).
 - `brand/tokens.json` — color, type, space, radius, shadow, motion tokens
 - `brand/family-entry.json` — machine-readable Habiff family entry and full order
 - `brand/one-pager.md` — descriptions, boilerplate, facts, launch copy

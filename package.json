@@ -1,12 +1,12 @@
 {
-  "name": "habiff-relay-workspace",
+  "name": "habiff-rume-workspace",
   "private": true,
   "version": "0.1.0",
-  "description": "Habiff Relay — local chat for coding agents. Repository for the Relay package (packages/relay) and the Relay website.",
+  "description": "Habiff Rume — local chat for coding agents. Repository for the Rume package (packages/rume) and the Rume website.",
   "license": "MIT",
   "type": "module",
   "workspaces": [
-    "packages/relay"
+    "packages/rume"
   ],
   "engines": {
     "node": ">=22.20.0"
@@ -16,8 +16,8 @@
     "build": "vite build && node scripts/postbuild.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "relay": "node packages/relay/bin/habiff-relay.mjs",
-    "test": "node --test packages/relay/test/server.test.mjs packages/relay/test/bridge.test.mjs"
+    "rume": "node packages/rume/bin/habiff-rume.mjs",
+    "test": "node --test packages/rume/test/server.test.mjs packages/rume/test/bridge.test.mjs"
   },
   "dependencies": {
     "hono": "^4.13.0",

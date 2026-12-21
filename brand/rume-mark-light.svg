@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title desc">
+  <title id="title">Rume mark for light backgrounds</title>
+  <desc id="desc">One open doorway with a warm light inside, in ink and ember tones for light surfaces. Rume by habiff.si.</desc>
+  <defs>
+    <radialGradient id="rume-glow-light" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF8A3D" stop-opacity="0.2"/>
+      <stop offset="58%" stop-color="#FF8A3D" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FF8A3D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rume-arch-light" x1="64" y1="26" x2="64" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <radialGradient id="rume-core-light" cx="40%" cy="34%" r="78%">
+      <stop offset="0%" stop-color="#FFC38C"/>
+      <stop offset="38%" stop-color="#FF8A3D"/>
+      <stop offset="72%" stop-color="#F96B12"/>
+      <stop offset="100%" stop-color="#C2410C"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="64" cy="72" r="46" fill="url(#rume-glow-light)"/>
+
+  <path d="M31 108 V64 A33 33 0 0 1 97 64 V108" fill="none" stroke="url(#rume-arch-light)" stroke-width="9" stroke-linecap="round"/>
+
+  <circle cx="64" cy="80" r="13.5" fill="url(#rume-core-light)"/>
+  <circle cx="64" cy="80" r="13.5" fill="none" stroke="#FFE8D4" stroke-opacity="0.55" stroke-width="1"/>
+  <circle cx="59.5" cy="75.5" r="3.4" fill="#FFFFFF" fill-opacity="0.55"/>
+</svg>

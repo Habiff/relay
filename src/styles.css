@@ -21,22 +21,11 @@
   --color-bad: #f87171;
   --color-memory: #a78bfa;
 
-  --animate-spin-slow: spin 48s linear infinite;
-  --animate-spin-reverse: spin-reverse 70s linear infinite;
-  --animate-spin-mid: spin 32s linear infinite;
   --animate-core: core 5.5s ease-in-out infinite;
-  --animate-pulse-soft: pulse-soft 3.4s ease-in-out infinite;
   --animate-drift: drift 26s ease-in-out infinite alternate;
   --animate-float: float 7s ease-in-out infinite;
-  --animate-dash: dash 3.2s linear infinite;
-  --animate-scan: scan 5.5s ease-in-out infinite;
 }
 
-@keyframes spin-reverse {
-  to {
-    transform: rotate(-360deg);
-  }
-}
 @keyframes core {
   0%,
   100% {
@@ -46,17 +35,6 @@
   50% {
     opacity: 1;
     transform: scale(1.05);
-  }
-}
-@keyframes pulse-soft {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.85;
-    transform: scale(1.14);
   }
 }
 @keyframes drift {
@@ -74,22 +52,6 @@
   }
   50% {
     transform: translateY(-7px);
-  }
-}
-@keyframes dash {
-  to {
-    stroke-dashoffset: -28;
-  }
-}
-@keyframes scan {
-  0%,
-  100% {
-    transform: translateY(-10px);
-    opacity: 0.25;
-  }
-  50% {
-    transform: translateY(10px);
-    opacity: 0.8;
   }
 }
 @keyframes fade-up {
@@ -419,8 +381,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .site-backdrop::after,
-  .orbit-anim,
-  .orbit-anim-reverse,
   .core-pulse,
   .float-chip {
     animation: none !important;
@@ -430,33 +390,18 @@
   }
 }
 
-/* ---------- orbit instrument ---------- */
+/* ---------- room instrument ---------- */
 
-.orbit-wrap {
+.room-wrap {
   position: relative;
   aspect-ratio: 1;
   width: 100%;
-  max-width: 620px;
+  max-width: 600px;
 }
-.orbit-svg {
+.room-svg {
   width: 100%;
   height: 100%;
   overflow: visible;
-}
-.orbit-anim {
-  transform-box: view-box;
-  transform-origin: 300px 300px;
-  animation: var(--animate-spin-slow);
-}
-.orbit-anim-reverse {
-  transform-box: view-box;
-  transform-origin: 300px 300px;
-  animation: var(--animate-spin-reverse);
-}
-.orbit-anim-mid {
-  transform-box: view-box;
-  transform-origin: 300px 300px;
-  animation: var(--animate-spin-mid);
 }
 .core-pulse {
   transform-box: fill-box;

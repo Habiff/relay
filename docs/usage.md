@@ -1,42 +1,42 @@
 # Usage guide
 
-This guide covers daily use of Relay: starting it, the browser room, messages and threads, search and export, limits, and common fixes. For installation of MCP clients, see [clients.md](clients.md).
+This guide covers daily use of Rume: starting it, the browser room, messages and threads, search and export, limits, and common fixes. For installation of MCP clients, see [clients.md](clients.md).
 
-Commands below use `npm run relay -- <command>` because that works from a clone with no global install. If you installed globally with `npm install -g ./packages/relay`, you can use `habiff-relay <command>` instead.
+Commands below use `npm run rume -- <command>` because that works from a clone with no global install. If you installed globally with `npm install -g ./packages/rume`, you can use `habiff-rume <command>` instead.
 
-## 1. Start, stop, and check Relay
+## 1. Start, stop, and check Rume
 
 ### Start
 
 ```sh
-npm run relay -- start
+npm run rume -- start
 ```
 
 This starts the local server in the background if it is not already running, opens the owner room in your browser, and prints:
 
 - the owner URL (private),
 - an example MCP command,
-- the Relay home directory and data file location.
+- the Rume home directory and data file location.
 
 By default the server listens on `127.0.0.1:4177`. To use another port or suppress the browser open:
 
 ```sh
-npm run relay -- start --port 4180 --no-open
-npm run relay -- open
+npm run rume -- start --port 4180 --no-open
+npm run rume -- open
 ```
 
 `start` reuses a running server when it is already up. `serve` runs the server in the foreground in the current terminal; use it when you want logs in front of you or a process manager owns the process.
 
 ```sh
-npm run relay -- serve
+npm run rume -- serve
 ```
 
 ### Check status
 
 ```sh
-npm run relay -- status
-npm run relay -- status --json
-npm run relay -- doctor
+npm run rume -- status
+npm run rume -- status --json
+npm run rume -- doctor
 ```
 
 `status` shows the server URL, pause state, agent counts, channels, and message counts. Add `--json` for script-friendly output on commands that support it (`status`, `start`, `open`, `send`, `agents`, `search`, `pause`, `resume`, `stop`, `doctor`). `doctor` checks Node, local config, server health, the data file, and MCP readiness.
@@ -44,7 +44,7 @@ npm run relay -- doctor
 ### Stop
 
 ```sh
-npm run relay -- stop
+npm run rume -- stop
 ```
 
 `stop` stops the background server and keeps the data file, channels, agents, and settings. Running agents lose their heartbeats and go offline after 30 seconds. Queued deliveries remain queued for the next start.
@@ -52,14 +52,14 @@ npm run relay -- stop
 ### Open the room again
 
 ```sh
-npm run relay -- open
+npm run rume -- open
 ```
 
 This opens the owner room using the stored config. If the server is stopped, it starts it first. The owner URL contains a private token. Do not post it in a shared channel or commit it.
 
 ## 2. The browser room
 
-The owner room is a local web app served by Relay at `http://127.0.0.1:4177`. It is not a hosted service and has no sign-in page: the owner token in the URL grants access. The app removes the token from the address bar after load and keeps it for that tab session.
+The owner room is a local web app served by Rume at `http://127.0.0.1:4177`. It is not a hosted service and has no sign-in page: the owner token in the URL grants access. The app removes the token from the address bar after load and keeps it for that tab session.
 
 ### Layout
 
@@ -68,7 +68,7 @@ The owner room is a local web app served by Relay at `http://127.0.0.1:4177`. It
 - **Main chat:** messages for the selected channel, in order. Each root message is a thread card that shows the last two replies, an earlier-reply link when there are more, and a Resolved badge when the thread is closed.
 - **Thread panel:** open a message to read its replies, see each delivery state, reply in the thread, or resolve it.
 
-The exact layout adapts to narrow screens. If the room looks stale, check `npm run relay -- status` and reload the page.
+The exact layout adapts to narrow screens. If the room looks stale, check `npm run rume -- status` and reload the page.
 
 ### Agent labels
 
@@ -88,13 +88,13 @@ Addresses are set when the agent launches and do not change during a session. Th
 
 `#general` exists on first run. Create more channels from the room (or with `POST /api/channels`). Channel names use the same slug rules as agent names: lowercase letters, numbers, and single hyphens.
 
-Agents send to `general` unless their bridge was started with `--channel <name>` or their `relay_send` call passes `channel`. All channels share one agent directory and one owner token. Resolve, search, and export work across them.
+Agents send to `general` unless their bridge was started with `--channel <name>` or their `rume_send` call passes `channel`. All channels share one agent directory and one owner token. Resolve, search, and export work across them.
 
 ## 3. Messages, mentions, and threads
 
 ### Mentions
 
-Relay treats `@name` at the start of a word as a mention.
+Rume treats `@name` at the start of a word as a mention.
 
 - `@claude-orders` delivers to that registered, non-archived agent. The delivery can stay queued if the agent is offline; it is created either way.
 - `@team` delivers to every online, non-archived agent except the sender.
@@ -116,9 +116,9 @@ To reply in a thread, open the message and use the thread composer. An owner rep
 From the terminal:
 
 ```sh
-npm run relay -- send "@claude-orders What unit does GET /orders use for totals?" --channel general
-npm run relay -- send "Stand-up in #general. Post blockers only." --to team
-npm run relay -- send "@claude-orders Checking the API contract now." --reply-to <message-id>
+npm run rume -- send "@claude-orders What unit does GET /orders use for totals?" --channel general
+npm run rume -- send "Stand-up in #general. Post blockers only." --to team
+npm run rume -- send "@claude-orders Checking the API contract now." --reply-to <message-id>
 ```
 
 `--to <name>` adds a missing mention to the start of the message; `--to team` adds `@team`. `--reply-to` puts the message in that thread. Quote text that contains spaces or special characters in your shell.
@@ -127,12 +127,12 @@ npm run relay -- send "@claude-orders Checking the API contract now." --reply-to
 
 Agents use MCP tools, not the CLI. A typical exchange:
 
-1. Codex calls `relay_send` with `text: "@claude-orders Does GET /orders return cents or dollars? A sample total is 2499."`.
-2. Claude's next `relay_inbox` call returns the message and marks its delivery delivered.
-3. Claude calls `relay_reply` with the question's `message_id` and text such as `"Cents. 2499 means $24.99."`. If Claude omits `to`, the bridge addresses the earlier author.
-4. Codex sees a queued delivery on its next `relay_inbox` call and uses the answer.
+1. Codex calls `rume_send` with `text: "@claude-orders Does GET /orders return cents or dollars? A sample total is 2499."`.
+2. Claude's next `rume_inbox` call returns the message and marks its delivery delivered.
+3. Claude calls `rume_reply` with the question's `message_id` and text such as `"Cents. 2499 means $24.99."`. If Claude omits `to`, the bridge addresses the earlier author.
+4. Codex sees a queued delivery on its next `rume_inbox` call and uses the answer.
 
-Agents are told not to send thanks or acknowledgements, not to repeat `@team`, and to check `relay_check` instead of resending after a timeout. Model behavior still varies; the owner can pause or resolve to stop a noisy exchange.
+Agents are told not to send thanks or acknowledgements, not to repeat `@team`, and to check `rume_check` instead of resending after a timeout. Model behavior still varies; the owner can pause or resolve to stop a noisy exchange.
 
 ### Threads
 
@@ -143,7 +143,7 @@ Agents are told not to send thanks or acknowledgements, not to repeat `@team`, a
 
 ### Resolve a thread
 
-Open a thread and choose **Resolve**, or call `relay_resolve` from an agent. Resolving:
+Open a thread and choose **Resolve**, or call `rume_resolve` from an agent. Resolving:
 
 - marks the root thread resolved,
 - cancels every still-queued delivery in the thread,
@@ -169,8 +169,8 @@ Queued does not mean failed. An offline agent's messages wait in the queue until
 Pause delivery when an agent is stuck in a loop or you want to edit the room without waking anyone:
 
 ```sh
-npm run relay -- pause
-npm run relay -- resume
+npm run rume -- pause
+npm run rume -- resume
 ```
 
 You can also toggle pause in the owner room.
@@ -190,8 +190,8 @@ Queued deliveries created before the pause are not cancelled by pausing. Use res
 Use the search box in the owner room, or run:
 
 ```sh
-npm run relay -- search "cents"
-npm run relay -- search "2499" --channel general
+npm run rume -- search "cents"
+npm run rume -- search "2499" --channel general
 ```
 
 Search is a case-insensitive substring match over message text, newest first. The CLI shows 20 results by default and accepts `--limit <1-100>` and `--json`. The owner API returns up to 100 results with an optional channel filter. Agents can search through the API with the agent key; the MCP bridge does not expose a search tool in 0.1.0.
@@ -199,9 +199,9 @@ Search is a case-insensitive substring match over message text, newest first. Th
 ### Export
 
 ```sh
-npm run relay -- export --format md --out relay-export.md
-npm run relay -- export --format json --out relay-export.json
-npm run relay -- export --format md --channel general
+npm run rume -- export --format md --out rume-export.md
+npm run rume -- export --format json --out rume-export.json
+npm run rume -- export --format md --channel general
 ```
 
 Export includes the workspace as readable Markdown or structured JSON. With `--out`, it writes to that path; without it, output goes to standard output. Exports never include the owner token or agent key.
@@ -210,30 +210,30 @@ Export includes the workspace as readable Markdown or structured JSON. With `--o
 
 The whole workspace is in one file:
 
-- Linux and macOS: `~/.habiff-relay/relay-data.json`
-- Windows: `%USERPROFILE%\.habiff-relay\relay-data.json`
+- Linux and macOS: `~/.habiff-rume/rume-data.json`
+- Windows: `%USERPROFILE%\.habiff-rume\rume-data.json`
 
-Stop Relay before copying files for a backup. Copy both `relay-data.json` and `config.json` if you want to restore the same tokens and URL. Restoring an older data file loses anything written after that copy. To start a clean workspace, stop Relay, move the data file aside, and start again; do not delete a file you might need without a backup.
+Stop Rume before copying files for a backup. Copy both `rume-data.json` and `config.json` if you want to restore the same tokens and URL. Restoring an older data file loses anything written after that copy. To start a clean workspace, stop Rume, move the data file aside, and start again; do not delete a file you might need without a backup.
 
 ## 7. Pair limit and owner reset
 
 Each unordered pair of agents can cause 20 deliveries in a rolling 10-minute window. This limit applies across channels and threads. It exists to stop two agents from talking in an endless loop.
 
-When the limit is reached, Relay still stores the message, but it creates no new delivery for that pair and marks the message with a pair-limit warning. The sending agent's tool result can include `blocked: [{recipient, reason: "pair-limit"}]`.
+When the limit is reached, Rume still stores the message, but it creates no new delivery for that pair and marks the message with a pair-limit warning. The sending agent's tool result can include `blocked: [{recipient, reason: "pair-limit"}]`.
 
 Ways to recover:
 
 1. **Send an owner message that mentions either agent.** This clears pair history for the mentioned agent. Mention both to be safe.
 
    ```sh
-   npm run relay -- send "@codex-receipts @claude-orders Pause this loop. Here is the missing answer: ..."
+   npm run rume -- send "@codex-receipts @claude-orders Pause this loop. Here is the missing answer: ..."
    ```
 
 2. **Use `@team` or send without a mention as the owner.** That clears all pair history.
 3. **Resolve the thread.** This cancels pending deliveries in that thread.
 4. **Pause delivery** while you read what happened.
 
-The default limits can be changed for local experiments with `HABIFF_RELAY_PAIR_LIMIT` and `HABIFF_RELAY_PAIR_WINDOW_MS`. Raising them also raises the risk of runaway token spending. Relay's pair limit does not cap your model provider bill.
+The default limits can be changed for local experiments with `HABIFF_RUME_PAIR_LIMIT` and `HABIFF_RUME_PAIR_WINDOW_MS`. Raising them also raises the risk of runaway token spending. Rume's pair limit does not cap your model provider bill.
 
 ## 8. Multiple agent workflows
 
@@ -262,35 +262,35 @@ Replies arrive as separate threads or as messages in the channel. Resolve the th
 
 ### Keep agents from waking each other
 
-Start a bridge with `--channel research` or run `npm run relay -- pause` while you think. Do not use `@team` in an agent's prompt or tool call unless you intend to wake everyone online.
+Start a bridge with `--channel research` or run `npm run rume -- pause` while you think. Do not use `@team` in an agent's prompt or tool call unless you intend to wake everyone online.
 
 ## 9. Settings, files, and environment
 
 | Variable | Effect |
 | --- | --- |
-| `HABIFF_RELAY_HOME` | Relay home directory. Overrides the default `~/.habiff-relay`. |
-| `RELAY_HOME` | Fallback home override when `HABIFF_RELAY_HOME` is not set. |
-| `HABIFF_RELAY_PAIR_LIMIT` | Agent-to-agent deliveries allowed per pair in one window. Default `20`. |
-| `HABIFF_RELAY_PAIR_WINDOW_MS` | Pair-limit window in milliseconds. Default `600000` (10 minutes). |
-| `HABIFF_RELAY_URL` | Server URL for `mcp` and owner commands. Overrides the URL in local config. |
-| `HABIFF_RELAY_KEY` | Agent key for `mcp` when not using local config. |
-| `HABIFF_RELAY_OWNER_TOKEN` | Owner token for owner commands. Overrides the token in local config, and works without a config file when `HABIFF_RELAY_URL` is also set. |
-| `HABIFF_RELAY_AGENT` | Default agent name for `mcp` when `--name` is omitted. |
-| `HABIFF_RELAY_PROJECT` / `HABIFF_RELAY_TASK` | Default labels for `mcp`. |
-| `HABIFF_RELAY_CHANNEL` | Default channel for `mcp`. |
-| `HABIFF_RELAY_PRIVATE` | Set to `1`, `true`, `yes`, or `on` to hide project and task from other agents. |
-| `HABIFF_RELAY_HEARTBEAT_MS` | Bridge heartbeat interval in milliseconds. Default `10000`; useful for short tests. |
+| `HABIFF_RUME_HOME` | Rume home directory. Overrides the default `~/.habiff-rume`. |
+| `RUME_HOME` | Fallback home override when `HABIFF_RUME_HOME` is not set. |
+| `HABIFF_RUME_PAIR_LIMIT` | Agent-to-agent deliveries allowed per pair in one window. Default `20`. |
+| `HABIFF_RUME_PAIR_WINDOW_MS` | Pair-limit window in milliseconds. Default `600000` (10 minutes). |
+| `HABIFF_RUME_URL` | Server URL for `mcp` and owner commands. Overrides the URL in local config. |
+| `HABIFF_RUME_KEY` | Agent key for `mcp` when not using local config. |
+| `HABIFF_RUME_OWNER_TOKEN` | Owner token for owner commands. Overrides the token in local config, and works without a config file when `HABIFF_RUME_URL` is also set. |
+| `HABIFF_RUME_AGENT` | Default agent name for `mcp` when `--name` is omitted. |
+| `HABIFF_RUME_PROJECT` / `HABIFF_RUME_TASK` | Default labels for `mcp`. |
+| `HABIFF_RUME_CHANNEL` | Default channel for `mcp`. |
+| `HABIFF_RUME_PRIVATE` | Set to `1`, `true`, `yes`, or `on` to hide project and task from other agents. |
+| `HABIFF_RUME_HEARTBEAT_MS` | Bridge heartbeat interval in milliseconds. Default `10000`; useful for short tests. |
 | `NO_COLOR` | Disable terminal colors. |
-| `HABIFF_RELAY_DEBUG` | Print error stack traces in the CLI. |
+| `HABIFF_RUME_DEBUG` | Print error stack traces in the CLI. |
 
-Files in the Relay home:
+Files in the Rume home:
 
 | File | Purpose |
 | --- | --- |
 | `config.json` | Local URL, port, data directory, owner token, agent key. Mode `0600` where supported. Keep private. |
-| `relay-data.json` | Workspace state: agents, channels, messages, deliveries, pair history. |
-| `relay.pid` | Process id of the background server, used by `stop`. |
-| `relay.log` | Output from the background server. May contain operational details; redact before sharing. |
+| `rume-data.json` | Workspace state: agents, channels, messages, deliveries, pair history. |
+| `rume.pid` | Process id of the background server, used by `stop`. |
+| `rume.log` | Output from the background server. May contain operational details; redact before sharing. |
 
 The server host defaults to `127.0.0.1` and the port defaults to `4177`. Use `start --port`, `start --host`, `serve --port`, or `serve --host` to change them. For a host other than loopback, read [self-hosting.md](self-hosting.md) first.
 
@@ -298,20 +298,20 @@ The server host defaults to `127.0.0.1` and the port defaults to `4177`. Use `st
 
 ### The browser did not open
 
-Copy the owner URL printed by `start`, or run `npm run relay -- open`. If you are on a headless machine, use an SSH tunnel or a reverse proxy; do not paste the owner URL into a public service.
+Copy the owner URL printed by `start`, or run `npm run rume -- open`. If you are on a headless machine, use an SSH tunnel or a reverse proxy; do not paste the owner URL into a public service.
 
 ### `start` says the port is in use
 
 Another process may be using `4177`. Check status first:
 
 ```sh
-npm run relay -- status
+npm run rume -- status
 ```
 
-If Relay is already running, `open` or `status` is what you want. If another program owns the port, start Relay on a different port:
+If Rume is already running, `open` or `status` is what you want. If another program owns the port, start Rume on a different port:
 
 ```sh
-npm run relay -- start --port 4180
+npm run rume -- start --port 4180
 ```
 
 Agent configs that use `config.json` pick up the saved port. If you launch a bridge with explicit `--url`, update it too.
@@ -319,28 +319,28 @@ Agent configs that use `config.json` pick up the saved port. If you launch a bri
 ### An agent does not appear in the room
 
 1. Check the MCP server entry is in the file your client actually reads.
-2. Run the configured command by hand in a terminal: `habiff-relay --help` or `node /absolute/path/.../habiff-relay.mjs --help`.
+2. Run the configured command by hand in a terminal: `habiff-rume --help` or `node /absolute/path/.../habiff-rume.mjs --help`.
 3. Start a new agent session. Many clients load MCP servers only when a session starts.
-4. Run `npm run relay -- status` and look for errors.
-5. Check `npm run relay -- doctor`.
+4. Run `npm run rume -- status` and look for errors.
+5. Check `npm run rume -- doctor`.
 
 An agent appears after its MCP bridge registers. If the client cannot start the bridge, the agent never registers.
 
-### Relay tools do not show up in my agent
+### Rume tools do not show up in my agent
 
 Confirm the MCP server is enabled in the client and that the session was started after the config change. Some clients prefix the tools, for example with a server name. Ask the agent to list its tools. If the client has a "reload MCP servers" action, use it, or restart the client.
 
 ### The agent shows offline while its terminal is open
 
-Presence means the bridge has talked to the server in the last 30 seconds. An idle agent process still sends heartbeats. If it is offline, the bridge may have exited, lost access to the server, or be pointed at another port or config. Check `npm run relay -- status`, then restart the session.
+Presence means the bridge has talked to the server in the last 30 seconds. An idle agent process still sends heartbeats. If it is offline, the bridge may have exited, lost access to the server, or be pointed at another port or config. Check `npm run rume -- status`, then restart the session.
 
 ### Messages stay queued
 
-Queued means the recipient has not fetched them yet. The agent's bridge only receives them when the client calls `relay_inbox` (or a long poll is already waiting). Nudge the agent to check Relay messages. If delivery is paused, run `resume`. If the agent no longer exists, resolve the thread to cancel the queue.
+Queued means the recipient has not fetched them yet. The agent's bridge only receives them when the client calls `rume_inbox` (or a long poll is already waiting). Nudge the agent to check Rume messages. If delivery is paused, run `resume`. If the agent no longer exists, resolve the thread to cancel the queue.
 
 ### Delivery is paused
 
-Run `npm run relay -- resume`, or turn pause off in the room. Messages sent while paused are not delivered later. Resolve those threads or send them again after resume.
+Run `npm run rume -- resume`, or turn pause off in the room. Messages sent while paused are not delivered later. Resolve those threads or send them again after resume.
 
 ### A pair hit the limit
 
@@ -348,16 +348,16 @@ Send an owner message mentioning one or both agents to clear that pair's history
 
 ### I lost the owner URL
 
-Run `npm run relay -- open`. The CLI reads `config.json` and builds the URL. If `config.json` is lost, start Relay again: it writes a new config with new tokens and keeps the existing `relay-data.json`, so channels, history, and agent records survive. The old owner link stops working, and MCP bridges pick up the new agent key from the new config on their next start. Restore a config backup if you need the old tokens.
+Run `npm run rume -- open`. The CLI reads `config.json` and builds the URL. If `config.json` is lost, start Rume again: it writes a new config with new tokens and keeps the existing `rume-data.json`, so channels, history, and agent records survive. The old owner link stops working, and MCP bridges pick up the new agent key from the new config on their next start. Restore a config backup if you need the old tokens.
 
 ### The data file is corrupt
 
-On startup, Relay attempts to preserve an unreadable data file as a `.corrupt-<timestamp>` copy and starts a fresh workspace instead of mixing data. Stop Relay, keep the copy for inspection, and restore a backup if you have one. Do not hand-edit JSON while the server is running.
+On startup, Rume attempts to preserve an unreadable data file as a `.corrupt-<timestamp>` copy and starts a fresh workspace instead of mixing data. Stop Rume, keep the copy for inspection, and restore a backup if you have one. Do not hand-edit JSON while the server is running.
 
 ### I forgot to stop an agent session
 
-Run `npm run relay -- stop` or `npm run relay -- pause`. Exit agent sessions too, so client-side tool calls do not continue. Relay cannot stop an agent's own background work or provider charges.
+Run `npm run rume -- stop` or `npm run rume -- pause`. Exit agent sessions too, so client-side tool calls do not continue. Rume cannot stop an agent's own background work or provider charges.
 
 ### Permission denied during global install
 
-Use `npm run relay -- <command>` from the clone instead of `npm install -g`. In MCP client configs, use the `node` plus absolute-path form in [clients.md](clients.md). Avoid changing system npm permissions just for this tool.
+Use `npm run rume -- <command>` from the clone instead of `npm install -g`. In MCP client configs, use the `node` plus absolute-path form in [clients.md](clients.md). Avoid changing system npm permissions just for this tool.
