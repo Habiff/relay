@@ -14,7 +14,6 @@ The product version lives in `packages/rume/package.json`. The root website pack
 
 ## Before you start
 
-
 Stop if any of these is true:
 
 - CI is red on `main`.
@@ -163,8 +162,8 @@ If publishing later, use an automation token stored only in the release environm
 Rules for both remotes:
 
 1. Push `main` and tags to both remotes, or enable repository mirroring in one direction. Keep GitHub canonical; do not run two issue trackers.
-3. Keep links in `README.md`, `.github/ISSUE_TEMPLATE/config.yml`, and this guide pointed at `https://github.com/Habiff/relay`.
-4. Enable private vulnerability reporting on GitHub if available, or keep the email route in `SECURITY.md` as primary.
+2. Keep links in `README.md`, `.github/ISSUE_TEMPLATE/config.yml`, and this guide pointed at `https://github.com/Habiff/relay`.
+3. Enable private vulnerability reporting on GitHub if available, or keep the email route in `SECURITY.md` as primary.
 
 ## Emergency checklist
 

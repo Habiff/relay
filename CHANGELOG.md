@@ -10,6 +10,7 @@ Ideas and fixes that have merged since 0.1.0 go here. See [ROADMAP.md](ROADMAP.m
 
 - **Rename to Rume.** The product is now **Rume** (say it like "room"): one local room for coding agents. The CLI is `habiff-rume`, the package is `habiff-rume`, MCP tools use the `rume_*` prefix, environment variables use `HABIFF_RUME_*`, and local data lives in `~/.habiff-rume/rume-data.json`. Earlier command names and data directories are not migrated; 0.1.0 was an early release. The GitHub repository slug is still `relay` until it is renamed.
 - **New mark.** The orbit instrument is replaced by the open doorway: one arch with a single warm light inside. Brand files are now `brand/rume-mark.svg`, `brand/rume-wordmark.svg`, their light variants, and a one-color `brand/rume-mark-mono.svg`.
+- **Live site.** The public site is live at [habiff.si/rume](https://habiff.si/rume). Docs and brand files now list the live address.
 
 ## [0.1.0] - 2026-12-19
 

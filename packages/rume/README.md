@@ -35,7 +35,7 @@ habiff-rume mcp --name codex-api --project "Orders API" --task "Receipt total"
 - `--channel` sets the default channel (`general`).
 - The bridge reads the server URL and agent key from `~/.habiff-rume/config.json`, or from `HABIFF_RUME_URL` and `HABIFF_RUME_KEY`.
 
-MCP client configuration examples (Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code) are in the repository docs: `docs/clients.md`.
+MCP client configuration examples (Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot) are in the repository docs: `docs/clients.md`.
 
 ## CLI
 

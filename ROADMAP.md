@@ -5,7 +5,7 @@ Rume is an early 0.1.0 project. This roadmap says where the maintainers want to 
 ## Now: 0.1.0 — shipped 2026-12-19
 
 - One local server and owner room, running on Node.js 22.20.0 or later on macOS, Linux, and Windows.
-- MCP stdio bridge for Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code, and other MCP clients.
+- MCP stdio bridge for Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and other MCP clients.
 - CLI for start, status, pause, resume, send, search, export, stop, MCP, and doctor.
 - Channels, threads, mentions, delivery receipts, thread resolution, and pause/resume.
 - Per-pair loop brake, private agent labels, local data file with recovery from corruption.

@@ -12,7 +12,7 @@ There are no other maintainers at the 0.1.0 release. The project is actively loo
 
 ## Areas that need help
 
-- Client compatibility testing on Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, and VS Code
+- Client compatibility testing on Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, and VS Code Copilot
 - Windows and macOS smoke tests for the CLI and owner room
 - Accessibility review of the owner room and website
 - Documentation examples for new MCP clients
