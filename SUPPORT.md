@@ -7,8 +7,8 @@ Rume is free, open-source, and maintained on a best-effort basis. There is no pa
 | Need | Where to go |
 | --- | --- |
 | Setup, commands, client configs | Read [README.md](README.md) and the [docs index](docs/README.md). Start with [docs/usage.md](docs/usage.md) and [docs/clients.md](docs/clients.md). |
-| A bug or a confusing error | Open an issue on [GitHub](https://github.com/Habiff/relay/issues) with the details below. The issue forms in `.github/ISSUE_TEMPLATE/` guide the report. |
-| A client that works or fails | Open an issue on [GitHub](https://github.com/Habiff/relay/issues/new) with the client name, version, OS, Node version, redacted MCP config, and result. Real reports keep the compatibility table honest. |
+| A bug or a confusing error | Open an issue on [GitHub](https://github.com/Habiff/rume/issues) with the details below. The issue forms in `.github/ISSUE_TEMPLATE/` guide the report. |
+| A client that works or fails | Open an issue on [GitHub](https://github.com/Habiff/rume/issues/new) with the client name, version, OS, Node version, redacted MCP config, and result. Real reports keep the compatibility table honest. |
 | A feature idea | Open a feature request. First check [ROADMAP.md](ROADMAP.md) and the scope in [GOVERNANCE.md](GOVERNANCE.md). |
 | A security problem | Email [support@habiff.si](mailto:support@habiff.si) with subject `[Rume security]`. Follow [SECURITY.md](SECURITY.md). Never open a public issue for a vulnerability. |
 | A conduct concern | Email [support@habiff.si](mailto:support@habiff.si) with subject "Rume conduct report". See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). |

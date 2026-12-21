@@ -70,4 +70,4 @@ npm run rume -- mcp --name codex-api --project "Orders API" --task "Receipt tota
 
 ## Address and current host
 
-The product site is [habiff.si/rume](https://habiff.si/rume). The public repository is [github.com/Habiff/relay](https://github.com/Habiff/relay). Do not treat any other domain or npm package name as published.
+The product site is [habiff.si/rume](https://habiff.si/rume). The public repository is [github.com/Habiff/rume](https://github.com/Habiff/rume). Do not treat any other domain or npm package name as published.

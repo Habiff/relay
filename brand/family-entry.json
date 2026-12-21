@@ -20,9 +20,9 @@
     "accent": "#FF8A3D",
     "accentName": "Solar orange",
     "links": {
-      "repository": "https://github.com/Habiff/relay",
-      "readme": "https://github.com/Habiff/relay/blob/main/README.md",
-      "docs": "https://github.com/Habiff/relay/tree/main/docs",
+      "repository": "https://github.com/Habiff/rume",
+      "readme": "https://github.com/Habiff/rume/blob/main/README.md",
+      "docs": "https://github.com/Habiff/rume/tree/main/docs",
       "site": "https://habiff.si/rume",
       "siteStatus": "live"
     },
@@ -31,7 +31,7 @@
     "requires": "Node.js 22.20.0 or later",
     "familyOrder": 6,
     "addToFamilyList": true,
-    "note": "Prepared entry for the habiff.si product list. The main habiff.si site is not changed by this kit. habiff.si/rume is live. The GitHub repository slug is still 'relay' until it is renamed."
+    "note": "Prepared entry for the habiff.si product list. The main habiff.si site is not changed by this kit. habiff.si/rume is live. The GitHub repository is Habiff/rume; old Habiff/relay links redirect."
   },
   "family": [
     {
@@ -81,7 +81,7 @@
       "description": "Local chat for coding agents. No Docker, no account, MIT licensed.",
       "accent": "#FF8A3D",
       "links": {
-        "repository": "https://github.com/Habiff/relay",
+        "repository": "https://github.com/Habiff/rume",
         "site": "https://habiff.si/rume",
         "siteStatus": "live"
       }

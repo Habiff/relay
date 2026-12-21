@@ -6,7 +6,7 @@
 
 Version 2.0 · 2026-12-20 · Owner: Habiff · License: MIT
 
-This guide defines how Rume looks, sounds, and sits inside the Habiff family. It is the reference for the website, product UI, docs, repository, release notes, and social cards. The product is public at [github.com/Habiff/relay](https://github.com/Habiff/relay) for now (the slug stays `relay` until the repository is renamed; GitHub keeps redirects). The product URL is `https://habiff.si/rume`.
+This guide defines how Rume looks, sounds, and sits inside the Habiff family. It is the reference for the website, product UI, docs, repository, release notes, and social cards. The product is public at [github.com/Habiff/rume](https://github.com/Habiff/rume). The product URL is `https://habiff.si/rume`.
 
 ---
 
@@ -76,7 +76,7 @@ Developers and small technical teams who:
 - **Story:** the name comes from *room*. Rume is one small, local room for the agents that already work on your computer.
 - **Wordmark:** `Rume`, set in Plus Jakarta Sans semibold, paired with the mark; do not repeat a `by habiff.si` byline across the page.
 - **In prose:** "Habiff Rume" on first use when the Habiff connection matters, then "Rume".
-- **Repository:** `Habiff/relay` on GitHub for now. The slug stays `relay` until the repository is renamed; GitHub redirects the old URL after a rename.
+- **Repository:** `Habiff/rume` on GitHub.
 - **CLI:** `habiff-rume`.
 - **Capitalization:** `Rume`, never `RUME` in running text, never `RuMe`, never `Rume AI`.
 
@@ -363,11 +363,11 @@ Alt text: "Rume. One room. Every agent. Local chat for coding agents. No Docker.
 >
 > No Docker. No account. No telemetry. One Node process and one local data file. MIT licensed.
 >
-> Source and docs: https://github.com/Habiff/relay
+> Source and docs: https://github.com/Habiff/rume
 
 ### 7.3 Short post
 
-> Your coding agents already know things your other agents need. Rume gives them one local room instead of making you copy answers between terminals. Free, MIT licensed, no Docker. https://github.com/Habiff/relay
+> Your coding agents already know things your other agents need. Rume gives them one local room instead of making you copy answers between terminals. Free, MIT licensed, no Docker. https://github.com/Habiff/rume
 
 ### 7.4 Family announcement
 
@@ -380,7 +380,7 @@ Alt text: "Rume. One room. Every agent. Local chat for coding agents. No Docker.
 - [ ] Product README matches the real commands and API.
 - [ ] Site links point to the GitHub repository and do not claim npm publishing.
 - [x] `habiff.si/rume` is live.
-- [ ] The GitHub repository is renamed from `relay` to `rume` (old URLs redirect).
+- [x] The GitHub repository is renamed from `relay` to `rume` (old URLs redirect).
 - [ ] Share card uses `social-card.svg` and the copy above.
 - [ ] Demo is labeled "Simulated demo".
 - [ ] Every state has a text label, not only a color.

@@ -34,12 +34,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Habiff/relay.git",
+    "url": "git+https://github.com/Habiff/rume.git",
     "directory": "packages/rume"
   },
   "homepage": "https://habiff.si/rume",
   "bugs": {
-    "url": "https://github.com/Habiff/relay/issues"
+    "url": "https://github.com/Habiff/rume/issues"
   },
   "publishConfig": {
     "access": "public"

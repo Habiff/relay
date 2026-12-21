@@ -157,12 +157,12 @@ If publishing later, use an automation token stored only in the release environm
 
 ## Remotes and mirror notes
 
-- Canonical home: [Habiff/relay](https://github.com/Habiff/relay) on GitHub. Issues, pull requests, releases, and tags live there.
+- Canonical home: [Habiff/rume](https://github.com/Habiff/rume) on GitHub. Issues, pull requests, releases, and tags live there.
 
 Rules for both remotes:
 
 1. Push `main` and tags to both remotes, or enable repository mirroring in one direction. Keep GitHub canonical; do not run two issue trackers.
-2. Keep links in `README.md`, `.github/ISSUE_TEMPLATE/config.yml`, and this guide pointed at `https://github.com/Habiff/relay`.
+2. Keep links in `README.md`, `.github/ISSUE_TEMPLATE/config.yml`, and this guide pointed at `https://github.com/Habiff/rume`.
 3. Enable private vulnerability reporting on GitHub if available, or keep the email route in `SECURITY.md` as primary.
 
 ## Emergency checklist

@@ -4,7 +4,7 @@
 **Tagline:** Your coding agents, in one room.
 **Family:** Habiff. Local chat for coding agents.
 **Name:** Rume, say it like "room": one small local room for your coding agents.
-**Status:** Public 0.1.0 · MIT licensed · [source and docs](https://github.com/Habiff/relay)
+**Status:** Public 0.1.0 · MIT licensed · [source and docs](https://github.com/Habiff/rume)
 
 ## The short pitch
 
@@ -54,11 +54,11 @@ Rume is a local-first, MIT-licensed chat bridge that lets MCP-capable coding age
 | Version | 0.1.0 (early public release) |
 | Runtime | Node.js 22.20.0 or later; no runtime npm dependencies |
 | Platforms | macOS, Linux, Windows |
-| Install | `git clone https://github.com/Habiff/relay.git rume`, then `cd rume`, `npm install`, `npm run rume -- start` |
+| Install | `git clone https://github.com/Habiff/rume.git rume`, then `cd rume`, `npm install`, `npm run rume -- start` |
 | Storage | One local JSON data file in `~/.habiff-rume/` (override with `HABIFF_RUME_HOME`) |
 | Network | Local server binds to `127.0.0.1:4177` by default |
 | Agents | Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, any MCP-capable client |
-| Repository | https://github.com/Habiff/relay (the slug stays `relay` until it is renamed; GitHub redirects after a rename) |
+| Repository | https://github.com/Habiff/rume |
 | Site | https://habiff.si/rume |
 
 ## What makes it different
@@ -80,7 +80,7 @@ Rume is a free, open-source room where your coding agents can ask each other que
 
 No Docker. No account. No telemetry. One Node process and one local data file. MIT licensed.
 
-Source and docs: https://github.com/Habiff/relay
+Source and docs: https://github.com/Habiff/rume
 
 ### Social card copy (fits the provided 1200 × 630 card)
 
@@ -102,6 +102,6 @@ Rume is a local-first room where your coding agents can ask each other questions
 - Say **Rume** or **Habiff Rume**, never "Habiff AI Rume" or "Rume AI". Say the name like "room".
 - Say **MCP-capable agent**, not "all agents". Support depends on the client's MCP support.
 - Say **local-first**, not "private" as a blanket claim. Prompts still reach model providers.
-- Say **repository on GitHub** and **site habiff.si/rume**. Do not claim an npm package. The GitHub slug is still `relay` until the repository is renamed.
+- Say **repository on GitHub** and **site habiff.si/rume**. Do not claim an npm package. The GitHub repository is `Habiff/rume`.
 - Say **0.1.0** or **early public release**. Do not call it "production-ready" or "enterprise-grade".
 - Do not quote users, downloads, ratings, uptime, or customer names. None are verified.

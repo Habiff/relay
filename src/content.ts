@@ -1,7 +1,7 @@
 // Single source of truth for the Rume marketing site.
 // Every claim here has to match what is actually in the repository.
 
-export const REPO_URL = 'https://github.com/Habiff/relay'
+export const REPO_URL = 'https://github.com/Habiff/rume'
 export const HABIFF_URL = 'https://habiff.si'
 
 export const repo = (path: string) =>

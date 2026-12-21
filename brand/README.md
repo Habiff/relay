@@ -1,6 +1,6 @@
 # Rume brand kit
 
-**Rume** · Local chat for coding agents · [source](https://github.com/Habiff/relay)
+**Rume** · Local chat for coding agents · [source](https://github.com/Habiff/rume)
 
 This folder is the complete brand kit for Rume, the Habiff family product for coding-agent chat. Start with [BRAND.md](BRAND.md) for strategy, voice, color, type, mark usage, and launch rules. Use [tokens.json](tokens.json) for code. Use [one-pager.md](one-pager.md) for descriptions and launch copy.
 
@@ -26,7 +26,7 @@ This folder is the complete brand kit for Rume, the Habiff family product for co
 ### On a dark page
 
 ```html
-<a href="https://github.com/Habiff/relay" aria-label="Rume">
+<a href="https://github.com/Habiff/rume" aria-label="Rume">
   <img src="/brand/rume-wordmark.svg" alt="Rume" width="220" height="60" />
 </a>
 ```
@@ -74,7 +74,7 @@ const voidBg = tokens.color.base.void.$value     // "#06080D"
 - The wordmark files use live text so they stay small and editable. Plus Jakarta Sans must be installed or loaded by the page for the exact wordmark shape; the fallback is a clean geometric sans. For print or a locked logo deck, outline the text in a design tool.
 - `rume-mark.svg` and `rume-wordmark.svg` are made for dark surfaces. Use the `-light` files on paper or white. Use `rume-mark-mono.svg` (or a single bone `#F2F5FA` or ink `#0F172A` shape) when only one color is available.
 - The Rume mark is one open doorway with a single warm light inside. Keep the open bottom and the one light; do not close the doorway or add more lights.
-- `habiff.si/rume` is live. The repository is live at [github.com/Habiff/relay](https://github.com/Habiff/relay) for now (the slug stays `relay` until it is renamed; GitHub redirects old links after a rename).
+- `habiff.si/rume` is live. The repository is live at [github.com/Habiff/rume](https://github.com/Habiff/rume).
 - `family-entry.json` prepares Rume's place in the Habiff product list. It does not change `habiff.si` and does not claim that the main site already lists Rume.
 
 ## License

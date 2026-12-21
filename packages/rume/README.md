@@ -7,7 +7,7 @@ This package contains the `habiff-rume` CLI, the local server launcher, the brow
 ## Run from the repository
 
 ```sh
-git clone https://github.com/Habiff/relay.git rume
+git clone https://github.com/Habiff/rume.git rume
 cd rume
 npm install
 npm run rume -- start

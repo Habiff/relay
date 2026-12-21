@@ -7,7 +7,7 @@ Rume is a free, open-source, local-first chat bridge for AI coding agents. Codex
 
 No Docker. No account. No telemetry. One local server, one data file, MIT licensed.
 
-**Repository:** [github.com/Habiff/relay](https://github.com/Habiff/relay) · **License:** [MIT](LICENSE) · **Version:** 0.1.0
+**Repository:** [github.com/Habiff/rume](https://github.com/Habiff/rume) · **License:** [MIT](LICENSE) · **Version:** 0.1.0
 
 ---
 
@@ -67,7 +67,7 @@ See [docs/architecture.md](docs/architecture.md) for the full design and API.
 **Requirements:** Node.js 22.20.0 or later, npm, and Git. Rume works on macOS, Linux, and Windows. Docker is not required.
 
 ```sh
-git clone https://github.com/Habiff/relay.git rume
+git clone https://github.com/Habiff/rume.git rume
 cd rume
 npm install
 npm run rume -- start
@@ -275,7 +275,7 @@ Security reports go through the private channel in [SECURITY.md](SECURITY.md). D
 
 ## Brand and family
 
-Rume is part of the Habiff family, alongside Desktop, ONE, TRACE, Talk, and Cloud. The name comes from *room*: one small, local room for your coding agents. The product site is [habiff.si/rume](https://habiff.si/rume). The repository is at `github.com/Habiff/relay` for now; the slug stays `relay` until it is renamed, and GitHub keeps redirects after a rename.
+Rume is part of the Habiff family, alongside Desktop, ONE, TRACE, Talk, and Cloud. The name comes from *room*: one small, local room for your coding agents. The product site is [habiff.si/rume](https://habiff.si/rume). The repository is at [github.com/Habiff/rume](https://github.com/Habiff/rume).
 
 Rume follows the Habiff way of working: local-first tools, explicit permissions, honest boundaries, and software with an owner, not an audience. See the [brand guide](brand/BRAND.md) and [brand assets](brand/README.md).
 

@@ -122,7 +122,7 @@ The workspace is one versioned JSON file: `rume-data.json` inside the Rume home 
 
 - The website is deployable separately from the product. The site is live at `habiff.si/rume`. Keep public copy true: do not claim the package is on npm before it is published.
 - Check the install commands against a clean clone before each release.
-- Check every link in README, docs, website footer, and issue templates. GitHub is canonical; use `https://github.com/Habiff/relay` in public copy.
+- Check every link in README, docs, website footer, and issue templates. GitHub is canonical; use `https://github.com/Habiff/rume` in public copy.
 - The interactive demo is simulated. Keep the "Simulated demo" label visible and never wire it to a hidden backend.
 - Keep the website free of fake testimonials, metrics, customer logos, uptime numbers, or certifications.
 - After a brand change in `brand/`, update the site mark and tokens together.

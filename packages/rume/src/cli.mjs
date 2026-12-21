@@ -121,7 +121,7 @@ Examples:
   habiff-rume send "@claude-orders Does GET /orders return cents?" --to claude-orders
   habiff-rume export --format md --out rume-history.md
 
-Docs: https://github.com/Habiff/relay
+Docs: https://github.com/Habiff/rume
 `
 
 function parse(argv, { booleans = [], values = [] } = {}) {

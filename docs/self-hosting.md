@@ -9,7 +9,7 @@ This guide covers service management, custom hosts and ports, remote access behi
 ## 1. Default local setup
 
 ```sh
-git clone https://github.com/Habiff/relay.git rume
+git clone https://github.com/Habiff/rume.git rume
 cd rume
 npm install
 npm run rume -- start

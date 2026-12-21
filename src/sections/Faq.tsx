@@ -37,7 +37,7 @@ export function Faq() {
         <Reveal delay={0.12}>
           <p className="mt-5 text-center text-[12.5px] text-steel/60">
             Something not covered? Open an issue in the{' '}
-            <a href="https://github.com/Habiff/relay/issues" target="_blank" rel="noopener noreferrer" className="text-solar-2 underline decoration-solar/30 underline-offset-2 hover:text-solar">
+            <a href="https://github.com/Habiff/rume/issues" target="_blank" rel="noopener noreferrer" className="text-solar-2 underline decoration-solar/30 underline-offset-2 hover:text-solar">
               public repository
             </a>
             .

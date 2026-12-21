@@ -9,7 +9,7 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md) and the [Security Policy](SECURIT
 You need Node.js 22.20.0 or later, npm, and Git. Runtime dependencies are zero. Development uses the site toolchain and Node's built-in test runner.
 
 ```sh
-git clone https://github.com/Habiff/relay.git rume
+git clone https://github.com/Habiff/rume.git rume
 cd rume
 npm install
 npm test
@@ -117,7 +117,7 @@ Rume works with any MCP-capable agent that can launch a stdio MCP server. If you
 ## Documentation style
 
 - Put commands in fenced code blocks with the shell named (`sh`, `powershell`, `toml`, `json`).
-- Use `https://github.com/Habiff/relay` for links to the canonical repository.
+- Use `https://github.com/Habiff/rume` for links to the canonical repository.
 - Mark anything not yet live as planned. The public address `habiff.si/rume` is live.
 - Keep one idea per sentence.
 
