@@ -344,7 +344,6 @@ export async function startRumeServer(options = {}) {
       port: actualPort,
       url: base,
       loopback,
-      roomUrl: loopback ? `${base}/` : ownerLink,
       ownerUrl: ownerLink,
       agentKey,
       home: home || dataDir,

@@ -13,6 +13,7 @@ REPO_URL="https://github.com/Habiff/rume"
 TARBALL_URL="$REPO_URL/releases/latest/download/habiff-rume.tgz"
 RUME_HOME="${HABIFF_RUME_HOME:-$HOME/.habiff-rume}"
 RUN_SETUP=1
+INSTALLED_NODE_BIN=""
 
 say() {
   printf '%s\n' "$*"
@@ -31,7 +32,7 @@ What it does:
      $HABIFF_RUME_HOME/node (default ~/.habiff-rume/node).
   2. Installs the habiff-rume npm package from the latest GitHub Release into
      $HABIFF_RUME_HOME/npm and links the command in $HABIFF_RUME_HOME/bin.
-  3. Adds that bin folder to PATH in your shell profile.
+  3. Adds that bin folder and the Node.js folder (if installed) to PATH in your shell profile.
   4. Runs "habiff-rume setup --connect-agents" to create the desktop shortcut,
      start the room, and connect detected Claude Code, Codex, Gemini CLI, or
      Cursor configs. Start a new agent session after setup.
@@ -108,12 +109,27 @@ ensure_node() {
   archive="$node_root/node-download.tar.gz"
   say "Downloading $file ..."
   curl -fsSL "https://nodejs.org/dist/latest-v24.x/$file" -o "$archive"
+  expected="$(printf '%s\n' "$sums" | awk -v file="$file" '$2 == file { print $1 }')"
+  actual=""
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "$archive" | awk '{ print $1 }')"
+  elif command -v shasum >/dev/null 2>&1; then
+    actual="$(shasum -a 256 "$archive" | awk '{ print $1 }')"
+  elif command -v openssl >/dev/null 2>&1; then
+    actual="$(openssl dgst -sha256 "$archive" | awk '{ print $NF }')"
+  fi
+  if [ -n "$expected" ] && [ -n "$actual" ] && [ "$actual" != "$expected" ]; then
+    say "Checksum verification failed for $file. The download may be incomplete or changed. Try again."
+    rm -f "$archive"
+    exit 1
+  fi
   rm -rf "$node_root/extract" "$node_root/current"
   mkdir -p "$node_root/extract"
   tar -xzf "$archive" -C "$node_root/extract"
   folder="$(basename "$file" .tar.gz)"
   mv "$node_root/extract/$folder" "$node_root/current"
   rm -rf "$node_root/extract" "$archive"
+  INSTALLED_NODE_BIN="$node_root/current/bin"
   PATH="$node_root/current/bin:$PATH"
   export PATH
   if ! node_ok; then
@@ -150,9 +166,13 @@ esac
 if [ ! -f "$rc" ]; then
   : > "$rc" 2>/dev/null || true
 fi
-if [ -f "$rc" ] && ! grep -F "$RUME_HOME/bin" "$rc" >/dev/null 2>&1; then
-  printf '\n# Added by the Rume installer\nexport PATH="%s:$PATH"\n' "$RUME_HOME/bin" >> "$rc"
-  say "Added $RUME_HOME/bin to PATH in $rc."
+path_line="$RUME_HOME/bin"
+if [ -n "$INSTALLED_NODE_BIN" ]; then
+  path_line="$INSTALLED_NODE_BIN:$path_line"
+fi
+if [ -f "$rc" ] && ! grep -F "$path_line" "$rc" >/dev/null 2>&1; then
+  printf '\n# Added by the Rume installer\nexport PATH="%s:$PATH"\n' "$path_line" >> "$rc"
+  say "Added $path_line to PATH in $rc."
 fi
 
 if [ "$RUN_SETUP" = "1" ]; then

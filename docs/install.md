@@ -119,7 +119,7 @@ The installer:
 
 - checks for Node.js 22.20 or newer; if it is missing, installs Node.js 24 into `~/.habiff-rume/node` (macOS and Linux) or Node.js LTS with WinGet (Windows),
 - installs `habiff-rume` from the latest GitHub Release into `~/.habiff-rume/npm` (`%USERPROFILE%\.habiff-rume\npm` on Windows),
-- links `habiff-rume` into `~/.habiff-rume/bin` and adds that folder to PATH (macOS and Linux), or adds the npm prefix folder to your user PATH (Windows),
+- links `habiff-rume` into `~/.habiff-rume/bin` and adds that folder, plus `~/.habiff-rume/node/current/bin` when it installed Node.js, to PATH in your shell profile (macOS and Linux), or adds the npm prefix folder to your user PATH (Windows),
 - runs `habiff-rume setup --connect-agents` to create the desktop shortcut, start the room, open the room, and connect detected apps.
 
 Skip the setup step with `--no-setup`:

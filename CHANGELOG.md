@@ -16,15 +16,16 @@ This patch adds the missing first-run guidance, Settings, in-room agent setup, a
 - **Guided tour.** First-time owners get a 7-step tour with a spotlight over each control: the room, **Add agent**, the agent directory, channels, the composer, threads and receipts, and Settings. Back, Next, Skip, and Finish work with the keyboard or mouse. The tour runs once per browser; restart it from Settings or the `?` button.
 - **In-room agent setup.** **Add agent** in the top bar (also `+` in the sidebar and **Connect an agent** in the empty room) opens a dialog that finds Claude Code, Codex, Gemini CLI, and Cursor on this computer. Connect one app or all found apps with one click. JSON configs get a `.bak-rume` backup. The dialog also shows the manual bridge command for other MCP clients.
 - **Onboarding and hints.** The empty room now shows a clear **Connect your first agent** card with steps. Mention chips above the composer insert `@name`. Owner messages without a mention show a muted "No @mention — saved to history" note. When agents exist but none are online, a banner explains that mentions stay queued until a session starts. All hints can be dismissed.
-- **New owner endpoints.** `GET /api/settings` returns room and owner links, local paths, and detected client apps to the authenticated owner. `POST /api/agents/connect` connects one detected app (`{id}`) or all detected, unconnected apps. Both are owner-only; cookie requests need the `X-Rume-Client: owner-room` header.
+- **New owner endpoints.** `GET /api/settings` returns the room URL, owner link, local paths, and detected client apps to the authenticated owner. `POST /api/agents/connect` connects one detected app (`{id}`) or all detected, unconnected apps. Both are owner-only; cookie requests need the `X-Rume-Client: owner-room` header.
 - **Shared client module.** Client detection and config writing moved to `packages/rume/src/clients.mjs`, shared by the CLI and the server.
-- **One-line installers.** `install.sh` (macOS and Linux) and `install.ps1` (Windows) check for Node.js 22.20 or newer, install Node.js when it is missing, install the latest GitHub Release package into `~/.habiff-rume/npm`, add `habiff-rume` to PATH, and run `habiff-rume setup --connect-agents`. Options: `--no-setup`, `--tarball`, and `HABIFF_RUME_HOME`.
+- **One-line installers.** `install.sh` (macOS and Linux) and `install.ps1` (Windows) check for Node.js 22.20 or newer, install Node.js when it is missing (with SHA-256 verification on macOS and Linux), install the latest GitHub Release package into `~/.habiff-rume/npm`, add `habiff-rume` and any bundled Node.js to PATH, and run `habiff-rume setup --connect-agents`. Options: `--no-setup`, `--tarball`, and `HABIFF_RUME_HOME`.
 - **Updated screenshots.** README and docs images now show the new room, the tour, the Connect an agent dialog, Settings, and agent details from a demo workspace.
 
 ### Changed
 
 - The room shows a clickable mention row above the composer, a chat hint when all agents are offline, and a clearer first-run empty state.
 - The owner room closes the tour or dialog before handling other keyboard shortcuts, and dialogs close with Escape or a backdrop click.
+- Settings, Connect an agent, and the tour keep keyboard focus inside the open dialog while Tab is pressed. Settings tabs move with the Left and Right arrow keys, and the narrow Add agent button keeps an accessible name when its text label is hidden.
 - README, install guide, usage guide, client guide, architecture, security policy, maintenance guide, release guide, package README, and website copy document the new room controls and installers.
 
 ### Security

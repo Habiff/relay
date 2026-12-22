@@ -2672,6 +2672,34 @@ function handleTextareaKeys(textarea, submit) {
   textarea.addEventListener('input', () => autoGrow(textarea))
 }
 
+function trapModalFocus(event) {
+  let layer = null
+  if (API.tour.active) layer = tourLayer
+  else if (API.connectOpen) layer = connectOverlay
+  else if (API.settingsOpen) layer = settingsOverlay
+  if (!layer) return false
+  const focusables = [...layer.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
+    (node) => !node.disabled && !node.hidden && node.getClientRects().length > 0,
+  )
+  if (!focusables.length) {
+    event.preventDefault()
+    return true
+  }
+  const first = focusables[0]
+  const last = focusables[focusables.length - 1]
+  const active = document.activeElement
+  if (event.shiftKey) {
+    if (active === first || !layer.contains(active)) {
+      event.preventDefault()
+      last.focus()
+    }
+  } else if (active === last || !layer.contains(active)) {
+    event.preventDefault()
+    first.focus()
+  }
+  return true
+}
+
 function bindEvents() {
   // Lock screen
   lockForm.addEventListener('submit', (event) => {
@@ -2801,6 +2829,18 @@ function bindEvents() {
       renderSettings()
       settingsBody.scrollTop = 0
     })
+    tab.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      event.preventDefault()
+      const visible = settingsTabs.filter((node) => !node.hidden)
+      const index = visible.indexOf(tab)
+      if (index < 0 || !visible.length) return
+      const next = visible[(index + (event.key === 'ArrowRight' ? 1 : -1) + visible.length) % visible.length]
+      if (next) {
+        next.focus()
+        next.click()
+      }
+    })
   }
   connectClose.addEventListener('click', closeConnectModal)
   connectOverlay.addEventListener('click', (event) => {
@@ -2826,6 +2866,7 @@ function bindEvents() {
 
   // Global keys
   document.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab' && trapModalFocus(event)) return
     if (event.key === 'Escape') {
       if (API.tour.active) {
         endTour()

@@ -1695,7 +1695,6 @@ test('settings and in-room agent connection are owner-only, safe, and keep backu
     const settings = await client.owner('GET', '/api/settings')
     assert.equal(settings.status, 200)
     assert.equal(settings.json.url, ctx.url)
-    assert.equal(settings.json.roomUrl, `${ctx.url}/`)
     assert.equal(settings.json.ownerUrl, `${ctx.url}/#${OWNER}`)
     assert.equal(settings.json.agentKey, AGENT_KEY)
     assert.equal(settings.json.loopback, true)
@@ -1795,6 +1794,26 @@ test('settings and in-room agent connection are owner-only, safe, and keep backu
     const clients2 = Object.fromEntries(settings2.json.clients.map((c) => [c.id, c]))
     assert.equal(clients2.cursor.connected, true)
     assert.equal(clients2.gemini.connected, true)
+  } finally {
+    await cleanup(ctx)
+    rmSync(userHome, { recursive: true, force: true })
+  }
+})
+
+test('agent connection reports a failed client and leaves its broken config untouched', async () => {
+  const userHome = tempDir('rume-user-bad-')
+  const cursorDir = join(userHome, '.cursor')
+  mkdirSync(cursorDir, { recursive: true })
+  const cursorConfig = join(cursorDir, 'mcp.json')
+  writeFileSync(cursorConfig, '{broken json\n')
+  const ctx = await startTestServer({ userHome })
+  try {
+    const result = await ctx.client.owner('POST', '/api/agents/connect', { id: 'cursor' })
+    assert.equal(result.status, 200)
+    assert.deepEqual(result.json.connected, [])
+    assert.deepEqual(result.json.failed, [{ id: 'cursor', label: 'Cursor' }])
+    assert.equal(readFileSync(cursorConfig, 'utf8'), '{broken json\n')
+    assert.equal(existsSync(`${cursorConfig}.bak-rume`), false)
   } finally {
     await cleanup(ctx)
     rmSync(userHome, { recursive: true, force: true })

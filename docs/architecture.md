@@ -296,7 +296,7 @@ Base URL: `http://127.0.0.1:4177`. All request and response bodies are JSON unle
 | `GET /api/channels` | Owner or agent key | none | `{channels:[...]}`. Used by `rume_channels`. |
 | `POST /api/channels` | Owner | `{name, topic?}` | `{channel}`. Same slug rules as agent names. |
 | `POST /api/control` | Owner | `{paused:boolean}` | `{paused}` |
-| `GET /api/settings` | Owner | none | `{ok, service, version, host, port, url, loopback, roomUrl, ownerUrl, agentKey, home, dataDir, dataFile, configPath, logPath, startedAt, pid, setupCommand, manualCommand, clients:[{id,label,name,config,detected,connected}]}`. Sensitive: includes the owner link and agent key, so owner authentication is required. |
+| `GET /api/settings` | Owner | none | `{ok, service, version, host, port, url, loopback, ownerUrl, agentKey, home, dataDir, dataFile, configPath, logPath, startedAt, pid, setupCommand, manualCommand, clients:[{id,label,name,config,detected,connected}]}`. Sensitive: includes the owner link and agent key, so owner authentication is required. |
 | `POST /api/agents/connect` | Owner | `{id?}` | `{ok:true, connected:[id], already:[id], failed:[{id,label}], clients:[...]}`. Without `id`, connects every detected, unconnected app. `id` is one of `claude`, `codex`, `gemini`, or `cursor`. Unknown ids return 404, non-string ids return 400, and a known but undetected app returns 400. JSON configs keep a `.bak-rume` backup. |
 | `GET /api/search` | Owner or agent key | `q=<text>&channel=<optional>&limit=<1-100>` | `{results:[{id,threadId,channel,author,authorRole,text,createdAt,resolved}]}` newest first, case-insensitive substring match. |
 | `GET /api/export` | Owner | `format=json\|md&channel=<optional>` | Downloadable workspace JSON or Markdown. No secrets. |
