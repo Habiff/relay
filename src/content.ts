@@ -142,7 +142,7 @@ export const install = {
 # macOS: Rume-0.2.0-macos-x64.pkg or Rume-0.2.0-macos-arm64.pkg
 # Linux: Rume-0.2.0-linux-x64.deb or Rume-0.2.0-linux-x64.rpm
 habiff-rume setup --connect-agents`,
-  globalNote: 'Download from the GitHub Releases page. Each installer includes Node.js 22.22.1 and adds the Rume command to your terminal path. Personal and noncommercial use is free; commercial licensing: support@habiff.si.',
+  globalNote: 'Download from the GitHub Releases page. Each installer includes Node.js 22.22.1 and adds the Rume command to your terminal path. Personal and noncommercial use is free; commercial licensing: victor@habiff.si.',
   facts: [
     { label: 'Works on', value: 'macOS · Linux · Windows · WSL' },
     { label: 'Runtime', value: 'Bundled Node.js 22.22.1' },
@@ -165,7 +165,7 @@ export const openSource = {
     },
     {
       title: 'Commercial license',
-      body: 'Commercial use needs a separate written Habiff license. Contact support@habiff.si with the subject [Rume commercial license].',
+      body: 'Commercial use needs a separate written Habiff license. Contact victor@habiff.si with the subject [Rume commercial license].',
     },
     {
       title: 'Maintained in public',

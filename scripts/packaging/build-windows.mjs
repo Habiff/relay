@@ -27,7 +27,7 @@ const goEnv = { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '
 run('go', ['build', '-trimpath', '-ldflags', '-s -w', '-o', join(stage, 'bin', 'habiff-rume.exe'), goSource], { env: goEnv })
 run('go', ['build', '-trimpath', '-ldflags', '-s -w -H=windowsgui', '-o', join(stage, 'rume.exe'), goSource], { env: goEnv })
 
-await writeFile(join(stage, 'INSTALL-README.txt'), `Rume ${version}\r\n\r\nOpen Rume from the Start Menu or run: rume open\r\nCommand line: habiff-rume --help\r\n\r\nPersonal and noncommercial use is free under PolyForm Noncommercial 1.0.0.\r\nCommercial use requires a separate license: support@habiff.si\r\n`)
+await writeFile(join(stage, 'INSTALL-README.txt'), `Rume ${version}\r\n\r\nOpen Rume from the Start Menu or run: rume open\r\nCommand line: habiff-rume --help\r\n\r\nPersonal and noncommercial use is free under PolyForm Noncommercial 1.0.0.\r\nCommercial use requires a separate license: victor@habiff.si\r\n`)
 const iscc = process.env.ISCC || join(process.env.LOCALAPPDATA || join(process.env.USERPROFILE || '', 'AppData', 'Local'), 'Programs', 'Inno Setup 6', 'ISCC.exe')
 const outputDir = join(work, 'output')
 await mkdir(outputDir, { recursive: true })

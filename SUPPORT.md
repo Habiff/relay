@@ -11,7 +11,7 @@ Rume is source-available, free for personal and noncommercial use, and maintaine
 | A client that works or fails | Open an issue on [GitHub](https://github.com/Habiff/rume/issues/new) with the client name, version, OS, Node version, redacted MCP config, and result. |
 | A feature idea | Open a feature request. First check [ROADMAP.md](ROADMAP.md) and the scope in [GOVERNANCE.md](GOVERNANCE.md). |
 | A security problem | Email [support@habiff.si](mailto:support@habiff.si) with subject `[Rume security]`. Follow [SECURITY.md](SECURITY.md). Never open a public issue for a vulnerability. |
-| Commercial licensing | Email [support@habiff.si](mailto:support@habiff.si) with subject `[Rume commercial license]`. See [COMMERCIAL.md](COMMERCIAL.md). |
+| Commercial licensing | Email [victor@habiff.si](mailto:victor@habiff.si) with subject `[Rume commercial license]`. See [COMMERCIAL.md](COMMERCIAL.md). |
 | A conduct concern | Email [support@habiff.si](mailto:support@habiff.si) with subject "Rume conduct report". See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). |
 | Something else | Email [support@habiff.si](mailto:support@habiff.si). |
 

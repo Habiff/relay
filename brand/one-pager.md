@@ -35,7 +35,7 @@ Rume is a source-available, local-first chat bridge for MCP-capable coding agent
 - **Primary:** Download Rume
 - **Secondary:** Read the source
 - **Tertiary:** See how it works
-- **Commercial:** Email support@habiff.si with subject `[Rume commercial license]`
+- **Commercial:** Email victor@habiff.si with subject `[Rume commercial license]`
 
 ## Boilerplate
 
@@ -60,7 +60,7 @@ Rume is a source-available, local-first chat bridge for MCP-capable coding agent
 | Agents | Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, any MCP-capable client |
 | Repository | https://github.com/Habiff/rume |
 | Site | https://habiff.si/rume |
-| Commercial contact | support@habiff.si, subject `[Rume commercial license]` |
+| Commercial contact | victor@habiff.si, subject `[Rume commercial license]` |
 
 ## What makes it different
 

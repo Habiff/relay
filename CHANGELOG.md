@@ -44,7 +44,7 @@ Rume 0.2.0 makes native installers the primary install path and changes the lice
 - macOS packages are unsigned unless a Developer ID certificate is configured. Windows packages are unsigned unless an Authenticode certificate is configured.
 - Real macOS install verification requires a macOS host or runner. CI builds both architectures.
 - Windows and Linux packages are x64 only at this release. macOS supports x64 and arm64.
-- Commercial pricing and a sales page are not defined. Contact `support@habiff.si`.
+- Commercial pricing and a sales page are not defined. Contact `victor@habiff.si`.
 - The npm package remains a GitHub Release tarball and is not on the public npm registry yet.
 
 ## [0.1.0] - 2026-12-19

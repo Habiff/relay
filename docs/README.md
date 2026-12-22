@@ -80,4 +80,4 @@ From a clone without a global command, use `npm run rume -- <command>` for CLI s
 
 The product site is [habiff.si/rume](https://habiff.si/rume). The public repository is [github.com/Habiff/rume](https://github.com/Habiff/rume). The npm package is distributed through GitHub Releases, not the public npm registry yet. Do not treat any other domain or npm package name as published.
 
-Rume 0.2.0 and later use PolyForm Noncommercial 1.0.0. Personal and noncommercial use is free. Commercial use needs a separate written Habiff license. Versions 0.1.0 and earlier that were published under MIT keep those MIT terms. Contact [support@habiff.si](mailto:support@habiff.si) with subject `[Rume commercial license]`.
+Rume 0.2.0 and later use PolyForm Noncommercial 1.0.0. Personal and noncommercial use is free. Commercial use needs a separate written Habiff license. Versions 0.1.0 and earlier that were published under MIT keep those MIT terms. Contact [victor@habiff.si](mailto:victor@habiff.si) with subject `[Rume commercial license]`.

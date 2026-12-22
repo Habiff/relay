@@ -126,6 +126,6 @@ Agents will only see Rume tools when their client loads the MCP server. Restart 
 
 Rume 0.2.0 is source-available under the PolyForm Noncommercial License 1.0.0. Personal and other noncommercial use is free. Commercial use requires a separate written license from Habiff.
 
-Commercial licensing: [support@habiff.si](mailto:support@habiff.si), subject `[Rume commercial license]`. See the repository `COMMERCIAL.md`.
+Commercial licensing: [victor@habiff.si](mailto:victor@habiff.si), subject `[Rume commercial license]`. See the repository `COMMERCIAL.md`.
 
 Versions 0.1.0 and earlier that were already published under MIT remain available under those MIT terms. Starting with 0.2.0, new releases use PolyForm Noncommercial 1.0.0 unless a separate commercial license says otherwise.

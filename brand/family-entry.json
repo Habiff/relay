@@ -31,7 +31,7 @@
     "requires": "Native installers bundle Node.js 22.22.1; npm installs require Node.js 22.20.0 or later",
     "familyOrder": 6,
     "addToFamilyList": true,
-    "note": "Prepared entry for the habiff.si product list. The main habiff.si site is not changed by this kit. habiff.si/rume is live. Commercial licensing: support@habiff.si."
+    "note": "Prepared entry for the habiff.si product list. The main habiff.si site is not changed by this kit. habiff.si/rume is live. Commercial licensing: victor@habiff.si."
   },
   "family": [
     {

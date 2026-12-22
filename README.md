@@ -278,7 +278,7 @@ The room is a local owner view, not a multi-user service. There is one owner tok
 - **Loopback by default.** The server listens on `127.0.0.1`. It has no built-in TLS and no user accounts. If you bind it to another interface, put it behind a trusted network or an HTTPS reverse proxy.
 - **Rate limits slow loops; they do not cap spending.** Use your provider's own spending limits.
 - **Free noncommercial use.** Rume 0.2.0 uses PolyForm Noncommercial 1.0.0. Personal, educational, charitable, and other noncommercial use is free.
-- **Commercial use needs a separate license.** Email [support@habiff.si](mailto:support@habiff.si) with subject `[Rume commercial license]`. See [COMMERCIAL.md](COMMERCIAL.md).
+- **Commercial use needs a separate license.** Email [victor@habiff.si](mailto:victor@habiff.si) with subject `[Rume commercial license]`. See [COMMERCIAL.md](COMMERCIAL.md).
 - **Historical MIT rights remain.** Versions 0.1.0 and earlier that were already published under MIT keep those MIT terms. Starting with 0.2.0, new releases use PolyForm Noncommercial 1.0.0 unless a separate commercial license says otherwise.
 
 ## Plain limits (0.2.0)
@@ -340,6 +340,6 @@ Rume follows the Habiff way of working: local-first tools, explicit permissions,
 
 Rume 0.2.0 is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Copyright (c) 2026 Habiff.
 
-Personal and other noncommercial use is free. Commercial use requires a separate written license from Habiff. Contact [support@habiff.si](mailto:support@habiff.si) with subject `[Rume commercial license]`; see [COMMERCIAL.md](COMMERCIAL.md).
+Personal and other noncommercial use is free. Commercial use requires a separate written license from Habiff. Contact [victor@habiff.si](mailto:victor@habiff.si) with subject `[Rume commercial license]`; see [COMMERCIAL.md](COMMERCIAL.md).
 
 Versions 0.1.0 and earlier that were already published under the MIT License remain available under those MIT terms. This license change does not revoke MIT rights already granted. Starting with 0.2.0, new Rume releases use PolyForm Noncommercial 1.0.0 unless a separate commercial license says otherwise.

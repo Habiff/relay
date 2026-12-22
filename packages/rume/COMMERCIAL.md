@@ -5,7 +5,7 @@ Rume is free for personal and other noncommercial use under the
 
 Commercial use requires a separate written license from Habiff. The
 noncommercial license does not grant commercial rights. To request a commercial
-license, email [support@habiff.si](mailto:support@habiff.si) with the subject
+license, email [victor@habiff.si](mailto:victor@habiff.si) with the subject
 `[Rume commercial license]` and include:
 
 - your name and organization;

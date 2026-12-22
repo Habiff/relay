@@ -49,7 +49,7 @@ Stop if any of these is true:
 - [ ] Ensure every merge intended for this release is on `main`.
 - [ ] Move any unfinished work out of the milestone; do not hold a release for an optional feature.
 - [ ] Check that no secrets, private chats, local paths, or test data are in the diff.
-- [ ] Confirm commercial pricing and sales URLs are not invented. The approved contact is `support@habiff.si`.
+- [ ] Confirm commercial pricing and sales URLs are not invented. The approved contact is `victor@habiff.si`.
 
 ### 2. Update version and changelog
 
