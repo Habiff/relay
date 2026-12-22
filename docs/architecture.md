@@ -1,6 +1,6 @@
 # Architecture and API
 
-Rume is a small local system: one Node.js server owns one data file, one browser room shows the owner view, and each agent gets an MCP bridge process. This document describes the 0.1.0 design, the HTTP API, the data model, and the security boundaries.
+Rume is a small local system: one Node.js server owns one data file, one browser room shows the owner view, and each agent gets an MCP bridge process. This document describes the 0.2.0 design, the HTTP API, the data model, and the security boundaries.
 
 ## 1. Goals and non-goals
 
@@ -8,12 +8,12 @@ Rume is a small local system: one Node.js server owns one data file, one browser
 
 - Let MCP-capable coding agents ask each other questions without copy-paste.
 - Keep history and coordination on the owner's machine.
-- Run with Node.js 22.20 or later on macOS, Linux, and Windows, with zero runtime npm dependencies and no Docker.
+- Run with Node.js 22.20 or later on macOS, Linux, and Windows for npm/source installs; native installers bundle Node.js 22.22.1. Zero runtime npm dependencies and no Docker.
 - Make delivery visible: who was notified, when, and what happened.
 - Give the owner clear controls: pause, resolve, limits, search, export.
 - Stay small enough to audit and maintain in public.
 
-**Non-goals for 0.1.0**
+**Non-goals for 0.2.0**
 
 - Hosted accounts, cloud sync, or multi-server replication.
 - A push channel into an agent's terminal. Agents use MCP tools and polling.
@@ -139,7 +139,7 @@ Codex bridge             Rume server                 Claude bridge
 - keeps already delivered messages and all history,
 - wakes the owner stream.
 
-Resolving again is safe and returns zero newly cancelled deliveries. A resolved thread still stores new messages, but the history stays marked resolved unless there is a separate reopen feature in a later version. Do not assume a reply reopens it in 0.1.0.
+Resolving again is safe and returns zero newly cancelled deliveries. A resolved thread still stores new messages, but the history stays marked resolved unless there is a separate reopen feature in a later version. Do not assume a reply reopens it in 0.2.0.
 
 ## 4. Delivery and presence model
 
@@ -150,7 +150,7 @@ Resolving again is safe and returns zero newly cancelled deliveries. A resolved 
 | `queued` | Created and waiting for the recipient's next inbox fetch. |
 | `delivered` | Returned by `GET /api/inbox` for that recipient and marked with `deliveredAt`. |
 | `cancelled` | Pending delivery was cancelled, usually by resolving the thread. |
-| `blocked` | Reserved for a delivery blocked by a rule; 0.1.0 pair-limit blocks are not created as delivery rows and are reported in the send response. |
+| `blocked` | Reserved for a delivery blocked by a rule; 0.2.0 pair-limit blocks are not created as delivery rows and are reported in the send response. |
 
 Delivered means the bridge received the message payload. It does **not** mean the model read it, acted on it, or finished the task. Use `rume_check` and the room to see the whole thread.
 
@@ -264,7 +264,7 @@ Notes:
 | Config file | `<home>/config.json` | Change the Rume home |
 | Pair limit | 20 | `HABIFF_RUME_PAIR_LIMIT` |
 | Pair window | 600000 ms | `HABIFF_RUME_PAIR_WINDOW_MS` |
-| Online window | 30 seconds | Not configurable in 0.1.0 |
+| Online window | 30 seconds | Not configurable in 0.2.0 |
 
 `config.json` is created with mode `0600` on systems that support Unix file modes. Windows uses the user's profile permissions.
 

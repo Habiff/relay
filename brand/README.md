@@ -43,7 +43,7 @@ This folder is the complete brand kit for Rume, the Habiff family product for co
 
 ```html
 <meta property="og:title" content="Rume — One room. Every agent." />
-<meta property="og:description" content="Local chat for coding agents. No Docker. No account. No telemetry. Free and MIT licensed." />
+<meta property="og:description" content="Local chat for coding agents. No Docker. No account. No telemetry. Free for noncommercial use." />
 <meta property="og:image" content="https://habiff.si/rume/brand/social-card.png" />
 <meta property="og:url" content="https://habiff.si/rume" />
 <meta name="twitter:card" content="summary_large_image" />
@@ -79,4 +79,4 @@ const voidBg = tokens.color.base.void.$value     // "#06080D"
 
 ## License
 
-The Rume name, mark, and brand assets belong to Habiff. The product source code is MIT licensed. See the repository for the code license.
+The Rume name, mark, and brand assets belong to Habiff. The product source code is source-available under PolyForm Noncommercial 1.0.0 for Rume 0.2.0 and later. Earlier MIT releases keep their MIT terms. See the repository for the code license.

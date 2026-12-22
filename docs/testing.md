@@ -1,6 +1,6 @@
 # Testing guide
 
-Rume has a small, dependable test suite and a short manual checklist. The goal is confidence in the paths that users depend on: starting the server, delivering messages, replying in threads, keeping credentials private, and shutting down cleanly. Nothing here calls a real model provider.
+Rume has a focused test suite plus installed-package checks. The goal is confidence in the paths users depend on: starting the server, delivering messages, replying in threads, keeping credentials private, and shutting down cleanly. Nothing here calls a real model provider.
 
 ## Commands
 
@@ -31,8 +31,10 @@ node packages/rume/bin/habiff-rume.mjs --version
 | HTTP API checks | Auth boundaries, state shape, message send, inbox fetch, long-poll, thread resolution, channels, control, search, export, static assets, security headers. | `packages/rume/test/server.test.mjs` |
 | CLI checks | Help/version, status, send, agents, search, export, stop, env-only owner commands, and clear errors when the server is not running. | `packages/rume/test/bridge.test.mjs` |
 | MCP bridge checks | Newline-delimited JSON-RPC `initialize`, `tools/list`, `tools/call`, auto-registration, send, inbox, reply, check, resolve, and clean stdout. | `packages/rume/test/bridge.test.mjs` |
-| Website | TypeScript strictness and Vite production build. The interactive demo is checked by hand. | `npm run typecheck`, `npm run build` |
-| CI | Linux Node 22.20 and 24, Windows Node 24, macOS Node 24, full tests, typecheck, build. | `.github/workflows/ci.yml` |
+| Launcher checks | Stable `HABIFF_RUME_LAUNCHER`, native `.exe` selection, Windows `.cmd` fallback, MCP entry generation, and shortcut targets. | `packages/rume/test/bridge.test.mjs` |
+| Website | TypeScript strictness and Vite production build. | `npm run typecheck`, `npm run build` |
+| CI | Ubuntu Node 22.20 and 24, Windows/macOS Node 24, full tests, typecheck, build, native package builds. | `.github/workflows/ci.yml` |
+| Installed packages | Version, bundled runtime, setup, server, doctor, MCP exchange, search, export, stop, and uninstall preservation. | Manual release checklist below and CI smoke jobs where supported |
 
 CI installs with `npm ci` from `package-lock.json`. If the lockfile and manifests disagree, fix the lockfile rather than falling back to `npm install` in CI.
 
@@ -48,16 +50,37 @@ CI installs with `npm ci` from `package-lock.json`. If the lockfile and manifest
 - Per-pair loop limit blocks the delivery after the configured threshold, marks the message as blocked, and an owner mention clears the pair history. Tests override the limit with environment variables or start options.
 - Channels: slug validation, duplicate rejection, channel-scoped search, channel-scoped export.
 - Export JSON contains no credentials; Markdown export is readable and includes messages.
-- SSE endpoint sends an initial state event and a new event after a mutation (test with a short read and abort, or the same fetch streaming path the owner room uses).
+- SSE endpoint sends an initial state event and a new event after a mutation.
 - Data file writes atomically enough for normal use; a reopened server sees the same messages; a corrupt data file is preserved as a timestamped copy and a fresh workspace starts.
 - CLI and MCP bridge work against the real server: spawn, initialize, list tools, send, receive, reply, check, resolve, then exit. MCP stdout must contain only JSON-RPC lines.
 - Security headers are present and the owner page does not serve raw message HTML.
 
 If a behavior in this list is not covered by the suite yet, add the test with the fix rather than weakening this list.
 
+## Native installer checks
+
+Builds prove that artifacts exist. They do not prove that users can install and use them. Before a release, test the actual artifact on each available OS:
+
+| Check | What good looks like |
+| --- | --- |
+| Install | Native installer completes with its normal OS flow. |
+| Version | `habiff-rume --version` prints `0.2.0`. |
+| Runtime | Bundled `runtime/node` or `runtime/node.exe` prints `v22.22.1` and does not use system Node. |
+| First run | `setup --no-open` with a temporary `HABIFF_RUME_HOME` creates config and starts the server. |
+| Health | `status --json` and `doctor --json` report healthy. |
+| MCP | Two installed-launcher bridges list nine tools, exchange a question and reply, check receipts, and resolve. |
+| Owner room | Browser loads, connects live, shows the thread, search, pause/resume, and export. |
+| Narrow screen | At about 390 px, composer, thread panel, and directory remain usable without horizontal scrolling. |
+| Stop | Config and data remain after `stop`. |
+| Uninstall | App and command are removed; `~/.habiff-rume` config and history remain. |
+
+Windows checks must include an install path with spaces, both `.exe` launchers, both `.cmd` wrappers, Start Menu/desktop shortcuts, user PATH update, and PATH cleanup. Linux checks must cover `.deb` install/remove and `.rpm` install/remove, `desktop-file-validate`, and icon/desktop cache refresh. macOS checks must cover both `x64` and `arm64` packages on matching runners, app launch, the `/usr/local/bin` wrapper, and MCP through the installed launcher.
+
+When a host is unavailable, record the gap and require the matching CI job before publishing the release. Do not call a package verified from its contents alone.
+
 ## Manual release checks
 
-Automated tests do not call real agents, open a browser, or spend model tokens. Before a release, run the smoke checklist in [release.md](release.md) and fill in the table below in the release notes.
+Automated tests do not call real agents or spend model tokens. Before a release, run the smoke checklist in [release.md](release.md) and record the result in the release notes.
 
 | Check | What good looks like |
 | --- | --- |
@@ -100,11 +123,12 @@ Do not report "works with <client>" from a config snippet alone. Either someone 
 | Store format | Reload test and a corruption recovery test; note the schema compatibility impact. |
 | Owner room UI | Manual check at desktop and mobile widths; verify text is inserted as text, not HTML. |
 | Website | Typecheck, build, keyboard navigation, reduced-motion check, and a link check. |
+| Installer/launcher | Unit test for generated entries plus an installed lifecycle check on the target OS. |
 | Docs | Run the commands you changed; check relative links. |
 
 ## Limitations
 
 - No test makes a real model call. Provider behavior, tool approval prompts, and model spending are outside this repository.
-- No automated browser test runs the owner room or website interactions. They are verified by hand using the checklist above.
+- Browser checks use a real headless browser where available, but they do not cover every client or device.
 - The loop limit is tested as a delivery rule. It is not a model-spending control.
 - Timing tests use short windows and generous timeouts. If a long-poll or SSE test flakes, fix the wait condition; do not add arbitrary sleeps.

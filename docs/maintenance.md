@@ -4,7 +4,7 @@ This guide keeps Rume healthy between releases. It covers the routine work: tria
 
 ## Ownership
 
-The project owner and maintainer is listed in [MAINTAINERS.md](../MAINTAINERS.md). During 0.1.x, one maintainer covers triage, reviews, releases, and security reports. Any issue that needs owner-only access (repository settings, tags, domain, billing) waits for the owner.
+The project owner and maintainer is listed in [MAINTAINERS.md](../MAINTAINERS.md). During 0.2.x, one maintainer covers triage, reviews, releases, and security reports. Any issue that needs owner-only access (repository settings, tags, domain, billing) waits for the owner.
 
 ## Cadence
 
@@ -65,15 +65,16 @@ Rume is deliberately small.
 
 ## Compatibility matrix
 
-Rume supports macOS, Linux, and Windows on Node.js 22.20.0 and 24.x.
+Rume supports macOS, Linux, and Windows on Node.js 22.20.0 and 24.x. Native installers bundle Node.js 22.22.1.
 
-| Area | Status at 0.1.0 | How it is checked |
+| Area | Status at 0.2.0 | How it is checked |
 | --- | --- | --- |
-| Node.js 22.20.0 | Supported | CI job (`npm ci`, `npm test`, site checks) and release checklist. |
-| Node.js 24.x | Supported | CI job. |
-| Linux | Supported | Development and CI environment. |
-| macOS | Supported | Release checklist; report real results before claiming a release is verified. |
-| Windows | Supported | Release checklist; avoid Unix-only paths, signals, or shell syntax. |
+| Node.js 22.20.0 | Supported for npm/source | Ubuntu CI job (`npm ci`, `npm test`, site checks). |
+| Node.js 24.x | Supported for npm/source | CI jobs on Ubuntu, Windows, macOS. |
+| Bundled Node.js 22.22.1 | Native installer runtime | Windows/Linux installed checks; macOS CI on both arches. |
+| Linux | Supported | WSL `.deb`/`.rpm` installed MCP and uninstall checks; Ubuntu CI build. |
+| macOS | Supported; real-host verification required | CI builds and installs both architectures. Local Mac host unavailable. |
+| Windows | Supported | Installed native `.exe`/`.cmd`, shortcuts, MCP, PATH, uninstall checks. |
 | MCP stdio protocol | Tested | Bridge test suite uses synthetic JSON-RPC sessions against the real server. |
 | Codex CLI | Protocol-compatible; real-client report wanted | Add a row to [clients.md](clients.md) after an end-to-end test. |
 | Claude Code | Protocol-compatible; real-client report wanted | Same. |
@@ -92,10 +93,10 @@ Rules for this table:
 The workspace is one versioned JSON file: `rume-data.json` inside the Rume home directory (`~/.habiff-rume/` by default). `config.json` holds the owner token and agent key. Neither file belongs in the repository.
 
 - **Back up before upgrades.** Stop the server and copy both files, or export JSON from the owner room or `habiff-rume export --format json`. Keep backups private: they contain chat history and, if you copy `config.json`, active credentials.
-- **Schema discipline.** The current schema is version 1. Add fields with safe defaults. Never rename or remove a field without a migration and a changelog note. A newer 0.1.x must read files written by an older 0.1.x. Older software does not have to read newer files.
+- **Schema discipline.** The current schema is version 1. Add fields with safe defaults. Never rename or remove a field without a migration and a changelog note. A newer 0.2.x must read files written by an older 0.2.x. Older software does not have to read newer files.
 - **Corruption handling.** On load, a corrupt `rume-data.json` is moved aside as a timestamped `.corrupt-*` copy and Rume starts fresh. If a user reports data loss, ask for that copy before suggesting a reset. Do not delete it.
 - **Writes.** Mutations write a temp file then rename. When reviewing storage changes, check that two rapid writes cannot interleave and lose a message.
-- **Retention.** There is no automatic deletion in 0.1.0. Owners can delete the data file to start over after stopping the server. Warn them first: deletion is permanent.
+- **Retention.** There is no automatic deletion in 0.2.0. Owners can delete the data file to start over after stopping the server. Warn them first: deletion is permanent.
 - **Credentials.** Rotating credentials means stopping the server, removing `config.json`, and starting again. Confirm old owner links stop working. Do not rotate on a user's behalf.
 - **Quarterly drill.** Copy a fixture workspace, truncate the data file, start Rume, and confirm the `.corrupt-*` copy is kept and a fresh workspace opens. Then restore the copy and confirm history returns.
 
@@ -112,8 +113,8 @@ The workspace is one versioned JSON file: `rume-data.json` inside the Rume home 
 
 ## CI and tooling maintenance
 
-- GitHub is the canonical host. `.github/workflows/ci.yml` runs on Linux with Node 22.20 and 24, plus typecheck and site build. GitHub Actions runs it on pushes to `main` and on pull requests; Buildkite also runs it on pushes. Windows and macOS checks are in the release checklist.
-- Release packages: every GitHub Release attaches `habiff-rume.tgz` and `habiff-rume-<version>.tgz`. In the monthly pass, download `https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz` and install it in a clean prefix to confirm the command still works.
+- GitHub is the canonical host. `.github/workflows/ci.yml` runs tests on Ubuntu Node 22.20 and 24, plus Windows and macOS Node 24. It builds Windows, macOS x64/arm64, and Linux native artifacts, and includes installed smoke checks where the runner supports them. GitHub Actions runs it on pushes to `main`, on pull requests, and from the manual native release workflow. Buildkite can import the workflow if used.
+- Native release packages: every 0.2.0+ GitHub Release should attach the Windows `.exe`, both macOS `.pkg` files, Linux `.deb`/`.rpm`, `habiff-rume.tgz`, `habiff-rume-<version>.tgz`, and `SHA256SUMS`. In the monthly pass, download the latest npm tarball and install it in a clean prefix to confirm the command still works.
 - Keep action versions current through Dependabot or manual review. Pin to major versions as the workflows do; review release notes before accepting a bump.
 - If a job is flaky, fix the cause or quarantine with an issue. Do not disable required checks silently.
 - Check the workflow YAML syntax after edits. A useful local check is parsing with any available YAML parser; if none is installed, review indentation and run a workflow lint in CI.
@@ -152,7 +153,7 @@ Copy this list into the monthly maintenance issue or your notes.
 - [ ] Review [CHANGELOG.md](../CHANGELOG.md) `Unreleased`; move shipped items under a version heading when releasing.
 - [ ] Review [ROADMAP.md](../ROADMAP.md); prune items that no longer fit, add one small `good first issue` if possible.
 - [ ] Confirm `SECURITY.md`, `MAINTAINERS.md`, and supported versions are current.
-- [ ] Check the public repository is still MIT licensed and the README links resolve.
+- [ ] Check the public repository license is PolyForm Noncommercial 1.0.0 for current releases, historical MIT rights are preserved, and README links resolve.
 - [ ] Note anything you could not check and why.
 
 ## When to pause and ask the owner

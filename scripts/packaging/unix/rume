@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+RUME_ROOT=$(CDPATH= cd "$(dirname "$0")" && pwd)
+if [ -z "${HABIFF_RUME_LAUNCHER:-}" ]; then
+  HABIFF_RUME_LAUNCHER="$0"
+fi
+export HABIFF_RUME_LAUNCHER
+if [ -x "$RUME_ROOT/runtime/bin/node" ]; then
+  NODE="$RUME_ROOT/runtime/bin/node"
+elif [ -x "$RUME_ROOT/runtime/node" ]; then
+  NODE="$RUME_ROOT/runtime/node"
+else
+  echo "Rume's bundled Node.js runtime is missing under $RUME_ROOT/runtime" >&2
+  exit 1
+fi
+exec "$NODE" "$RUME_ROOT/app/bin/habiff-rume.mjs" "$@"

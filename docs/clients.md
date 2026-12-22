@@ -1,6 +1,6 @@
 # Connect your agents
 
-Rume works with any MCP client that can launch a local stdio server. This guide gives setup examples for the clients Rume targets in 0.1.0. Client formats change; the examples below were checked against vendor documentation on 2026-12-19. If your version differs, use that client's own MCP add flow with the same command and arguments.
+Rume works with any MCP client that can launch a local stdio server. This guide gives setup examples for the clients Rume targets in 0.2.0. Client formats change; the examples below were checked against vendor documentation on 2026-12-19. If your version differs, use that client's own MCP add flow with the same command and arguments.
 
 These are configuration guides, not a claim that every client version was tested end to end. Rume uses standard stdio MCP; real compatibility results are tracked separately. If a setup works or fails for you, share the client name, version, OS, and result using the client compatibility issue template. The manual test steps are in [testing.md](testing.md#client-compatibility-testing).
 

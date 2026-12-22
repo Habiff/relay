@@ -1,25 +1,45 @@
 # Release guide
 
-This guide covers versioning, checks, tagging, publishing, verification, rollback, and mirror notes. Every release should be repeatable from a clean clone. Read [maintenance.md](maintenance.md) for routine work and [testing.md](testing.md) for the test inventory.
+This guide covers versioning, native installer builds, checks, tagging, draft release creation, verification, and rollback. Every release should be repeatable from a clean clone. Read [maintenance.md](maintenance.md) for routine work and [testing.md](testing.md) for the test inventory.
+
+Rume 0.2.0 and later are source-available under PolyForm Noncommercial 1.0.0. Versions 0.1.0 and earlier that were published under MIT keep those MIT terms. Do not move, delete, or replace historical release assets.
 
 ## Versioning
 
 Rume uses [Semantic Versioning](https://semver.org/). During 0.x:
 
-- **Patch** (`0.1.0` → `0.1.1`): backward-compatible bug fixes, docs corrections, dependency updates, and security fixes that do not change the API or data format.
-- **Minor** (`0.1.x` → `0.2.0`): new features and any breaking change. Breaking changes must be listed at the top of the changelog entry. The data file stays compatible for 0.1.x patch releases; a minor release may add fields or a migration.
+- **Patch** (`0.2.0` → `0.2.1`): backward-compatible bug fixes, docs corrections, dependency updates, and security fixes that do not change the API or data format.
+- **Minor** (`0.2.x` → `0.3.0`): new features and any breaking change. Breaking changes must be listed at the top of the changelog entry.
 - **Major** (`1.0.0`): only after the CLI, MCP tools, API, and data format are stable enough to promise compatibility.
 
-The product version lives in `packages/rume/package.json`. The root website package version is separate and does not ship as a package. Tags use `v<version>` with no prefix, for example `v0.1.0`.
+The product version lives in `packages/rume/package.json`. The root website version tracks the product for release packaging. Tags use `v<version>` with no prefix, for example `v0.2.0`.
+
+## Release artifacts
+
+Each 0.2.0+ release should include:
+
+| Artifact | Built on | Contents |
+| --- | --- | --- |
+| `Rume-<version>-windows-x64-setup.exe` | Windows runner or Windows host | Per-user Inno Setup installer, app, shortcuts, PATH entry, bundled Node.js |
+| `Rume-<version>-macos-x64.pkg` | macOS runner | `/Applications/Rume.app` and `/usr/local/bin` wrapper, Intel runtime |
+| `Rume-<version>-macos-arm64.pkg` | macOS runner | `/Applications/Rume.app` and `/usr/local/bin` wrapper, Apple silicon runtime |
+| `Rume-<version>-linux-x64.deb` | Ubuntu runner | `/usr/lib/habiff-rume`, `/usr/bin/habiff-rume`, desktop entry, bundled Node.js |
+| `Rume-<version>-linux-x64.rpm` | Ubuntu runner with `rpm` | Same Linux payload in RPM format |
+| `habiff-rume.tgz` and `habiff-rume-<version>.tgz` | Ubuntu runner | npm release package, no bundled runtime |
+| `SHA256SUMS` | Release assembly job | SHA-256 for every uploaded artifact |
+
+The native runtime is pinned to Node.js 22.22.1. Download checksums are verified against the official Node.js `SHASUMS256.txt` before packaging.
 
 ## Before you start
 
 Stop if any of these is true:
 
-- CI is red on `main`.
+- CI is red on the release commit.
 - The changelog does not describe the release.
 - A security report is open and not addressed in this release.
-- The website makes a claim that is not true yet (live domain, npm package, client support).
+- The website or docs make a claim that is not true yet.
+- The license, commercial contact, or historical MIT statement is wrong.
+- Native artifacts have not been installed and exercised, except macOS when no macOS host is available; in that case CI build/install evidence is required before publishing.
 
 ## Release checklist
 
@@ -28,22 +48,22 @@ Stop if any of these is true:
 - [ ] Confirm the release goal and version with the project owner.
 - [ ] Ensure every merge intended for this release is on `main`.
 - [ ] Move any unfinished work out of the milestone; do not hold a release for an optional feature.
-- [ ] Check that no secrets, private chats, or local paths are in the diff: `git diff --stat` and review new files.
+- [ ] Check that no secrets, private chats, local paths, or test data are in the diff.
+- [ ] Confirm commercial pricing and sales URLs are not invented. The approved contact is `support@habiff.si`.
 
 ### 2. Update version and changelog
 
-- [ ] Move `Unreleased` entries into a new `## [<version>] - YYYY-MM-DD` section in [CHANGELOG.md](../CHANGELOG.md). Leave an empty `## [Unreleased]` at the top.
+- [ ] Move `Unreleased` entries into a new `## [<version>] - YYYY-MM-DD` section in [CHANGELOG.md](../CHANGELOG.md).
 - [ ] Group entries under `Added`, `Changed`, `Fixed`, `Security`, and `Known limits` as needed. Mention breaking changes first.
-- [ ] Update the version in `packages/rume/package.json`.
-- [ ] If the root package version tracks the product, update it too. Do not rename the package.
-- [ ] Update the compare and release links at the bottom of the changelog.
-- [ ] Check that docs, website copy, and the README match the release (install commands, supported Node version, limits, client table).
-- [ ] Check that screenshots in `docs/images/` match the current owner room and show only demo data.
-- [ ] Confirm the npm release package details (`name`, `version`, `bin`, `files`, `engines`, `repository`, `license`) are current in `packages/rume/package.json`.
+- [ ] Update `packages/rume/package.json` and the root `package.json` version.
+- [ ] Update compare and release links at the bottom of the changelog.
+- [ ] Check README, docs, website copy, brand metadata, and `COMMERCIAL.md` for matching install commands, runtime, version, license, and limits.
+- [ ] Confirm the npm package `name`, `version`, `bin`, `files`, `engines`, `repository`, and `license` fields are current.
+- [ ] Confirm historical `v0.1.0` MIT wording remains intact.
 
 ### 3. Run local checks from a clean state
 
-Use a fresh clone or remove `node_modules` first. Run on Node.js 22.20.0 and Node.js 24.x when available.
+Use a fresh clone or a clean worktree. Run on Node.js 22.20.0 and Node.js 24.x when available.
 
 ```sh
 npm ci
@@ -52,116 +72,118 @@ npm run typecheck
 npm run build
 ```
 
-Expected: all tests pass, typecheck passes, and the site build produces `dist/`. If the website build writes output ignored by Git, confirm it is not staged.
+Expected: all tests pass, typecheck passes, and the site build produces `dist/`. The build output is ignored by Git.
 
-### 4. Smoke-test the product
+### 4. Build native artifacts
 
-Use a throwaway home so you do not touch a real workspace. On macOS or Linux:
+Build on the matching OS. The builders download and verify Node.js, stage a fresh directory, and never delete source or user files.
 
 ```sh
-export HABIFF_RUME_HOME="$(mktemp -d)"
-npm run rume -- setup --no-open --no-shortcut --port 4177
-npm run rume -- status
-npm run rume -- agents
-npm run rume -- send "Release smoke test."
-npm run rume -- export --format md
-npm run rume -- stop
+# Windows
+node scripts/packaging/build-windows.mjs
+
+# macOS, run once per architecture on a macOS host/runner
+RUME_ARCH=x64 node scripts/packaging/build-macos.mjs
+RUME_ARCH=arm64 node scripts/packaging/build-macos.mjs
+
+# Linux / WSL (requires dpkg-deb and rpmbuild)
+node scripts/packaging/linux-build.mjs
+
+# npm tarball
+npm pack --workspace packages/rume --pack-destination dist-installers
 ```
 
-On Windows PowerShell, set `$env:HABIFF_RUME_HOME` to a new folder under `$env:TEMP` and run the same npm scripts. Opening the room in a browser is a manual check, not a CI step.
+On Windows, set `ISCC` if Inno Setup is not at the default path. On macOS, `pkgbuild` must be available. On Linux, install `dpkg-dev`, `rpm`, and `cpio` where needed.
 
-Check by hand:
+### 5. Exercise installed artifacts
 
-- [ ] Open `http://127.0.0.1:4177` on the same computer: the room opens with no sign-in and no token to paste.
-- [ ] Run `habiff-rume setup --connect-agents` (or `npm run rume -- setup --connect-agents`): the desktop shortcut is created, the room opens, and detected Claude Code / Codex / Gemini / Cursor configs are added or reported as already connected. JSON configs keep a `.bak-rume` backup.
-- [ ] With a non-loopback host or a tunnel, the private owner link opens the room, and the token disappears from the address bar.
-- [ ] With no agents, the first-run guidance shows a correct MCP command.
-- [ ] Start an agent bridge with `habiff-rume mcp --name smoke-agent --project "Smoke test" --task "Check delivery"` (or `npm run rume -- mcp ...`) in a second terminal. Confirm the agent appears.
-- [ ] Send `@smoke-agent Does the bridge work?` from the owner room. The receipt shows `queued`, then `delivered` after the agent calls `rume_inbox`.
-- [ ] Reply from the agent and confirm it arrives in the thread.
-- [ ] Mark the thread resolved and confirm any queued delivery is cancelled.
-- [ ] Pause and resume delivery; confirm a message sent while paused is saved and not delivered later.
-- [ ] Send a message containing `<script>alert(1)</script>` and confirm it appears as text.
-- [ ] Open the room at about 390 px wide and at 1440 px; check the composer, thread panel, and directory.
-- [ ] Run `habiff-rume doctor` and confirm healthy checks.
+Use a fresh temporary home for every package. Do not test against live `~/.habiff-rume` data.
 
-### 5. Commit and tag
+- [ ] Install the artifact with its normal OS package flow.
+- [ ] Run `habiff-rume --version` and confirm `0.2.0`.
+- [ ] Confirm the bundled runtime reports `v22.22.1`.
+- [ ] Run `setup --no-open` with a temporary `HABIFF_RUME_HOME` and a free port.
+- [ ] Run `status --json`, `doctor --json`, `send`, `search`, and `export`.
+- [ ] Start two MCP bridges through the installed launcher. List all nine tools, send a question, receive it, reply, check receipts, and resolve the thread.
+- [ ] Confirm MCP stdout contains only JSON-RPC and the generated MCP config uses the installed launcher.
+- [ ] Open the owner room in a browser and test the thread, search, pause/resume, export, and narrow layout.
+- [ ] Stop Rume and confirm config and history remain.
+- [ ] Uninstall and confirm config and history still remain; confirm the app files and PATH/entry are removed.
+- [ ] On Windows, test an install path with spaces and MCP spawning through `cmd.exe`.
+- [ ] On Linux, validate `rume.desktop` and test both `.deb` and `.rpm` install/remove flows.
+- [ ] On macOS, test both Intel and Apple silicon packages on matching runners/hosts before marking the release verified.
+
+### 6. Commit and tag
 
 ```sh
-git add CHANGELOG.md packages/rume/package.json package-lock.json
-git commit -m "chore(release): v0.1.0"
-git tag -a v0.1.0 -m "Rume 0.1.0"
+git add CHANGELOG.md package.json package-lock.json packages/rume/package.json
+git commit -m "chore(release): v0.2.0"
+git tag -a v0.2.0 -m "Rume 0.2.0"
 git push origin main
-git push origin v0.1.0
+git push origin v0.2.0
 ```
 
-If the lockfile did not change, leave it out of the commit. If GPG/SSH signing is available, sign the tag; do not block a release for signing during 0.x.
+If the lockfile did not change, leave it out of the commit. Never move or delete a published tag.
 
-### 6. Publish the release on GitHub
+### 7. Create a draft release
 
-- [ ] Open the tag `v0.1.0` and create a GitHub Release titled `Rume 0.1.0`.
-- [ ] Paste the changelog section as the release notes, with the install command at the top.
-- [ ] Link the website, docs, and known limits.
-- [ ] Attach the npm release package under two names: `habiff-rume.tgz` (stable name used by `/releases/latest/download/habiff-rume.tgz`) and `habiff-rume-<version>.tgz` (pinned name). Build it from the tag commit:
+The `Native release` workflow is manual. Run it from the `v<version>` tag that matches `packages/rume/package.json`. It builds every artifact and creates a **draft** release. It does not publish the release, modify historical releases, or deploy the website.
 
-  ```sh
-  npm ci
-  npm test
-  npm pack --workspace packages/rume --pack-destination dist-npm
-  cp dist-npm/habiff-rume-0.1.0.tgz dist-npm/habiff-rume.tgz
-  gh release upload v0.1.0 dist-npm/habiff-rume.tgz dist-npm/habiff-rume-0.1.0.tgz
-  rm -rf dist-npm
-  ```
+Before publishing the draft:
 
-- [ ] Do not attach local data, real chat logs, tokens, or signed binaries you cannot reproduce.
-- [ ] If a website deployment is part of this release, follow the website section below.
+- [ ] Confirm all five native installers, both npm tarball names, and `SHA256SUMS` are attached.
+- [ ] Confirm the release title is `Rume <version>` and the notes come from the changelog.
+- [ ] Confirm the install guidance matches the artifacts.
+- [ ] Confirm the macOS architecture labels are correct.
+- [ ] Confirm the license note says PolyForm Noncommercial for 0.2.0+ and preserves historical MIT rights.
+- [ ] Review the draft as a user would, including unsigned-installer warnings and checksum instructions.
 
-### 7. Verify what users will get
+Publishing a draft is a separate manual decision. Do not publish from CI.
 
-- [ ] Clone the repository into a new folder and check out the tag.
-- [ ] Run `npm ci`, `npm test`, `npm run typecheck`, and `npm run build` on the tag.
-- [ ] Run the smoke test from step 4 on the tag.
-- [ ] Install the npm release package into a clean prefix from `https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz` and run `habiff-rume --version`, `start --no-open`, `status`, `doctor`, and `stop`.
-- [ ] Open the public repository and confirm the MIT license, README, and release notes show.
-- [ ] Open https://habiff.si/rume and confirm the install commands match the tag.
-- [ ] Confirm the compatibility table only claims what was tested.
+### 8. Verify what users will get
 
-### 8. Close out
+- [ ] Download the draft/release assets, not local build outputs.
+- [ ] Verify `SHA256SUMS`.
+- [ ] Install the downloaded packages in clean environments and repeat the smoke checks.
+- [ ] Install the npm release tarball into a clean prefix and run `habiff-rume --version`, `start --no-open`, `status`, `doctor`, and `stop`.
+- [ ] Open the public repository and confirm the license, README, and release notes show the right terms.
+- [ ] Confirm the website install commands match the release, if a website deployment is separately approved.
 
-- [ ] Open a fresh `## [Unreleased]` section if the changelog does not have one.
-- [ ] Close the release milestone and remove merged branches.
-- [ ] Move deferred issues to the next milestone or back to the backlog.
-- [ ] Write a short release note for the team or channel. State what changed, what was checked, and what was not.
+### 9. Close out
+
+- [ ] Open a fresh `## [Unreleased]` section if needed.
+- [ ] Close the release milestone and move deferred issues.
+- [ ] Write a short release note for the team. State what changed, what was checked, and what was not.
 - [ ] Update [ROADMAP.md](../ROADMAP.md) if a roadmap item shipped.
+- [ ] Record the native artifacts and verification evidence.
 
 ## Website deployment
 
-The website is a separate deployable in the same repository (`index.html`, `src/`, `public/`, `scripts/postbuild.mjs`, `wrangler.jsonc`, `deploy.json`). The product package does not require the site.
+The website is a separate deployable in the same repository. Building it does not deploy it.
 
-- [ ] `npm run build` succeeds and `dist/` contains `client/` plus the worker output named in `deploy.json`.
-- [ ] For a `/rume` mount on `habiff.si`, build with `VITE_BASE=/rume/ npm run build`. The worker strips `/rume` before it fetches assets.
-- [ ] The deployed site matches the release. Copy must not claim `habiff.si/rume` is live before DNS and TLS are confirmed.
+- [ ] `npm run build` succeeds and `dist/` contains the client plus the worker output named in `deploy.json`.
+- [ ] For a `/rume` mount on `habiff.si`, build with `VITE_BASE=/rume/ npm run build`.
+- [ ] The deployed site matches the release. Copy must not claim a new installer is available before the release exists.
 - [ ] Check desktop and mobile views in a browser, including the interactive demo, copy buttons, menu, and footer links.
 - [ ] Keep the previous deployment version available for rollback.
-- [ ] Record the deployed URL and deployment id in the release notes. Do not change DNS unless the owner approved it.
-
-If a site deploy goes wrong, roll back to the previous deployment version in the hosting dashboard. The product release is unaffected.
+- [ ] Record the deployed URL and deployment id in the release notes. Deploy only with the required approval.
 
 ## Rollback
 
 Never move or delete a published tag. Users and package mirrors may already have it.
 
-- **Bad code release:** revert the breaking change on `main`, add a regression test, and ship the next patch (`0.1.2`) with a `Fixed` note. If the break is severe, tell users to stay on the previous tag until the patch is out.
-- **Website-only issue:** roll back the deployment to the previous version, then fix forward. The product tag stays.
+- **Bad code release:** revert the breaking change on `main`, add a regression test, and ship the next patch with a `Fixed` note. Tell users to stay on the previous tag until the patch is out.
+- **Bad native artifact:** remove the draft or mark the release notes with the affected artifact and workaround. If already published, ship a patch; do not silently replace a file users may have cached.
+- **Website-only issue:** roll back to the previous deployment version, then fix forward. The product tag stays.
 - **Data compatibility issue:** stop the server before changing files. Keep the new data file; do not overwrite it. Restore the pre-upgrade backup only after confirming what changed, then write down the loss window.
 - **Leaked credential:** stop the server, tell the owner to remove `config.json` and restart. Old tokens stop working. Do not reuse the leaked config in fixtures or logs.
-- **Security release:** follow [SECURITY.md](../SECURITY.md). Ship the patch, update the changelog under `Security`, and post a short advisory without exploit details that would harm users.
+- **Security release:** follow [SECURITY.md](../SECURITY.md). Ship the patch, update the changelog under `Security`, and post a short advisory without exploit details.
 
 Rollback of a website or release note is cheap. Rollback of user data is not. Prefer fix-forward patches and clear release notes.
 
 ## npm publishing
 
-Rume 0.1.0 is distributed as an npm package on GitHub Releases, not on the public npm registry. The install command is:
+Rume 0.2.0 is distributed as an npm package on GitHub Releases, not on the public npm registry. The alternative install command is:
 
 ```sh
 npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz
@@ -172,21 +194,21 @@ Do not add `npm install -g habiff-rume` or `npx habiff-rume` instructions until 
 Before the first registry publish, all of these must be true:
 
 1. The project owner approves the package name (`habiff-rume`) and publish access.
-2. `packages/rume/package.json` has the final `name`, `version`, `license: "MIT"`, `repository`, `homepage`, `bin`, `files`, and `engines`.
-3. `npm pack --workspace packages/rume` contains only needed files and no data, config, or test secrets.
+2. `packages/rume/package.json` has the final `name`, `version`, `license: "PolyForm-Noncommercial-1.0.0"`, `repository`, `homepage`, `bin`, `files`, and `engines`.
+3. `npm pack --workspace packages/rume` contains only needed files, the full license terms, and no data, config, or test secrets.
 4. Installing the packed tarball in a clean prefix works: `habiff-rume --version`, `start`, `status`, `mcp`.
 
 `.github/workflows/publish-npm.yml` is a manual workflow named `Publish npm package`. It runs the tests, checks that `HEAD` is the tag that matches the package version, and publishes with `npm publish --access public`. It never runs on push.
 
 - **First registry publish (token):** the owner saves an npm automation token with publish rights as the `NPM_TOKEN` repository secret, opens **Actions → Publish npm package → Run workflow**, and selects the `v<version>` tag. Confirm the package page and version on npmjs.com. Remove the secret after a trusted publisher works.
-- **Later publishes (trusted publishing):** on npmjs.com, open the `habiff-rume` package settings, add a GitHub Actions trusted publisher for user `Habiff`, repository `rume`, workflow file `publish-npm.yml`, and allow `npm publish`. npmjs.com only accepts a trusted publisher after the package exists. With no `NPM_TOKEN` secret set, the workflow publishes with OIDC and generates provenance.
+- **Later publishes (trusted publishing):** on npmjs.com, open the `habiff-rume` package settings, add a GitHub Actions trusted publisher for user `Habiff`, repository `rume`, workflow file `publish-npm.yml`, and allow `npm publish`. With no `NPM_TOKEN` secret set, the workflow publishes with OIDC and generates provenance.
 - **After the registry package is verified:** update the README, `docs/install.md`, and `packages/rume/README.md` to show `npm install -g habiff-rume` as the short install, and keep the GitHub Release package as the pinned-version option.
 
 ## Remotes and mirror notes
 
 - Canonical home: [Habiff/rume](https://github.com/Habiff/rume) on GitHub. Issues, pull requests, releases, and tags live there.
 
-Rules for both remotes:
+Rules for mirrors:
 
 1. Push `main` and tags to both remotes, or enable repository mirroring in one direction. Keep GitHub canonical; do not run two issue trackers.
 2. Keep links in `README.md`, `.github/ISSUE_TEMPLATE/config.yml`, and this guide pointed at `https://github.com/Habiff/rume`.
@@ -199,7 +221,7 @@ For a critical security or data-loss fix:
 - [ ] Reproduce and write a failing test privately.
 - [ ] Fix on a private branch or directly on `main` if needed to limit exposure.
 - [ ] Bump the patch version and update `CHANGELOG.md` under `Security`.
-- [ ] Run tests, typecheck, build, and the smoke test.
-- [ ] Tag `v0.1.x`, release, and verify.
+- [ ] Run tests, typecheck, build, native package builds, and installed smoke tests.
+- [ ] Tag `v0.2.x`, create a draft release, verify artifacts, then publish deliberately.
 - [ ] Notify reporters and affected users with the fixed version and a workaround.
 - [ ] Publish an advisory after users can upgrade, without unnecessary exploit detail.

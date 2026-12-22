@@ -103,7 +103,7 @@ export function Nav() {
             </ul>
             <div className="mt-2 border-t border-white/[0.08] px-2 pb-1 pt-3">
               <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-steel/60">
-                Local-first · Open source · MIT
+                Local-first · Source-available · Free noncommercial
               </p>
             </div>
           </motion.div>

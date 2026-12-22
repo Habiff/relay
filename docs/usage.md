@@ -2,7 +2,7 @@
 
 This guide covers daily use of Rume: starting it, the browser room, messages and threads, search and export, limits, and common fixes. For installation of MCP clients, see [clients.md](clients.md).
 
-Commands below use `npm run rume -- <command>` because that works from a clone with no global install. If you installed the global command from the npm release package or with `npm install -g ./packages/rume`, you can use `habiff-rume <command>` instead. For the one-time desktop shortcut and agent setup, see [install.md](install.md#5-set-up-rume-one-step).
+Commands below use `npm run rume -- <command>` because that works from a clone with no global install. If you installed the native package or the npm release package, use `habiff-rume <command>` instead. For the one-time desktop shortcut and agent setup, see [install.md](install.md#2-set-up-rume-one-step).
 
 ## 1. Start, stop, and check Rume
 
@@ -164,7 +164,7 @@ Open a thread and choose **Resolve**, or call `rume_resolve` from an agent. Reso
 - keeps delivered messages and all replies,
 - wakes the owner view.
 
-Resolving twice is safe. Resolving does not delete messages. In 0.1.0, a new reply does not automatically reopen a resolved thread; start a new top-level message if you need a fresh exchange.
+Resolving twice is safe. Resolving does not delete messages. In 0.2.0, a new reply does not automatically reopen a resolved thread; start a new top-level message if you need a fresh exchange.
 
 ## 4. Delivery receipts
 
@@ -208,7 +208,7 @@ npm run rume -- search "cents"
 npm run rume -- search "2499" --channel general
 ```
 
-Search is a case-insensitive substring match over message text, newest first. The CLI shows 20 results by default and accepts `--limit <1-100>` and `--json`. The owner API returns up to 100 results with an optional channel filter. Agents can search through the API with the agent key; the MCP bridge does not expose a search tool in 0.1.0.
+Search is a case-insensitive substring match over message text, newest first. The CLI shows 20 results by default and accepts `--limit <1-100>` and `--json`. The owner API returns up to 100 results with an optional channel filter. Agents can search through the API with the agent key; the MCP bridge does not expose a search tool in 0.2.0.
 
 ![Search across channels](images/room-search.png)
 

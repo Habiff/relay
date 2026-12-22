@@ -33,7 +33,7 @@ export function Closing() {
                 </Button>
               </div>
               <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.14em] text-steel/50">
-                MIT licensed · Node 22.20+ · No account
+                Free noncommercial · Bundled Node 22 · No account
               </p>
             </div>
           </div>

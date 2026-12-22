@@ -348,10 +348,52 @@ async function ensureServer({ home, port, host, env = process.env } = {}) {
   }
 }
 
+function launcherPath() {
+  const configured = process.env.HABIFF_RUME_LAUNCHER
+  return configured && existsSync(configured) ? configured : ''
+}
+
+function commandInvocation(args) {
+  const launcher = launcherPath()
+  if (!launcher) return { command: process.execPath, args: [BIN_PATH, ...args] }
+  if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(launcher)) {
+    // Native installs use the .exe launcher. This is a compatibility fallback
+    // for older .cmd installs; cmd.exe receives the launcher as one argument.
+    return {
+      command: process.env.ComSpec || 'cmd.exe',
+      args: ['/d', '/c', launcher, ...args],
+    }
+  }
+  return { command: launcher, args: [...args] }
+}
+
+function mcpServerEntry(args) {
+  const invocation = commandInvocation(args)
+  return { command: invocation.command, args: invocation.args }
+}
+
+function windowsShortcutSpec({ launcher, invocation, workingDirectory }) {
+  const cmdLauncher = !!launcher && /\.(cmd|bat)$/i.test(launcher)
+  return {
+    target: cmdLauncher ? process.env.ComSpec || 'cmd.exe' : launcher || invocation.command,
+    arguments: cmdLauncher
+      ? ['/d', '/c', launcher, 'open']
+      : launcher
+        ? ['open']
+        : invocation.args,
+    workingDirectory,
+  }
+}
+
+function shellCommand(args) {
+  const invocation = commandInvocation(args)
+  return [invocation.command, ...invocation.args].map(shellQuote).join(' ')
+}
+
 function defaultMcpExample() {
   const folder = basename(process.cwd()) || 'project'
   const slug = (slugify(folder).slice(0, 30).replace(/-+$/, '') || 'agent') + '-agent'
-  return `node ${shellQuote(BIN_PATH)} mcp --name ${slug} --project ${shellQuote(folder)} --task "Describe your task"`
+  return shellCommand(['mcp', '--name', slug, '--project', folder, '--task', 'Describe your task'])
 }
 
 function printStarted(config, { started, home, json }) {
@@ -485,13 +527,21 @@ export function commandScript({ nodePath, binPath }) {
 function createShortcut() {
   const desktop = join(homedir(), 'Desktop')
   mkdirSync(desktop, { recursive: true })
+  const launcher = launcherPath()
+  const invocation = commandInvocation(['open'])
   if (process.platform === 'win32') {
     const target = join(desktop, 'Rume.lnk')
+    const spec = windowsShortcutSpec({
+      target,
+      launcher,
+      invocation,
+      workingDirectory: homedir(),
+    })
     const ps = [
       `$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${target.replace(/'/g, "''")}')`,
-      `$s.TargetPath = '${process.execPath.replace(/'/g, "''")}'`,
-      `$s.Arguments = '"${BIN_PATH}" open'`,
-      `$s.WorkingDirectory = '${homedir().replace(/'/g, "''")}'`,
+      `$s.TargetPath = '${spec.target.replace(/'/g, "''")}'`,
+      `$s.Arguments = '${spec.arguments.join(' ').replace(/'/g, "''")}'`,
+      `$s.WorkingDirectory = '${spec.workingDirectory.replace(/'/g, "''")}'`,
       `$s.Description = 'Rume — one room for every agent'`,
       '$s.Save()',
     ].join('; ')
@@ -504,12 +554,18 @@ function createShortcut() {
   }
   if (process.platform === 'darwin') {
     const target = join(desktop, 'Rume.command')
-    writeFileSync(target, commandScript({ nodePath: process.execPath, binPath: BIN_PATH }), { mode: 0o755 })
+    const script = launcher
+      ? `#!/bin/sh\nexec ${shellQuote(invocation.command)} ${invocation.args.map(shellQuote).join(' ')}\n`
+      : commandScript({ nodePath: process.execPath, binPath: BIN_PATH })
+    writeFileSync(target, script, { mode: 0o755 })
     chmodSync(target, 0o755)
     return target
   }
   const target = join(desktop, 'Rume.desktop')
-  writeFileSync(target, desktopEntry({ nodePath: process.execPath, binPath: BIN_PATH }), { mode: 0o755 })
+  const entry = launcher
+    ? ['[Desktop Entry]', 'Type=Application', 'Name=Rume', 'Comment=One room. Every agent.', `Exec=${shellQuote(invocation.command)} ${invocation.args.map(shellQuote).join(' ')}`, 'Terminal=false', 'Categories=Development;', ''].join('\n')
+    : desktopEntry({ nodePath: process.execPath, binPath: BIN_PATH })
+  writeFileSync(target, entry, { mode: 0o755 })
   chmodSync(target, 0o755)
   return target
 }
@@ -549,11 +605,12 @@ function detectAgents() {
 
 function connectAgent(agent) {
   const args = ['mcp', '--name', agent.name, '--project', 'Habiff', '--task', 'General work']
+  const entry = mcpServerEntry(args)
   if (agent.json) {
-    mergeJsonMcp(agent.config, { command: process.execPath, args: [BIN_PATH, ...args] })
+    mergeJsonMcp(agent.config, entry)
     return true
   }
-  const result = spawnSync(agent.cli, ['mcp', 'add', 'habiff-rume', '--', process.execPath, BIN_PATH, ...args], {
+  const result = spawnSync(agent.cli, ['mcp', 'add', 'habiff-rume', '--', entry.command, ...entry.args], {
     encoding: 'utf8',
     windowsHide: true,
     timeout: 30000,
@@ -594,6 +651,7 @@ async function cmdSetup(argv, { home, env = process.env } = {}) {
     ok: true,
     started,
     roomUrl: roomUrl(config),
+    mcpCommand: defaultMcpExample(),
     shortcut,
     shortcutError: shortcutError || undefined,
     agents: agents.map(({ id, label, name, detected, connected }) => ({
@@ -1083,4 +1141,15 @@ export async function main(argv = process.argv.slice(2)) {
 }
 
 // Exposed for tests only.
-export const __test = { parse, slugify, withMention, nodeVersionOk, desktopEntry, commandScript }
+export const __test = {
+  parse,
+  slugify,
+  withMention,
+  nodeVersionOk,
+  desktopEntry,
+  commandScript,
+  commandInvocation,
+  mcpServerEntry,
+  windowsShortcutSpec,
+  launcherPath,
+}

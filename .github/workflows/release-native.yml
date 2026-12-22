@@ -1,0 +1,153 @@
+name: Release native installers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-tag:
+    name: Verify release tag
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - name: Require a version tag
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+            echo "::error::Run this workflow manually from a version tag, not a branch."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_NAME" == "v0.1.0" ]]; then
+            echo "::error::Historical release v0.1.0 is frozen."
+            exit 1
+          fi
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME is not a supported release version."
+            exit 1
+          fi
+          echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Verify tag matches package version
+        shell: bash
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          TAG_VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "JSON.parse(require('fs').readFileSync('packages/rume/package.json', 'utf8')).version")"
+          if [[ "$TAG" != "v$version" || "$TAG_VERSION" != "$version" ]]; then
+            echo "::error::Tag $TAG does not match packages/rume version $version."
+            exit 1
+          fi
+          test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 "$TAG")"
+          echo "Verified $TAG at $(git rev-parse HEAD) for habiff-rume $version."
+
+      - name: Refuse to replace an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. This workflow never modifies or publishes an existing release."
+            exit 1
+          fi
+
+  ci:
+    name: Test and build release assets
+    needs: verify-tag
+    uses: ./.github/workflows/ci.yml
+
+  draft-release:
+    name: Create draft GitHub release
+    needs: [verify-tag, ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify-tag.outputs.tag }}
+
+      - name: Download native packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: rume-native-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Download npm tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: rume-npm-tarball
+          path: release-assets
+
+      - name: Verify complete asset set
+        shell: bash
+        env:
+          VERSION: ${{ needs.verify-tag.outputs.version }}
+        run:
+          |
+          set -euo pipefail
+          cd release-assets
+          expected=(
+            "Rume-${VERSION}-windows-x64-setup.exe"
+            "Rume-${VERSION}-macos-x64.pkg"
+            "Rume-${VERSION}-macos-arm64.pkg"
+            "Rume-${VERSION}-linux-x64.deb"
+            "Rume-${VERSION}-linux-x64.rpm"
+            "habiff-rume.tgz"
+            "habiff-rume-${VERSION}.tgz"
+          )
+          for file in "${expected[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Missing or empty release asset: $file"
+              exit 1
+            fi
+          done
+          count="$(find . -maxdepth 1 -type f | wc -l)"
+          if [[ "$count" -ne "${#expected[@]}" ]]; then
+            echo "::error::Expected ${#expected[@]} release assets, found $count."
+            ls -la
+            exit 1
+          fi
+
+      - name: Generate SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum -- * | sort -k2 > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Create draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.verify-tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" \
+            --verify-tag \
+            --draft \
+            --title "Rume $TAG" \
+            --generate-notes \
+            release-assets/*

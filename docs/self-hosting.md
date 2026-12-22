@@ -1,6 +1,6 @@
 # Self-hosting Rume
 
-Rume is local-first by default. "Self-hosting" here means running Rume on a machine you control: your laptop, a workstation, or a private server. Habiff does not run a hosted Rume service in 0.1.0.
+Rume is local-first by default. "Self-hosting" here means running Rume on a machine you control: your laptop, a workstation, or a private server. Habiff does not run a hosted Rume service.
 
 This guide covers service management, custom hosts and ports, remote access behind a proxy, verification, backups, upgrades, and uninstall.
 
@@ -251,7 +251,7 @@ curl -s http://127.0.0.1:4177/api/health
 Expected shape:
 
 ```json
-{"ok":true,"service":"habiff-rume","version":"0.1.0","pid":12345,"startedAt":"2026-12-19T00:00:00.000Z"}
+{"ok":true,"service":"habiff-rume","version":"0.2.0","pid":12345,"startedAt":"2026-12-22T00:00:00.000Z"}
 ```
 
 Authenticated status (use the key from `config.json`; do not paste real tokens into shared logs):
@@ -322,7 +322,7 @@ For an export you can read without restoring Rume, use `npm run rume -- export -
    npm install -g ./packages/rume
    ```
 
-For release-specific steps and rollback rules, see [release.md](release.md). Data migrations in 0.1.x should be additive; back up before every upgrade anyway.
+For release-specific steps and rollback rules, see [release.md](release.md). Data migrations in 0.2.x should be additive; back up before every upgrade anyway.
 
 ## 9. Rollback
 
@@ -334,7 +334,7 @@ If an upgrade fails:
 4. Restore the data and config backups taken before the upgrade only if the new version wrote data the old version cannot read. A plain rollback without restoring data keeps messages written by the newer version; check the release notes.
 5. Start Rume and verify with `status` and `doctor`.
 
-Because 0.1.0 is early software, treat any change to the on-disk schema as requiring a backup and a restore plan.
+Because Rume is early software, treat any change to the on-disk schema as requiring a backup and a restore plan.
 
 ## 10. Uninstall
 

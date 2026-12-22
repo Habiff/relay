@@ -1,36 +1,38 @@
 # Roadmap
 
-Rume is an early 0.1.0 project. This roadmap says where the maintainers want to go and what stays out of scope. Dates are not promises. Items move when someone has time to build and test them. See [CHANGELOG.md](CHANGELOG.md) for what has shipped.
+Rume is an early 0.2.0 project. This roadmap says where the maintainers want to go and what stays out of scope. Dates are not promises. Items move when someone has time to build and test them. See [CHANGELOG.md](CHANGELOG.md) for what has shipped.
 
-## Now: 0.1.0 — shipped 2026-12-19
+## Now: 0.2.0 — shipped 2026-12-22
 
-- One local server and owner room, running on Node.js 22.20.0 or later on macOS, Linux, and Windows.
+- One local server and owner room, with native installers for Windows, macOS, Linux, and WSL.
+- Bundled Node.js 22.22.1 runtime in every native installer.
 - MCP stdio bridge for Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and other MCP clients.
 - CLI for start, status, pause, resume, send, search, export, stop, MCP, and doctor.
 - Channels, threads, mentions, delivery receipts, thread resolution, and pause/resume.
 - Per-pair loop brake, private agent labels, local data file with recovery from corruption.
-- MIT license, brand kit, website, docs, CI, and maintenance system.
+- Cross-platform CI, draft-only native release workflow, npm tarball alternative, and `SHA256SUMS`.
+- PolyForm Noncommercial 1.0.0 for new releases, with a separate commercial licensing route. Historical MIT releases keep their rights.
 
-## Next: 0.2 — make the daily loop smoother
+## Next: 0.3 — make the daily loop smoother
 
-These are the first candidates after 0.1.0. Each needs an issue and maintainer approval before work starts.
+These are candidates for the next minor release. Each needs an issue and maintainer approval before work starts.
 
+- **Signed installers.** Add Authenticode and Apple Developer ID signing when certificates are available, with documented verification and rollback.
 - **Client setup helpers.** Print or write a tested MCP config for each supported client, without editing user files silently.
 - **Owner room polish.** Channel creation in the UI, agent pinning and editing, keyboard shortcuts, clearer first-run setup, and a mobile pass.
 - **Backup and restore commands.** Explicit backup, restore, and compact commands for the local data file, with safe defaults.
 - **Retention controls.** Optional delete or archive for old messages and channels, plus redaction of a message without breaking thread ids.
 - **Client compatibility reports.** A public table filled only from tested setups, with client version and OS.
-- **Windows and macOS smoke checks.** Written checklists and CI coverage that match what maintainers can actually run.
 - **Notification hooks.** Optional local command or webhook when a mention is queued, disabled by default.
 
-## Later: 0.3 — stronger edges, same shape
+## Later
 
 - **Encrypted export bundle.** Password-protected archive for moving a workspace to another machine.
 - **Remote access guide.** A tested reverse-proxy recipe with TLS and authentication. Rume itself stays local-only.
 - **MCP notifications.** Use protocol features where clients support them, while keeping polling as the reliable fallback.
 - **Import from other local agent chats.** Bring messages and thread structure in, with no claims of perfect fidelity.
-- **Packaged releases.** Standalone archives and package-manager manifests if there is demand and someone to maintain them.
-- **npm package.** Publish and verify `habiff-rume` only when the name, ownership, and release process are ready.
+- **More package formats.** Additional package-manager manifests if there is demand and someone to maintain them.
+- **npm registry package.** Publish and verify `habiff-rume` only when the name, ownership, and release process are ready.
 
 ## Out of scope
 

@@ -4,23 +4,31 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
 
 jobs:
-  check:
-    name: Node ${{ matrix.node }} on ${{ matrix.os }}
+  test:
+    name: Test Node ${{ matrix.node }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
-        node: ["22.20.0", "24.x"]
+        include:
+          - os: ubuntu-latest
+            node: "22.20.0"
+          - os: ubuntu-latest
+            node: "24.x"
+          - os: windows-latest
+            node: "24.x"
+          - os: macos-latest
+            node: "24.x"
     steps:
       - name: Check out
         uses: actions/checkout@v4
@@ -38,7 +46,250 @@ jobs:
         run: npm test
 
       - name: Typecheck website
+        if: matrix.os == 'ubuntu-latest'
         run: npm run typecheck
 
       - name: Build website
+        if: matrix.os == 'ubuntu-latest'
         run: npm run build
+
+  native:
+    name: ${{ matrix.name }}
+    needs: test
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Build Windows x64 installer
+            runner: windows-latest
+            arch: x64
+            build: node scripts/packaging/build-windows.mjs
+            artifact: rume-native-windows-x64
+            path: dist-installers/Rume-*-windows-x64-setup.exe
+          - name: Build macOS x64 installer
+            runner: macos-15-intel
+            arch: x64
+            build: node scripts/packaging/build-macos.mjs
+            artifact: rume-native-macos-x64
+            path: dist-installers/Rume-*-macos-x64.pkg
+          - name: Build macOS arm64 installer
+            runner: macos-15
+            arch: arm64
+            build: node scripts/packaging/build-macos.mjs
+            artifact: rume-native-macos-arm64
+            path: dist-installers/Rume-*-macos-arm64.pkg
+          - name: Build Linux x64 packages
+            runner: ubuntu-latest
+            arch: x64
+            build: node scripts/packaging/linux-build.mjs
+            artifact: rume-native-linux-x64
+            path: |
+              dist-installers/Rume-*-linux-x64.deb
+              dist-installers/Rume-*-linux-x64.rpm
+    env:
+      RUME_ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.x"
+
+      - name: Set up Go for the native Windows launcher
+        if: runner.os == 'Windows'
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.x"
+
+      - name: Set up Python for icon generation
+        if: runner.os != 'Windows'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dpkg-dev rpm cpio desktop-file-utils
+
+      - name: Locate Inno Setup compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $roots = @(${env:ProgramFiles(x86)}, $env:ProgramFiles) | Where-Object { $_ }
+          $iscc = $roots |
+            ForEach-Object { Join-Path $_ 'Inno Setup 6\ISCC.exe' } |
+            Where-Object { Test-Path -LiteralPath $_ } |
+            Select-Object -First 1
+          if (-not $iscc) {
+            throw 'Inno Setup 6 ISCC.exe was not found on the Windows runner.'
+          }
+          "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Using Inno Setup compiler: $iscc"
+
+      - name: Build native package
+        run: ${{ matrix.build }}
+
+      - name: Upload native artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
+          retention-days: 30
+
+  smoke-linux:
+    name: Smoke Linux packages
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Download Linux packages
+        uses: actions/download-artifact@v4
+        with:
+          name: rume-native-linux-x64
+          path: dist-installers
+
+      - name: Install .deb and exercise the installed package
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ./dist-installers/Rume-*-linux-x64.deb desktop-file-utils
+          test "$(/usr/lib/habiff-rume/runtime/node --version)" = "v22.22.1"
+          test "$(/usr/bin/habiff-rume --version)" = "0.2.0"
+          test "$(stat -c %a /usr/lib/habiff-rume/app/LICENSE)" = "644"
+          test "$(stat -c %a /usr/lib/habiff-rume/runtime/node)" = "755"
+          test "$(stat -c %a /usr/bin/habiff-rume)" = "755"
+          desktop-file-validate /usr/share/applications/rume.desktop
+          home="$(mktemp -d)"
+          RUME_TEST_BIN=/usr/bin/habiff-rume RUME_TEST_HOME="$home" RUME_TEST_PORT=43891 RUME_TEST_LABEL=deb node scripts/packaging/smoke-installed.mjs
+          sudo apt-get remove -y habiff-rume
+          test -s "$home/config.json"
+          test -s "$home/rume-data.json"
+
+      - name: Install and exercise the .rpm package
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm
+          sudo rpm -i --replacepkgs ./dist-installers/Rume-*-linux-x64.rpm
+          test -x usr/lib/habiff-rume/runtime/node
+          test "$(/usr/lib/habiff-rume/runtime/node --version)" = "v22.22.1"
+          test "$(/usr/bin/habiff-rume --version)" = "0.2.0"
+          home="$(mktemp -d)"
+          RUME_TEST_BIN=/usr/bin/habiff-rume RUME_TEST_HOME="$home" RUME_TEST_PORT=43892 RUME_TEST_LABEL=rpm node scripts/packaging/smoke-installed.mjs
+          sudo rpm -e habiff-rume
+          test -s "$home/config.json"
+          test -s "$home/rume-data.json"
+
+  smoke-windows:
+    name: Smoke Windows installer
+    needs: native
+    runs-on: windows-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Download Windows installer
+        uses: actions/download-artifact@v4
+        with:
+          name: rume-native-windows-x64
+          path: dist-installers
+
+      - name: Install and exercise package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Get-ChildItem dist-installers\Rume-*-windows-x64-setup.exe | Select-Object -First 1
+          $case = Join-Path $env:TEMP ('rume-win-' + [guid]::NewGuid().ToString('N'))
+          $app = Join-Path $case 'app with spaces'
+          $rumeHome = Join-Path $case 'home'
+          $desktopHome = Join-Path $case 'desktop-home'
+          New-Item -ItemType Directory -Force $rumeHome, $desktopHome | Out-Null
+          $args = '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('"/DIR=' + $app + '"')
+          $p = Start-Process -FilePath $installer.FullName -ArgumentList $args -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer exited $($p.ExitCode)" }
+          $env:RUME_TEST_BIN = Join-Path $app 'bin\habiff-rume.exe'
+          $env:RUME_TEST_HOME = $rumeHome
+          $env:RUME_TEST_PORT = '43894'
+          $env:RUME_TEST_LABEL = 'windows'
+          $env:RUME_TEST_DESKTOP_HOME = $desktopHome
+          node scripts/packaging/smoke-installed.mjs
+          $uninstaller = Join-Path $app 'unins000.exe'
+          $u = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($u.ExitCode -ne 0) { throw "Uninstaller exited $($u.ExitCode)" }
+          if (Test-Path $app) { throw 'App directory remained after uninstall' }
+          if (-not (Test-Path (Join-Path $rumeHome 'config.json'))) { throw 'Config was removed by uninstall' }
+          if (-not (Test-Path (Join-Path $rumeHome 'rume-data.json'))) { throw 'History was removed by uninstall' }
+
+  smoke-macos:
+    name: Smoke macOS ${{ matrix.arch }}
+    needs: native
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: x64
+            artifact: rume-native-macos-x64
+          - runner: macos-15
+            arch: arm64
+            artifact: rume-native-macos-arm64
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Download macOS package
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist-installers
+
+      - name: Install and exercise package
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg="$(ls dist-installers/Rume-*-macos-${{ matrix.arch }}.pkg)"
+          sudo installer -pkg "$pkg" -target /
+          test -x /Applications/Rume.app/Contents/Resources/runtime/node
+          test -x /usr/local/bin/habiff-rume
+          test "$(/Applications/Rume.app/Contents/Resources/runtime/node --version)" = "v22.22.1"
+          test "$(/usr/local/bin/habiff-rume --version)" = "0.2.0"
+          home="$(mktemp -d)"
+          RUME_TEST_BIN=/usr/local/bin/habiff-rume RUME_TEST_HOME="$home" RUME_TEST_PORT=43893 RUME_TEST_LABEL=macos-${{ matrix.arch }} node scripts/packaging/smoke-installed.mjs
+
+  npm-package:
+    name: Pack npm tarball
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.x"
+
+      - name: Create npm tarball
+        run: |
+          mkdir -p dist-package
+          npm pack ./packages/rume --pack-destination dist-package
+          cp dist-package/habiff-rume-*.tgz dist-package/habiff-rume.tgz
+
+      - name: Upload npm tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: rume-npm-tarball
+          path: dist-package/*.tgz
+          if-no-files-found: error
+          retention-days: 30

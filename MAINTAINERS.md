@@ -8,12 +8,12 @@ Rume is maintained by Habiff. This file lists the people with commit, release, o
 | --- | --- | --- | --- |
 | Victor Mendez | Project owner and maintainer | Release approval, security reports, scope, brand, final review | [support@habiff.si](mailto:support@habiff.si) or GitHub [@vyva360-byte](https://github.com/vyva360-byte) |
 
-There are no other maintainers at the 0.1.0 release. The project is actively looking for contributors who can help test clients and review MCP changes. See [CONTRIBUTING.md](CONTRIBUTING.md).
+There are no other maintainers at the 0.2.0 release. The project is actively looking for contributors who can help test clients and review MCP changes. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Areas that need help
 
 - Client compatibility testing on Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, and VS Code Copilot
-- Windows and macOS smoke tests for the CLI and owner room
+- Windows and macOS smoke tests for the CLI, native installers, and owner room
 - Accessibility review of the owner room and website
 - Documentation examples for new MCP clients
 

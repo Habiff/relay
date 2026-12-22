@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { __test } from '../src/cli.mjs'
 import { createServer } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -535,6 +536,66 @@ async function waitFor(predicate, timeoutMs = 4000, label = 'condition') {
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
+
+test('installed launchers use HABIFF_RUME_LAUNCHER for MCP and source installs fall back to Node', () => {
+  const old = process.env.HABIFF_RUME_LAUNCHER
+  const oldComSpec = process.env.ComSpec
+  try {
+    const launcher = process.platform === 'win32' ? process.execPath : '/opt/rume/rume'
+    process.env.HABIFF_RUME_LAUNCHER = launcher
+    assert.equal(__test.launcherPath(), launcher)
+    assert.deepEqual(__test.commandInvocation(['mcp', '--name', 'x']), {
+      command: launcher,
+      args: ['mcp', '--name', 'x'],
+    })
+    assert.deepEqual(__test.mcpServerEntry(['mcp', '--name', 'x']), {
+      command: launcher,
+      args: ['mcp', '--name', 'x'],
+    })
+
+    process.env.HABIFF_RUME_LAUNCHER = join(tmpdir(), 'missing-rume-launcher')
+    assert.deepEqual(__test.commandInvocation(['mcp', '--name', 'x']), {
+      command: process.execPath,
+      args: [BIN, 'mcp', '--name', 'x'],
+    })
+    assert.deepEqual(__test.mcpServerEntry(['mcp', '--name', 'x']), {
+      command: process.execPath,
+      args: [BIN, 'mcp', '--name', 'x'],
+    })
+
+    if (process.platform === 'win32') {
+      const spaceDir = join(tmpdir(), 'rume launcher path with spaces')
+      mkdirSync(spaceDir, { recursive: true })
+      const cmd = join(spaceDir, 'Rume MCP.cmd')
+      writeFileSync(cmd, '@echo off\r\necho OK:%*\r\n')
+      process.env.HABIFF_RUME_LAUNCHER = cmd
+      process.env.ComSpec = 'C:\\Windows\\System32\\cmd.exe'
+      const invocation = __test.commandInvocation(['mcp', '--name', 'x'])
+      assert.match(invocation.command, /cmd\.exe$/i)
+      assert.deepEqual(invocation.args, ['/d', '/c', cmd, 'mcp', '--name', 'x'])
+      const result = spawnSync(invocation.command, invocation.args, { encoding: 'utf8' })
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(result.stdout, /OK:mcp --name x/)
+      assert.deepEqual(__test.mcpServerEntry(['mcp', '--name', 'x']), {
+        command: invocation.command,
+        args: ['/d', '/c', cmd, 'mcp', '--name', 'x'],
+      })
+      const spec = __test.windowsShortcutSpec({ launcher: cmd, invocation: __test.commandInvocation(['open']), workingDirectory: tmpdir() })
+      assert.match(spec.target, /cmd\.exe$/i)
+      assert.deepEqual(spec.arguments, ['/d', '/c', cmd, 'open'])
+
+      delete process.env.ComSpec
+      const fallback = __test.commandInvocation(['mcp'])
+      assert.equal(fallback.command, 'cmd.exe')
+      assert.deepEqual(fallback.args, ['/d', '/c', cmd, 'mcp'])
+    }
+  } finally {
+    if (old === undefined) delete process.env.HABIFF_RUME_LAUNCHER
+    else process.env.HABIFF_RUME_LAUNCHER = old
+    if (oldComSpec === undefined) delete process.env.ComSpec
+    else process.env.ComSpec = oldComSpec
+  }
+})
 
 test('CLI --help and --version work and unknown commands fail clearly', () => {
   const help = runCli(['--help'])

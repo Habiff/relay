@@ -17,7 +17,7 @@ export function OpenSource() {
           className="max-w-[720px]"
           title={
             <>
-              Open source, with <span className="font-serif-em solar-text font-normal">honest limits.</span>
+              Readable source, <span className="font-serif-em solar-text font-normal">clear terms.</span>
             </>
           }
           description={openSource.description}

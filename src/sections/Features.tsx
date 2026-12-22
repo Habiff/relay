@@ -23,6 +23,7 @@ const icons: Record<string, typeof Braces> = {
   owner: PauseCircle,
   local: FolderLock,
   mit: Scale,
+  license: Scale,
 }
 
 export function Features() {
@@ -57,7 +58,7 @@ export function Features() {
                         <h3 className="font-display text-[20px] font-semibold tracking-[-0.025em] text-bone">{item.title}</h3>
                         <p className="mt-2 text-[14.5px] leading-relaxed text-steel">{item.description}</p>
                         <p className="mt-3 font-mono text-[10.5px] uppercase tracking-[0.12em] text-solar-2/85">
-                          MIT · Copyright (c) 2026 Habiff · SPDX: MIT
+                          PolyForm Noncommercial 1.0.0 · Copyright (c) 2026 Habiff
                         </p>
                       </div>
                     </div>

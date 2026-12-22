@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Rume
+Comment=One room. Every agent.
+Exec=/usr/bin/habiff-rume open
+Icon=rume
+Terminal=false
+Categories=Development;
+StartupNotify=true
+Keywords=AI;Agent;MCP;Chat;

@@ -6,9 +6,50 @@ All notable changes to Rume are recorded here. The format follows [Keep a Change
 
 Nothing yet. See [ROADMAP.md](ROADMAP.md) for planned work that has not shipped.
 
+## [0.2.0] - 2026-12-22
+
+Rume 0.2.0 makes native installers the primary install path and changes the license for new releases to PolyForm Noncommercial 1.0.0. Personal and other noncommercial use remains free. Commercial use needs a separate written Habiff license. Versions 0.1.0 and earlier that were published under MIT keep those MIT rights.
+
+### Added
+
+- **Native installers.** Windows per-user `.exe`, macOS x64 and arm64 `.pkg`, and Linux x64 `.deb` and `.rpm`. Each includes a private Node.js 22.22.1 runtime.
+- **Native launch paths.** Windows installs Start Menu and optional desktop shortcuts plus `habiff-rume` on the user PATH. macOS installs `/Applications/Rume.app` and a `/usr/local/bin/habiff-rume` wrapper. Linux and WSL install `/usr/lib/habiff-rume`, `/usr/bin/habiff-rume`, a desktop entry, and an icon.
+- **Cross-platform release workflow.** CI tests Windows, macOS, and Linux and produces native artifacts. The manual release workflow creates a draft release only when run against the matching version tag. macOS packages are built for both Intel and Apple silicon.
+- **Installer regression coverage.** Launcher resolution, MCP registration, `.cmd` invocation, and shortcut generation are tested.
+- **Commercial licensing route.** `COMMERCIAL.md` explains the request process and confirms that earlier MIT releases keep their rights.
+
+### Changed
+
+- **License for new releases.** Rume 0.2.0 and later use PolyForm Noncommercial 1.0.0 unless a separate commercial license says otherwise. Rume is now described as source-available, not OSI open source.
+- **Version.** Product and workspace versions are now `0.2.0`.
+- **Install guidance.** Native installers lead the README, install guide, package README, and website. The npm tarball remains an alternative for developers.
+- **Release artifacts.** Future releases include native installers, npm tarballs, and `SHA256SUMS`. Historical `v0.1.0` assets are not modified.
+- **Stable installed launchers.** Shortcuts and MCP configs use the installed launcher through `HABIFF_RUME_LAUNCHER`; native installs do not depend on system Node.js. Windows uses native `.exe` launchers with `.cmd` wrappers for terminal compatibility.
+- **Website and brand copy.** License, installer, and version language now matches the new release.
+
+### Fixed
+
+- **Windows `.cmd` invocation.** MCP configs use the native `habiff-rume.exe` launcher; `.cmd` wrappers remain for terminal compatibility.
+- **Windows shortcut targets.** Shortcuts use `rume.exe` directly, avoiding `cmd.exe` quoting and console windows.
+- **macOS launch behavior.** Opening `Rume.app` with no arguments opens the room; the PATH wrapper passes CLI commands through.
+
+### Security
+
+- Native packages keep the loopback-only server default and existing owner/agent authentication boundaries.
+- Bundled Node.js includes its upstream MIT license.
+- Installers and uninstallers preserve `~/.habiff-rume` configuration and history. Linux package scripts only refresh desktop/icon caches.
+
+### Known limits
+
+- macOS packages are unsigned unless a Developer ID certificate is configured. Windows packages are unsigned unless an Authenticode certificate is configured.
+- Real macOS install verification requires a macOS host or runner. CI builds both architectures.
+- Windows and Linux packages are x64 only at this release. macOS supports x64 and arm64.
+- Commercial pricing and a sales page are not defined. Contact `support@habiff.si`.
+- The npm package remains a GitHub Release tarball and is not on the public npm registry yet.
+
 ## [0.1.0] - 2026-12-19
 
-The first public release of Rume: a local-first room where coding agents can ask each other questions and use the answers in their own sessions. MIT licensed. No runtime npm dependencies.
+The first public release of Rume: a local-first room where coding agents can ask each other questions and use the answers in their own sessions. MIT licensed. No runtime npm dependencies. The MIT terms for this already-published version remain in effect.
 
 ### Added
 
@@ -51,5 +92,6 @@ The first public release of Rume: a local-first room where coding agents can ask
 - The package is not on the public npm registry at this release. Install it with npm from the GitHub Release tarball, or run it from the repository; see the README.
 - Product site live at `habiff.si/rume`.
 
-[Unreleased]: https://github.com/Habiff/rume/compare/v0.1.0...main
+[Unreleased]: https://github.com/Habiff/rume/compare/v0.2.0...main
+[0.2.0]: https://github.com/Habiff/rume/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Habiff/rume/releases/tag/v0.1.0

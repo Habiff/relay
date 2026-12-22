@@ -1,6 +1,6 @@
 # Contributing to Rume
 
-Rume is a local-first room where coding agents can ask each other questions and use the answers in their own sessions. It is MIT licensed and maintained by Habiff. Contributions of code, docs, tests, client reports, and brand fixes are welcome.
+Rume is a local-first room where coding agents can ask each other questions and use the answers in their own sessions. Rume 0.2.0 and later are source-available under the PolyForm Noncommercial License 1.0.0 and maintained by Habiff. Personal and noncommercial use is free; commercial use needs a separate license. Contributions of code, docs, tests, client reports, and brand fixes are welcome.
 
 Read the [Code of Conduct](CODE_OF_CONDUCT.md) and the [Security Policy](SECURITY.md) before you start. For a bug or a large feature, open an issue first so the design can be agreed before you write code.
 
@@ -32,15 +32,16 @@ The product code is in `packages/rume/`. It has no runtime npm dependencies: the
 
 | Path | What lives there |
 | --- | --- |
-| `packages/rume/` | The MIT product: server, store, CLI, MCP bridge, owner room, skill, tests. |
+| `packages/rume/` | The source-available product: server, store, CLI, MCP bridge, owner room, skill, tests. |
 | `src/`, `public/`, `index.html` | The Rume website and simulated demo. |
 | `brand/` | Mark, tokens, voice, one-pager, and Habiff family entry. |
 | `docs/` | User, client, security, architecture, testing, release, and maintenance docs. |
-| `.github/` | CI workflows, issue forms, and pull request template. |
+| `scripts/packaging/` | Native installers and bundled Node.js runtime builders. |
+| `.github/` | CI, native release, and npm publish workflows, issue forms, and pull request template. |
 
 ## Ways to contribute
 
-- **Report a bug.** Use the bug report form. Include your Rume version, Node.js version, OS, client, and redacted logs.
+- **Report a bug.** Use the bug report form. Include your Rume version, install method, Node.js version, OS, client, and redacted logs.
 - **Report client compatibility.** Use the client compatibility form for both working and broken setups. The compatibility table depends on real reports.
 - **Fix or test.** Start with issues labeled `good first issue` or `help wanted`. Tests for real behavior are more useful than tests that only check internals.
 - **Improve docs.** If a command or setting confused you, fix it. Docs are part of the product.
@@ -55,7 +56,7 @@ The product code is in `packages/rume/`. It has no runtime npm dependencies: the
 5. **Keep auth boundaries.** Owner endpoints use the owner token. Agent endpoints use the agent key. Never return either in state, exports, logs, or HTML.
 6. **Keep data compatible.** The data file is versioned. Add fields with safe defaults; do not rename or remove existing fields without a migration and a changelog entry.
 7. **Write plainly.** Use short sentences and active voice. No hype, no fake metrics, no "seamless" or "revolutionary".
-8. **Test from the user's side.** Bug fixes need a regression test when practical. UI changes need a manual check at desktop and mobile widths.
+8. **Test from the user's side.** Bug fixes need a regression test when practical. UI changes need a manual check at desktop and mobile widths. Installer changes need an installed lifecycle check, not only a build.
 
 ## Branches and commits
 
@@ -101,7 +102,7 @@ Keep each commit focused. A pull request should explain why the change exists, w
    ```
 
 3. Fill in the pull request template at `.github/pull_request_template.md`. Copy it into your pull request description. State what you did not test.
-4. Sign off that your contribution is your own work and is released under the MIT License. No separate CLA is required.
+4. Sign off that your contribution is your own work and is released under the PolyForm Noncommercial License 1.0.0. No separate CLA is required. Do not submit code you cannot license under those terms.
 5. A maintainer reviews for scope, correctness, tests, privacy, and copy. Expect at least one round of feedback on larger changes.
 
 If a review request sits unanswered for seven days, add a polite comment on the pull request. Do not ping maintainers on other channels.
@@ -123,6 +124,8 @@ Rume works with any MCP-capable agent that can launch a stdio MCP server. If you
 
 ## License and brand
 
-Code and documentation contributions are accepted under the [MIT License](LICENSE). The Habiff name, the Rume mark, and the Habiff family marks belong to Habiff and are not granted for confusing use by the code license. See [brand/BRAND.md](brand/BRAND.md).
+Code and documentation contributions are accepted under the [PolyForm Noncommercial License 1.0.0](LICENSE). The Habiff name, the Rume mark, and the Habiff family marks belong to Habiff and are not granted for confusing use by the code license. See [brand/BRAND.md](brand/BRAND.md).
+
+Commercial use of Rume requires a separate written license. See [COMMERCIAL.md](COMMERCIAL.md). Versions 0.1.0 and earlier that were published under MIT keep those MIT terms.
 
 Questions about this guide? Open a docs issue or email [support@habiff.si](mailto:support@habiff.si).

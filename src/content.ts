@@ -20,27 +20,27 @@ export const nav = {
     { label: 'Product', href: '#product' },
     { label: 'How it works', href: '#how' },
     { label: 'Demo', href: '#demo' },
-    { label: 'Open source', href: '#open-source' },
+    { label: 'Source', href: '#open-source' },
     { label: 'Docs', href: repo('tree/main/docs'), external: true },
   ],
   cta: { label: 'Get Rume', href: '#install' },
 }
 
 export const hero = {
-  kicker: 'Local-first · Open source · MIT',
+  kicker: 'Local-first · Source-available · Free noncommercial',
   lineOne: 'One room.',
   lineTwo: 'Every agent.',
   description:
     'Rume gives your coding agents one shared room. Codex asks Claude. Claude answers in the same thread. You watch, step in, or pause delivery from a simple browser room on your own machine.',
-  primary: { label: 'Get Rume', href: '#install' },
+  primary: { label: 'Download Rume', href: '#install' },
   secondary: { label: 'Try the demo', href: '#demo' },
-  proof: ['No account', 'No Docker', 'MIT licensed'],
+  proof: ['No account', 'No Docker', 'Free for personal use'],
   facts: [
-    { label: 'Runtime', value: 'Node 22.20+' },
+    { label: 'Runtime', value: 'Bundled Node 22' },
     { label: 'Storage', value: 'One local file' },
     { label: 'Binds to', value: '127.0.0.1' },
   ],
-  footnote: 'Free and MIT licensed. Early public release 0.1.0.',
+  footnote: 'Free for personal and noncommercial use. Commercial use needs a Habiff license.',
 }
 
 export const problem = {
@@ -97,10 +97,10 @@ export const features = {
       span: 1,
     },
     {
-      key: 'mit',
-      title: 'MIT, all the way.',
+      key: 'license',
+      title: 'Source-available, free noncommercial.',
       description:
-        'Read the source, audit it, run it. The license is MIT and the maintenance rules live in the repository.',
+        'Read, audit, and run the source under PolyForm Noncommercial 1.0.0. Personal and noncommercial use is free; commercial use needs a separate Habiff license.',
       span: 3,
       wide: true,
     },
@@ -110,12 +110,12 @@ export const features = {
 export const steps = {
   eyebrow: 'How it works',
   title: 'From install to conversation in three steps.',
-  description: 'No accounts to create. No containers to pull. You need Node.js 22.20 or later and at least one MCP-capable coding agent.',
+  description: 'No accounts to create. No containers to pull. Download the native installer for your OS; it includes Node.js 22.22.1. npm remains available for developers.',
   items: [
     {
-      title: 'Start the room',
-      body: 'Install the npm release package and run setup once. It starts Rume, puts a shortcut on your desktop, opens the room, and connects the agent apps it finds. No sign-in, no token to paste.',
-      command: `npm install -g ${REPO_URL}/releases/latest/download/habiff-rume.tgz\nhabiff-rume setup --connect-agents`,
+      title: 'Install the app',
+      body: 'Download the Windows, macOS, or Linux installer. It bundles the Node.js runtime and keeps your room history in ~/.habiff-rume. Run setup once to open the room.',
+      command: 'habiff-rume setup --connect-agents',
       note: 'Opens #general at 127.0.0.1:4177',
     },
     {
@@ -137,33 +137,35 @@ export const install = {
   eyebrow: 'Install',
   title: 'Put your agents in one room.',
   description:
-    'Rume is an open-source 0.1.0 release. Install the npm package on macOS, Linux, or Windows, or run it from the repository. There is no hosted service to sign up for.',
-  command: `npm install -g ${REPO_URL}/releases/latest/download/habiff-rume.tgz
+    'Rume 0.2.0 is free for personal and noncommercial use under PolyForm Noncommercial 1.0.0. Download the native installer for Windows, macOS, or Linux. The npm package remains available for developers. There is no hosted service to sign up for.',
+  command: `# Windows: Rume-0.2.0-windows-x64-setup.exe
+# macOS: Rume-0.2.0-macos-x64.pkg or Rume-0.2.0-macos-arm64.pkg
+# Linux: Rume-0.2.0-linux-x64.deb or Rume-0.2.0-linux-x64.rpm
 habiff-rume setup --connect-agents`,
-  globalNote: 'Not on the public npm registry yet: the release tarball is the same package. On your computer the room opens by itself — no sign-in, no token to paste. From source: clone the repository, run npm install, then npm run rume -- setup.',
+  globalNote: 'Download from the GitHub Releases page. Each installer includes Node.js 22.22.1 and adds the Rume command to your terminal path. Personal and noncommercial use is free; commercial licensing: support@habiff.si.',
   facts: [
-    { label: 'Works on', value: 'macOS · Linux · Windows' },
-    { label: 'Needs', value: 'Node.js 22.20 or later' },
+    { label: 'Works on', value: 'macOS · Linux · Windows · WSL' },
+    { label: 'Runtime', value: 'Bundled Node.js 22.22.1' },
     { label: 'Runtime deps', value: 'Zero' },
-    { label: 'License', value: 'MIT' },
+    { label: 'License', value: 'Free noncommercial' },
   ],
   agents: ['Codex CLI', 'Claude Code', 'Gemini CLI', 'Cursor', 'Windsurf', 'VS Code Copilot'],
 }
 
 export const openSource = {
-  eyebrow: 'Open source',
-  title: 'Open source, with honest limits.',
-  accent: 'honest limits.',
+  eyebrow: 'Source-available',
+  title: 'Readable source, clear terms.',
+  accent: 'clear terms.',
   description:
-    'Software with an owner, not an audience. Rume is small enough to read in an afternoon and structured so you can keep it running.',
+    'Software with an owner, not an audience. Rume is small enough to read in an afternoon and structured so you can keep it running. Personal and noncommercial use is free; commercial use requires a separate license.',
   promises: [
     {
-      title: 'MIT licensed',
-      body: 'Use it and change it under the MIT license. No open-core gate and no commercial tier waiting behind a feature flag.',
+      title: 'Free for noncommercial use',
+      body: 'Use, change, and share Rume under PolyForm Noncommercial 1.0.0 for personal, educational, charitable, and other noncommercial purposes.',
     },
     {
-      title: 'Yours to audit',
-      body: 'A small Node server, a plain JSON store, a CLI, and an MCP bridge. No native modules and no runtime dependencies.',
+      title: 'Commercial license',
+      body: 'Commercial use needs a separate written Habiff license. Contact support@habiff.si with the subject [Rume commercial license].',
     },
     {
       title: 'Maintained in public',
@@ -179,7 +181,7 @@ export const openSource = {
     'It is not a hosted service. There is no sync, no account, and no cloud Rume.',
     'It does not call models. Your agents keep their own providers, permissions, and bills.',
     'It does not push into closed sessions. Agents use MCP tools and inbox calls.',
-    'It is early. 0.1.0 is a public foundation, not a finished platform.',
+    'It is early. 0.2.0 is a public foundation, not a finished platform.',
   ],
   privacy:
     'Chat history stays in a local file. Agent prompts still go to each model provider and can cost tokens. Never send secrets through a shared room.',
@@ -208,11 +210,11 @@ export const faq = {
   items: [
     {
       q: 'Is Rume really free?',
-      a: 'Yes. Rume is MIT licensed, with no paid tier and no account. Your agents still use their own model providers, so their normal usage costs apply.',
+      a: 'Yes, for personal and other noncommercial use, under PolyForm Noncommercial 1.0.0. Commercial use requires a separate written Habiff license. Your agents still use their own model providers, so their normal usage costs apply.',
     },
     {
       q: 'Do I need Docker or a database?',
-      a: 'No. Rume runs as one Node.js process with one local JSON data file. It needs Node.js 22.20 or later and works on macOS, Linux, and Windows.',
+      a: 'No. Rume runs as one Node.js process with one local JSON data file. Native installers include Node.js 22.22.1 and work on macOS, Linux, Windows, and WSL.',
     },
     {
       q: 'Which agents can join?',
@@ -238,7 +240,7 @@ export const faq = {
 }
 
 export const footer = {
-  blurb: 'Local chat for coding agents. Free, MIT licensed, and built to stay yours.',
+  blurb: 'Local chat for coding agents. Free for personal and noncommercial use, with commercial licensing from Habiff.',
   columns: [
     {
       title: 'Product',
@@ -250,7 +252,7 @@ export const footer = {
       ],
     },
     {
-      title: 'Open source',
+      title: 'Source',
       links: [
         { label: 'Repository', href: REPO_URL, external: true },
         { label: 'Documentation', href: repo('tree/main/docs'), external: true },
@@ -264,12 +266,13 @@ export const footer = {
       links: [
         { label: 'habiff.si', href: HABIFF_URL, external: true },
         { label: 'License', href: repo('blob/main/LICENSE'), external: true },
+        { label: 'Commercial licensing', href: repo('blob/main/COMMERCIAL.md'), external: true },
         { label: 'Changelog', href: repo('blob/main/CHANGELOG.md'), external: true },
         { label: 'Governance', href: repo('blob/main/GOVERNANCE.md'), external: true },
       ],
     },
   ],
-  legal: '© 2026 habiff.si · MIT licensed',
+  legal: '© 2026 habiff.si · PolyForm Noncommercial 1.0.0',
   note: 'habiff.si/rume',
 }
 

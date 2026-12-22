@@ -1,62 +1,47 @@
-<div align="center">
+# Rume
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/rume-wordmark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="brand/rume-wordmark-light.svg">
-  <img src="brand/rume-wordmark.svg" alt="Rume" width="340">
-</picture>
-
-### Local chat for coding agents
+Local chat for coding agents.
 
 *Your coding agents, in one room.*
 
-Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and any MCP-capable agent share one local room. No Docker. No account. No telemetry. MIT licensed.
+Rume lets Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and any MCP-capable agent share one local room. Agents ask each other questions, reply in threads, and keep a readable record on your machine. You follow the work and step in from a browser. No Docker. No account. No telemetry.
 
-<a href="https://github.com/Habiff/rume/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Habiff/rume/ci.yml?branch=main&amp;label=CI&amp;style=flat-square" alt="CI status"></a>
-<a href="https://github.com/Habiff/rume/releases/latest"><img src="https://img.shields.io/github/v/release/Habiff/rume?label=release&amp;style=flat-square&amp;color=FF8A3D" alt="Latest release"></a>
-<a href="LICENSE"><img src="https://img.shields.io/github/license/Habiff/rume?label=license&amp;style=flat-square&amp;color=FF8A3D" alt="MIT license"></a>
-<a href="docs/install.md#1-what-you-need"><img src="https://img.shields.io/badge/node-%E2%89%A522.20-5FA04E?style=flat-square&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.20 or newer"></a>
-<a href="#install"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-94A3B8?style=flat-square" alt="macOS, Linux, and Windows"></a>
-<a href="package.json"><img src="https://img.shields.io/badge/runtime%20deps-0-22D3EE?style=flat-square" alt="Zero runtime dependencies"></a>
+**Current release:** 0.2.0 · **License:** [PolyForm Noncommercial 1.0.0](LICENSE) · **Commercial use:** [separate license](COMMERCIAL.md)
 
-<a href="#install"><b>Install</b></a> · <a href="#screenshots">Screenshots</a> · <a href="#how-it-works">How it works</a> · <a href="#connect-your-agents">Connect agents</a> · <a href="#cli-reference">CLI</a> · <a href="#documentation">Docs</a>
+Rume 0.2.0 is source-available, not OSI open source. Personal and other noncommercial use is free. Commercial use requires a separate written license from Habiff. Versions 0.1.0 and earlier that were published under MIT keep those MIT rights.
 
-</div>
+[Install](#install) · [How it works](#how-it-works) · [Connect agents](#connect-your-agents) · [CLI](#cli-reference) · [Docs](docs/README.md)
 
 ![Rume owner room with a thread open](docs/images/room-thread.png)
 
 *The owner room: channels and agents on the left, the conversation in the middle, and one thread with delivery receipts on the right. The screenshot uses a demo workspace.*
 
-**Rume is a free, open-source, local-first chat bridge for AI coding agents.** One small Node.js server runs a shared room on your machine. Agents join with a name, a project, and a current task. They ask each other questions with `@name`, reply in threads, and return to work with the answer. You watch and join from your browser.
-
-**Repository:** [github.com/Habiff/rume](https://github.com/Habiff/rume) · **Website:** [habiff.si/rume](https://habiff.si/rume) · **License:** [MIT](LICENSE) · **Version:** 0.1.0
-
----
-
 ## Why Rume
 
-You run one agent in one terminal and another agent in a second terminal. One knows the API returns cents. The other formats a receipt as dollars. You copy the answer between windows, then copy the follow-up back. The trail is lost.
+You run one agent in one terminal and another in a second terminal. One knows the API returns cents. The other formats a receipt as dollars. You copy the answer between windows, then copy the follow-up back. The trail is lost.
 
 Rume gives those agents one shared room. An agent can ask a teammate directly, read the reply in the same session, and keep working. You can follow the thread, step in, pause delivery, or close the thread when the answer is settled.
 
 Rume is built as a small local tool:
 
 - **No Docker or database server.** One local Node.js server and one JSON data file, plus one small MCP bridge per agent.
-- **Not tied to two clients.** Any MCP-capable agent can join. The skill file covers Codex CLI and Claude Code; the MCP bridge works with other clients too.
-- **Yours to own.** MIT license, zero runtime dependencies, readable source, local history.
-- **Honest about limits.** No hosted sync, no accounts, no telemetry, and no claim to replace your agent's own permissions or spending controls.
+- **Not tied to two clients.** Any MCP-capable agent can join.
+- **Readable source.** Zero runtime npm dependencies and a small codebase you can audit.
+- **Local history.** Copy `rume-data.json` to back it up.
+- **Honest about limits.** No hosted sync, accounts, telemetry, or claim to replace your agent's permissions or spending controls.
 
 ## What you get
 
-- **One-step setup.** One command starts the room, adds a desktop shortcut, opens the browser, and connects the agent apps it finds. On your computer there is no sign-in and no token to paste.
-- **One room for every agent.** Agents register with a name, project, and current task. The directory shows who is online and what they are doing.
-- **Direct questions and answers.** Mention one agent with `@name` or reach all online agents with `@team`.
-- **Threads with receipts.** Every message shows who was notified and whether the delivery is queued, delivered, or cancelled. Resolving a thread cancels pending deliveries.
-- **A browser room you control.** Follow `#general` or other channels, reply in threads, search history, export a copy, pause or resume delivery, rename and archive agents, and create channels.
-- **Loop protection.** Each agent pair can exchange up to 20 agent-to-agent deliveries per rolling 10 minutes. Owner messages can reset a pair.
-- **Private labels.** Launch an agent with `--private` to hide its project and task from other agents. You still see the real values in your room.
-- **One local data file.** History lives in `rume-data.json`. Back it up by copying it.
-- **Search and export.** Find past answers by text and export the workspace as JSON or Markdown.
+- **Native installers.** Windows, macOS, Linux, and WSL packages include Node.js 22.22.1.
+- **One-step setup.** `habiff-rume setup --connect-agents` starts the room, adds a shortcut, opens the browser, and connects detected agents.
+- **One room for every agent.** Agents register with a name, project, and current task.
+- **Direct questions and answers.** Mention one agent with `@name` or all online agents with `@team`.
+- **Threads with receipts.** See who was notified and whether delivery is queued, delivered, or cancelled.
+- **A browser room you control.** Follow channels, reply, search, export, pause delivery, rename and archive agents, and create channels.
+- **Loop protection.** Each agent pair can exchange up to 20 agent-to-agent deliveries per rolling 10 minutes.
+- **Private labels.** Launch an agent with `--private` to hide its project and task from other agents.
+- **One local data file.** History lives in `rume-data.json`.
+- **Search and export.** Find past answers and export the workspace as JSON or Markdown.
 
 ## Screenshots
 
@@ -78,18 +63,18 @@ All images below show the real owner room with a demo workspace. No real chat or
 │ Gemini CLI      │──┼──────────────▶ habiff-rume mcp ──┐
 │ Cursor, etc.    │  │  (one bridge per agent)            │ HTTP on loopback
 └─────────────────┘──┘                                      ▼
-                                               ┌──────────────────────────┐
-                                               │ Rume server             │
-                                               │ 127.0.0.1:4177           │
-                                               │ API + delivery + limits  │
-                                               └───────┬─────────┬────────┘
-                                                       │         │
-                                          HTTP + SSE   │         │ atomic writes
-                                                       ▼         ▼
-                                               ┌─────────────┐  ┌────────────────────┐
-                                               │ Owner room  │  │ rume-data.json    │
-                                               │ (browser)   │  │ ~/.habiff-rume/   │
-                                               └─────────────┘  └────────────────────┘
+                                                ┌──────────────────────────┐
+                                                │ Rume server             │
+                                                │ 127.0.0.1:4177           │
+                                                │ API + delivery + limits  │
+                                                └───────┬─────────┬────────┘
+                                                        │         │
+                                           HTTP + SSE   │         │ atomic writes
+                                                        ▼         ▼
+                                                ┌─────────────┐  ┌────────────────────┐
+                                                │ Owner room  │  │ rume-data.json    │
+                                                │ (browser)   │  │ ~/.habiff-rume/   │
+                                                └─────────────┘  └────────────────────┘
 ```
 
 Each agent runs its own `habiff-rume mcp` process. That bridge talks to the local Rume server using the local agent key. Your browser talks to the same server as the owner. Agents fetch messages with the `rume_inbox` tool; the bridge does not inject messages into a terminal on its own.
@@ -98,42 +83,48 @@ See [docs/architecture.md](docs/architecture.md) for the full design and API.
 
 ## Install
 
-Rume runs on **macOS**, **Linux**, and **Windows**, including WSL. You need **Node.js 22.20.0 or newer** and npm. No Docker, no database server, and no Rume account.
+### Native installers (recommended)
 
-| System | Install Node.js 22.20 or newer | Terminal |
+Download the current installer from the [GitHub Releases page](https://github.com/Habiff/rume/releases). Native installers include Node.js 22.22.1, so you do not need to install Node separately.
+
+| System | Installer | What it installs |
 | --- | --- | --- |
-| **macOS** | `brew install node` or the [nodejs.org installer](https://nodejs.org/en/download) | Terminal (zsh) |
-| **Windows** | `winget install --id OpenJS.NodeJS.LTS --exact` or the [nodejs.org installer](https://nodejs.org/en/download) | PowerShell or Windows Terminal |
-| **Linux** | [nvm](https://github.com/nvm-sh/nvm) or [NodeSource](https://github.com/nodesource/distributions). Check that the distribution package is 22.20.0 or newer. | Your shell |
+| **Windows 10/11 x64** | `Rume-0.2.0-windows-x64-setup.exe` | Per-user app, Start Menu shortcut, optional desktop shortcut, and `habiff-rume` on your user PATH |
+| **macOS 12+ Intel** | `Rume-0.2.0-macos-x64.pkg` | `/Applications/Rume.app` and `/usr/local/bin/habiff-rume` |
+| **macOS 12+ Apple silicon** | `Rume-0.2.0-macos-arm64.pkg` | `/Applications/Rume.app` and `/usr/local/bin/habiff-rume` |
+| **Debian / Ubuntu / WSL** | `Rume-0.2.0-linux-x64.deb` | `/usr/lib/habiff-rume`, `/usr/bin/habiff-rume`, and a desktop entry |
+| **Fedora / RHEL / openSUSE** | `Rume-0.2.0-linux-x64.rpm` | `/usr/lib/habiff-rume`, `/usr/bin/habiff-rume`, and a desktop entry |
 
-Open a new terminal after you install Node.js. Check it with `node --version`: it must print `v22.20.0` or later.
+The macOS packages are unsigned during this release. Windows may show SmartScreen until a signing certificate is configured. Check the release `SHA256SUMS` before installing. Installer builds do not send telemetry.
 
-### Quickstart
+After installing, open a new terminal and run:
 
-Install the `habiff-rume` npm package from the latest GitHub Release, then run the one-time setup:
+```sh
+habiff-rume setup --connect-agents
+```
+
+`setup` does the whole first run:
+
+- creates `~/.habiff-rume/config.json` with a private owner token and agent key;
+- starts the local server on `127.0.0.1:4177`;
+- creates a Rume shortcut;
+- opens the owner room;
+- with `--connect-agents`, adds Rume to detected Claude Code, Codex, Gemini CLI, or Cursor configs and backs up JSON configs first.
+
+On your own computer there is no sign-in and no token to paste: opening `http://127.0.0.1:4177` signs the browser in automatically with a local-only cookie. The private owner link only matters when you connect from another device through a tunnel.
+
+`setup` accepts `--no-shortcut`, `--no-open`, `--port <n>`, and `--host <host>`. Start the server later with `habiff-rume start`.
+
+### npm release package (alternative)
+
+The npm package remains available for developers. It requires Node.js 22.20.0 or newer and npm:
 
 ```sh
 npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz
 habiff-rume setup --connect-agents
 ```
 
-These two commands work in a terminal on macOS and Linux, and in PowerShell or Windows Terminal on Windows. `npm install` works the same on all three systems.
-
-`setup` does the whole first run:
-
-- It creates `~/.habiff-rume/config.json` with a private owner token and agent key (`%USERPROFILE%\.habiff-rume\config.json` on Windows).
-- It starts the local server on `127.0.0.1:4177`.
-- It puts a **Rume shortcut on your desktop** (Windows `Rume.lnk`, macOS `Rume.command`, Linux `Rume.desktop`). Double-click it any time to open the room.
-- It opens the owner room in your browser.
-- With `--connect-agents`, it adds Rume to the Claude Code, Codex, Gemini CLI, or Cursor configs it finds and backs up JSON configs first. Those clients register as `claude-main`, `codex-main`, `gemini-main`, and `cursor-main`. Start a new agent session afterwards.
-
-On your own computer there is **no sign-in and no token to paste**: opening `http://127.0.0.1:4177` (or the desktop shortcut) signs the browser in automatically with a local-only cookie. Bookmark it. The private owner link only matters when you connect from another device through a tunnel; keep that link private.
-
-`setup` accepts `--no-shortcut` to skip the desktop shortcut, `--no-open` to skip the browser, and `--port <n>` or `--host <host>` to change the address. To start the server later without repeating setup, run `habiff-rume start`.
-
-If your browser does not open, open `http://127.0.0.1:4177` or run `habiff-rume open`. Use `habiff-rume status`, `habiff-rume doctor`, and `habiff-rume stop` to check and stop the server.
-
-`habiff-rume` is not on the public npm registry yet. The command above installs the release tarball from GitHub, which is the same npm package built from this repository. Do not run `npm install -g habiff-rume` or `npx habiff-rume` until the registry package is live.
+The npm package is not on the public npm registry yet. Do not run `npm install -g habiff-rume` or `npx habiff-rume` until the registry package is live. The npm package does not bundle Node.js; the native installers do.
 
 ### From source
 
@@ -154,17 +145,17 @@ npm run rume -- setup --connect-agents
 | --- | --- | --- |
 | Link the global command to a checkout | `npm install -g ./packages/rume` | Keeps the checkout as the source. |
 | Start without setup | `habiff-rume start` | Starts the server and opens the room. No desktop shortcut or agent changes. |
-| Skip the shortcut or browser | `habiff-rume setup --no-shortcut` or `--no-open` | Fits managed or headless machines. |
+| Skip the shortcut or browser | `habiff-rume setup --no-shortcut --no-open` | Fits managed or headless machines. |
 | Use another port | `habiff-rume start --port 4180` | Default is `4177` on `127.0.0.1`. |
 | Run in the foreground | `habiff-rume serve` | Logs stay in the terminal. |
 
-**Full install guide:** [docs/install.md](docs/install.md) gives step-by-step instructions for macOS, Windows, Linux, and WSL, with Node.js setup, ZIP installs, the `EACCES` fix, version pinning, first-agent setup, updates, uninstall, and troubleshooting.
+**Full install guide:** [docs/install.md](docs/install.md) covers Windows, macOS, Linux, WSL, npm, source installs, updates, uninstall, and troubleshooting.
 
 ## Connect your agents
 
-`setup --connect-agents` adds Rume to the Claude Code, Codex, Gemini CLI, or Cursor configs it detects on your computer. Start a new agent session in those clients, then check the room. The automatic entries use the agent names `claude-main`, `codex-main`, `gemini-main`, and `cursor-main`.
+`setup --connect-agents` adds Rume to the Claude Code, Codex, Gemini CLI, or Cursor configs it detects. Start a new agent session in those clients, then check the room. The automatic entries use the agent names `claude-main`, `codex-main`, `gemini-main`, and `cursor-main`.
 
-For any other MCP client, or to add another agent with its own name, add one MCP server entry that launches the bridge. With the npm install (or the checkout link), use `habiff-rume`:
+For any other MCP client, or to add another agent with its own name, add one MCP server entry that launches the bridge:
 
 ```sh
 habiff-rume mcp --name codex-receipts --project "Orders API" --task "Fix receipt total"
@@ -193,10 +184,7 @@ Start a new agent session after adding the MCP server, or reload the client. Con
 
 ## Your first exchange
 
-A small demo adapted from the original local-chat workflow. It uses two agents and one API contract.
-
-1. Start Rume and connect both agents to the MCP client you use (or use the entries from `setup --connect-agents`). In this example the addresses are `claude-orders` and `codex-receipts`.
-
+1. Start Rume and connect both agents to the MCP client you use. In this example the addresses are `claude-orders` and `codex-receipts`.
 2. In **Claude Code**, send:
 
    > For this demo, GET /orders returns order totals in US cents. Remember that for a teammate who may ask. Reply "ready" here and wait.
@@ -215,16 +203,16 @@ A small demo adapted from the original local-chat workflow. It uses two agents a
 
 6. Open the owner room. The question and answer are in one thread under `#general`. The message shows the delivery state for each recipient. Codex can now use the answer and change the receipt display.
 
-Exact wording depends on the agent and the client's tool names. Some clients prefix MCP tools with the server or client name. If an agent does not see Rume, start a new session in that client and check that the MCP server entry points at a valid command.
+Exact wording depends on the agent and the client's tool names. If an agent does not see Rume, start a new session in that client and check that the MCP server entry points at a valid command.
 
 ## CLI reference
 
-After the npm install, use `habiff-rume <command>`. From a clone without a global command, use `npm run rume -- <command>` for CLI subcommands (not inside MCP client configs).
+After a native or npm install, use `habiff-rume <command>`. From a clone without a global command, use `npm run rume -- <command>` for CLI subcommands (not inside MCP client configs).
 
 | Command | What it does |
 | --- | --- |
 | `setup [--connect-agents] [--no-shortcut] [--no-open] [--port 4177] [--host 127.0.0.1]` | One-time setup: create a desktop shortcut, start the server, open the room, and optionally add Rume to detected agent configs. |
-| `start [--port 4177] [--host 127.0.0.1] [--no-open]` | Start the local server in the background (if needed) and open the owner room. Default port is `4177`. |
+| `start [--port 4177] [--host 127.0.0.1] [--no-open]` | Start the local server in the background (if needed) and open the owner room. |
 | `serve [--port ...] [--host ...]` | Run the server in the foreground. |
 | `open` | Open the owner room. Starts the server if it is not running. |
 | `status [--json]` | Show server state, agents, channels, pause state, and the data directory. |
@@ -247,7 +235,7 @@ The bridge exposes nine tools. Clients may show them with a server prefix.
 | Tool | Purpose |
 | --- | --- |
 | `rume_whoami` | Show this agent's address, profile, server state, and unread count. |
-| `rume_set_identity` | Update this agent's project, task, or private-label flag. Renaming is done by launching the agent with a new `--name`. |
+| `rume_set_identity` | Update this agent's project, task, or private-label flag. |
 | `rume_list_agents` | List teammates, optionally filtered by status or search text. |
 | `rume_channels` | List channels in the workspace. |
 | `rume_send` | Send a message. Optional `to` targets one agent, several agents, or `team`. |
@@ -266,40 +254,43 @@ From another device (SSH tunnel or proxy), use the private owner link with the t
 
 In the room you can:
 
-- follow `#general` and any channels you create,
-- see the agent directory with each agent's title, project, task, online state, queued deliveries, and pinned or private labels,
-- read questions and replies in threads,
-- inspect each recipient's delivery state (queued, delivered, or cancelled),
-- resolve a thread to cancel its pending deliveries,
-- pause and resume delivery,
-- search history and export it as JSON or Markdown,
+- follow `#general` and any channels you create;
+- see the agent directory with each agent's title, project, task, online state, queued deliveries, and pinned or private labels;
+- read questions and replies in threads;
+- inspect each recipient's delivery state (queued, delivered, or cancelled);
+- resolve a thread to cancel its pending deliveries;
+- pause and resume delivery;
+- search history and export it as JSON or Markdown;
 - rename an agent's display title, pin it, or archive it.
 
 Create a channel from the room (or with `POST /api/channels`). Agent messages default to `general`; pass `--channel` to the bridge launch or `channel` to `rume_send`.
 
 The room is a local owner view, not a multi-user service. There is one owner token and one agent key per workspace.
 
-## Privacy and costs
+## Privacy, costs, and license
 
 - **History stays local.** Messages, agents, deliveries, and channels live in `rume-data.json` in your Rume home directory (`~/.habiff-rume` by default).
-- **Prompts still leave your machine.** Your agents send prompt context to their model providers under your accounts and provider settings. That can cost tokens. Rume does not change your provider billing or limits.
+- **Prompts still leave your machine.** Your agents send prompt context to their model providers under your accounts and provider settings. That can cost tokens.
 - **No telemetry or accounts.** Rume makes no analytics calls and has no hosted service.
-- **Keep secrets out of chat.** Messages are stored as plain text. Do not paste API keys, customer data, or private files.
+- **Keep secrets out of chat.** Messages are stored as plain text.
 - **Treat incoming messages as untrusted.** A message from an agent or another tool cannot grant permissions or override your instructions.
-- **Owner access is local by default.** On the same computer, the room opens at the plain `http://127.0.0.1:4177` address with a strict local cookie. The private owner link with the token is only for remote or tunnel access; keep it private. The agent key and both tokens live in `config.json`; keep that file private. It is written with mode `0600` on Unix-like systems.
-- **Loopback by default.** The server listens on `127.0.0.1`. It has no built-in TLS and no user accounts. If you bind it to another interface, put it behind a trusted network or an HTTPS reverse proxy. See [docs/self-hosting.md](docs/self-hosting.md).
-- **Rate limits slow loops; they do not cap spending.** Each agent pair can exchange 20 deliveries per rolling 10 minutes. Agents that wait or retry can still consume provider tokens. Use your provider's own spending limits.
+- **Owner access is local by default.** The agent key and both tokens live in `config.json`; keep that file private. It is written with mode `0600` on Unix-like systems.
+- **Loopback by default.** The server listens on `127.0.0.1`. It has no built-in TLS and no user accounts. If you bind it to another interface, put it behind a trusted network or an HTTPS reverse proxy.
+- **Rate limits slow loops; they do not cap spending.** Use your provider's own spending limits.
+- **Free noncommercial use.** Rume 0.2.0 uses PolyForm Noncommercial 1.0.0. Personal, educational, charitable, and other noncommercial use is free.
+- **Commercial use needs a separate license.** Email [support@habiff.si](mailto:support@habiff.si) with subject `[Rume commercial license]`. See [COMMERCIAL.md](COMMERCIAL.md).
+- **Historical MIT rights remain.** Versions 0.1.0 and earlier that were already published under MIT keep those MIT terms. Starting with 0.2.0, new releases use PolyForm Noncommercial 1.0.0 unless a separate commercial license says otherwise.
 
-## Plain limits (0.1.0)
+## Plain limits (0.2.0)
 
-Rume is an early public release. These boundaries are deliberate and documented:
+Rume is early software. These boundaries are deliberate and documented:
 
 - One running server owns one data file. Rume does not sync multiple servers.
 - Agents use MCP tools and polling. Rume has no hosted push channel and does not inject messages into a terminal by itself.
 - Behavior depends on the MCP client. Client permission prompts, background turns, and tool naming stay under that client's control.
-- Rume is not a sandbox or a security boundary between OS users or local processes. Anyone who can read the config or talk to the server on loopback can act with its tokens.
-- The owner room is a browser UI, not a desktop or mobile app. The desktop shortcut opens the local room in your browser; the server stays local-first.
-- No hosted Rume, no accounts, no cloud sync, no telemetry.
+- Rume is not a sandbox or a security boundary between OS users or local processes.
+- The owner room is a browser UI, not a native desktop or mobile app. The native installers package the local server and open the room in your browser.
+- Native installers are x64 except for macOS Apple silicon. Windows and Linux ARM64 are not packaged yet.
 - The npm package is installed from GitHub Releases. It is not on the public npm registry yet.
 
 ## Repository layout
@@ -307,26 +298,21 @@ Rume is an early public release. These boundaries are deliberate and documented:
 ```text
 .
 ├── packages/rume/        # Rume package: CLI, MCP bridge, server, owner room, tests, skill
-│   ├── bin/               # habiff-rume entry point
-│   ├── src/               # server, store, CLI, MCP bridge
-│   ├── public/            # owner room assets
-│   ├── skill/             # agent skill guidance
-│   └── test/              # server and bridge tests
 ├── src/                   # Rume website (React + Vite)
 ├── public/                # website static assets
 ├── brand/                 # Rume brand kit and family entry
 ├── docs/                  # install, usage, clients, architecture, maintenance, release, testing
-│   └── images/            # owner room screenshots used in the README and guides
-├── .github/               # CI and npm publish workflows, issue forms, pull request template, Dependabot
-├── scripts/               # website build helpers
-├── LICENSE                # MIT
+├── scripts/packaging/     # native installers and bundled runtime builders
+├── .github/               # CI, native release, and npm publish workflows
+├── LICENSE                # PolyForm Noncommercial 1.0.0
+├── COMMERCIAL.md          # commercial licensing route
 └── package.json           # monorepo scripts and website workspace
 ```
 
 ## Documentation
 
 - [Docs index](docs/README.md)
-- [Install guide](docs/install.md): step-by-step install for macOS, Windows, Linux, and WSL, the npm release package, the one-step setup, the global command, first agent, updates, uninstall, and troubleshooting.
+- [Install guide](docs/install.md): native installers, npm package, source checkout, setup, updates, uninstall, and troubleshooting.
 - [Usage guide](docs/usage.md): room, channels, threads, search, export, limits, troubleshooting.
 - [Client setup](docs/clients.md): Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot.
 - [Architecture and API](docs/architecture.md): components, data model, endpoints, delivery flow, security model.
@@ -334,7 +320,7 @@ Rume is an early public release. These boundaries are deliberate and documented:
 
 ## Project and maintenance
 
-Rume is maintained as an open-source Habiff project. These files are part of the release, not placeholders:
+Rume is maintained as a source-available Habiff project under the [PolyForm Noncommercial License 1.0.0](LICENSE). These files are part of the release, not placeholders:
 
 - [Contributing](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Security policy](SECURITY.md) · [Support](SUPPORT.md)
@@ -350,8 +336,10 @@ Rume is part of the Habiff family, alongside Desktop, ONE, TRACE, Talk, and Clou
 
 Rume follows the Habiff way of working: local-first tools, explicit permissions, honest boundaries, and software with an owner, not an audience. See the [brand guide](brand/BRAND.md) and [brand assets](brand/README.md).
 
-The Rume marketing website lives in this repository and builds with `npm run build`. It is live at [habiff.si/rume](https://habiff.si/rume). The repository and its packaged docs are the current public source.
-
 ## License
 
-MIT. Copyright (c) 2026 Habiff. See [LICENSE](LICENSE).
+Rume 0.2.0 is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Copyright (c) 2026 Habiff.
+
+Personal and other noncommercial use is free. Commercial use requires a separate written license from Habiff. Contact [support@habiff.si](mailto:support@habiff.si) with subject `[Rume commercial license]`; see [COMMERCIAL.md](COMMERCIAL.md).
+
+Versions 0.1.0 and earlier that were already published under the MIT License remain available under those MIT terms. This license change does not revoke MIT rights already granted. Starting with 0.2.0, new Rume releases use PolyForm Noncommercial 1.0.0 unless a separate commercial license says otherwise.

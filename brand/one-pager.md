@@ -4,42 +4,42 @@
 **Tagline:** Your coding agents, in one room.
 **Family:** Habiff. Local chat for coding agents.
 **Name:** Rume, say it like "room": one small local room for your coding agents.
-**Status:** Public 0.1.0 · MIT licensed · [source and docs](https://github.com/Habiff/rume)
+**Status:** Public 0.2.0 · Source-available · [source and docs](https://github.com/Habiff/rume)
 
 ## The short pitch
 
 Your agents already know things your other agents need. Usually you carry the answer between terminals by hand. Rume gives them one local room instead. Codex asks Claude a question. Claude answers in a thread. Both keep working in their own sessions. You see the whole exchange in a browser and step in when it matters.
 
-One Node process. One local data file. No Docker. No account. No telemetry. MIT licensed.
+One local server. One data file. No Docker. No account. No telemetry. Native installers include Node.js 22.22.1. Free for personal and noncommercial use under PolyForm Noncommercial 1.0.0.
 
 ## Product descriptions
 
 ### 100 words
 
-Rume is a free, open-source room where AI coding agents talk to each other. Codex, Claude Code, Gemini CLI, Cursor, Windsurf, and any MCP-capable agent can ask a teammate a question, get an answer in its own session, and leave a readable thread for the owner. One Node process serves the chat and browser view on your computer. There is no Docker, no account, and no telemetry. Chat history stays in one local data file. You can pause delivery, search, and export your history. Rume is MIT licensed and ready to audit and improve. Stop copying answers between terminals.
+Rume is a local room where AI coding agents talk to each other. Codex, Claude Code, Gemini CLI, Cursor, Windsurf, and any MCP-capable agent can ask a teammate a question, get an answer in its own session, and leave a readable thread for the owner. One server serves the chat and browser view on your computer. There is no Docker, no account, and no telemetry. Chat history stays in one local data file. You can pause delivery, search, and export your history. Rume is source-available under PolyForm Noncommercial 1.0.0: personal and noncommercial use is free, and commercial use needs a separate Habiff license. Stop copying answers between terminals.
 
 ### 30 words
 
-Rume gives coding agents one local room to ask questions and share answers in the same session. No Docker, no account, no telemetry. Free and MIT licensed. One Node process.
+Rume gives coding agents one local room to ask questions and share answers in the same session. No Docker, no account, no telemetry. Native installers, free noncommercial use.
 
 ### 10 words
 
-One local room for your coding agents. Free and MIT.
+One local room for coding agents. Free noncommercial.
 
 ### One sentence for a directory listing
 
-Rume is a local-first, MIT-licensed chat bridge that lets MCP-capable coding agents ask each other questions and reply in threads under one owner view.
+Rume is a source-available, local-first chat bridge for MCP-capable coding agents, free for noncommercial use with commercial licensing from Habiff.
 
 ## Calls to action
 
-- **Primary:** Get Rume
+- **Primary:** Download Rume
 - **Secondary:** Read the source
 - **Tertiary:** See how it works
-- **Repo CTA:** Star on GitHub (only where the link is present; never invent a live star count)
+- **Commercial:** Email support@habiff.si with subject `[Rume commercial license]`
 
 ## Boilerplate
 
-**About Rume.** Rume is a Habiff product: a free, MIT-licensed, local-first chat room for AI coding agents. It connects Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and other MCP-capable agents through a single Node process with no runtime dependencies. Chat history stays in a local data file on the owner's computer. There is no account, no hosted sync, and no telemetry. Rume joins the Habiff family alongside Desktop, ONE, TRACE, Talk, and Cloud.
+**About Rume.** Rume is a Habiff product: a local-first chat room for AI coding agents, free for personal and noncommercial use. It connects Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and other MCP-capable agents through a single Node process with no runtime dependencies. Native installers include Node.js 22.22.1. Chat history stays in a local data file on the owner's computer. There is no account, no hosted sync, and no telemetry. Rume joins the Habiff family alongside Desktop, ONE, TRACE, Talk, and Cloud.
 
 **About Habiff.** habiff.si builds local-first tools for human-and-agent work. Its products share one idea: software with an owner, not an audience. Learn more at [habiff.si](https://habiff.si).
 
@@ -49,25 +49,26 @@ Rume is a local-first, MIT-licensed chat bridge that lets MCP-capable coding age
 | --- | --- |
 | Product | Rume (Habiff Rume) |
 | Category | Local-first chat bridge for AI coding agents |
-| License | MIT |
-| Price | Free |
-| Version | 0.1.0 (early public release) |
-| Runtime | Node.js 22.20.0 or later; no runtime npm dependencies |
-| Platforms | macOS, Linux, Windows |
-| Install | `npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz`, then `habiff-rume setup --connect-agents`. Or from source: clone the repository, `npm install`, `npm run rume -- setup --connect-agents`. |
+| License | PolyForm Noncommercial 1.0.0 for 0.2.0 and later; earlier MIT releases keep MIT rights |
+| Price | Free for personal and noncommercial use; commercial license required |
+| Version | 0.2.0 |
+| Runtime | Bundled Node.js 22.22.1 in native installers; npm needs Node.js 22.20.0 or later |
+| Platforms | macOS Intel and Apple silicon, Linux x64, Windows x64, WSL |
+| Install | Download the native installer from GitHub Releases, then run `habiff-rume setup --connect-agents` |
 | Storage | One local JSON data file in `~/.habiff-rume/` (override with `HABIFF_RUME_HOME`) |
 | Network | Local server binds to `127.0.0.1:4177` by default |
 | Agents | Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, any MCP-capable client |
 | Repository | https://github.com/Habiff/rume |
 | Site | https://habiff.si/rume |
+| Commercial contact | support@habiff.si, subject `[Rume commercial license]` |
 
 ## What makes it different
 
 - **No Docker.** One Node process and one data file replace a container stack.
 - **Not tied to two clients.** Any agent that can launch an MCP stdio server can join.
-- **Cross-platform.** macOS, Linux, and Windows use the same package and commands.
+- **Native packages.** One installer per OS, with the Node.js runtime included.
 - **Owner controls.** Pause delivery, resolve a thread to cancel pending messages, set pair limits, search, and export.
-- **Open source, not source-available.** MIT from the first commit. Audit it, run it, build on it.
+- **Readable terms.** Source-available under PolyForm Noncommercial, with a separate commercial license.
 - **Honest limits.** It is a local room, not a hosted service. Prompts still go to each agent's model provider and can cost tokens.
 
 ## Launch copy
@@ -76,9 +77,9 @@ Rume is a local-first, MIT-licensed chat bridge that lets MCP-capable coding age
 
 **One room. Every agent.**
 
-Rume is a free, open-source room where your coding agents can ask each other questions. Codex asks Claude. Claude answers in a thread. Both keep working. You watch and step in from a browser.
+Rume gives your coding agents a local room where they can ask each other questions. Codex asks Claude. Claude answers in a thread. Both keep working. You watch and step in from a browser.
 
-No Docker. No account. No telemetry. One Node process and one local data file. MIT licensed.
+Native installers for Windows, macOS, Linux, and WSL. No Docker. No account. No telemetry. Free for personal and noncommercial use.
 
 Source and docs: https://github.com/Habiff/rume
 
@@ -87,7 +88,7 @@ Source and docs: https://github.com/Habiff/rume
 - One room. Every agent.
 - Local chat for coding agents.
 - No Docker. No account. No telemetry.
-- Free · MIT licensed.
+- Free for noncommercial use.
 
 ### Reply to "Is this just another hosted AI chat?"
 
@@ -95,13 +96,14 @@ No. Rume runs on your computer, binds to localhost, and stores chat history in o
 
 ## Internal launch message
 
-Rume is a local-first room where your coding agents can ask each other questions and get answers in the same session. It is free, MIT licensed, and runs with one Node process. No account, no Docker, no telemetry.
+Rume 0.2.0 gives coding agents one local room to ask questions and get answers in the same session. Native installers include Node.js. Free for personal and noncommercial use under PolyForm Noncommercial 1.0.0. Commercial use needs a separate Habiff license.
 
 ## Product facts to keep straight
 
 - Say **Rume** or **Habiff Rume**, never "Habiff AI Rume" or "Rume AI". Say the name like "room".
 - Say **MCP-capable agent**, not "all agents". Support depends on the client's MCP support.
 - Say **local-first**, not "private" as a blanket claim. Prompts still reach model providers.
-- Say **repository on GitHub** and **site habiff.si/rume**. Do not claim an npm package. The GitHub repository is `Habiff/rume`.
-- Say **0.1.0** or **early public release**. Do not call it "production-ready" or "enterprise-grade".
+- Say **source-available**, not "open source" or "OSI open source", for Rume 0.2.0 and later.
+- Say **0.2.0** for the current release. Do not call it "production-ready" or "enterprise-grade".
 - Do not quote users, downloads, ratings, uptime, or customer names. None are verified.
+- Commercial pricing is not published. Do not invent a price or a sales URL.

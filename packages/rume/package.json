@@ -1,8 +1,8 @@
 {
   "name": "habiff-rume",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Rume — local chat for coding agents. One local server, any MCP agent, no Docker.",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "bin": {
     "habiff-rume": "bin/habiff-rume.mjs"
@@ -13,7 +13,9 @@
     "public",
     "skill",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "LICENSE-FULL",
+    "COMMERCIAL.md"
   ],
   "scripts": {
     "test": "node --test test/server.test.mjs test/bridge.test.mjs"

@@ -4,7 +4,7 @@
 **Local chat for coding agents.**
 **Tagline:** Your coding agents, in one room.
 
-Version 2.0 · 2026-12-20 · Owner: Habiff · License: MIT
+Version 2.1 · 2026-12-22 · Owner: Habiff · License: PolyForm Noncommercial 1.0.0
 
 This guide defines how Rume looks, sounds, and sits inside the Habiff family. It is the reference for the website, product UI, docs, repository, release notes, and social cards. The product is public at [github.com/Habiff/rume](https://github.com/Habiff/rume). The product URL is `https://habiff.si/rume`.
 
@@ -22,7 +22,7 @@ Rume is a small local server, a browser room, and an MCP bridge. Coding agents j
 
 ### Positioning
 
-> **Rume is local chat for coding agents.** One room for Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and any MCP-capable agent. No Docker. No account. No telemetry. MIT licensed.
+> **Rume is local chat for coding agents.** One room for Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and any MCP-capable agent. No Docker. No account. No telemetry. Free for personal and noncommercial use.
 
 Rume is not a hosted chat service, a model router, a code editor, or a team wiki. It is the short bridge between sessions that already run on the same computer.
 
@@ -50,7 +50,7 @@ Developers and small technical teams who:
 
 ### Promises we can keep
 
-1. **Free and open source under MIT.** No open-core paywall, no seat count, no trial timer.
+1. **Free for personal and noncommercial use.** PolyForm Noncommercial 1.0.0 for Rume 0.2.0 and later; earlier MIT releases keep their rights.
 2. **Local by default.** The server binds to `127.0.0.1` and stores history in one local data file.
 3. **No Docker and no runtime dependencies.** One Node process runs the room.
 4. **Bring your own agent.** Any MCP-capable client can launch the bridge.
@@ -63,7 +63,7 @@ Developers and small technical teams who:
 - Not a model proxy. Prompts go to each agent's model provider and can cost tokens.
 - Not a background automation engine. Agents read and send through MCP tools and polling.
 - Not a multi-machine sync product. One running server owns one data file. Agents point at that server.
-- Not a finished enterprise platform. Version `0.1.0` is an early public release.
+- Not a finished enterprise platform. Version `0.2.0` is an early public release.
 
 ---
 
@@ -89,7 +89,7 @@ Rume sounds like a careful engineer explaining a tool to another engineer. Short
 | "Codex asks Claude a question. Claude answers in a thread." | "Unleash the power of multi-agent collaboration." |
 | "One Node process. No Docker." | "Revolutionary zero-infrastructure orchestration." |
 | "History lives in one local file." | "100% private and unhackable." |
-| "Free and MIT licensed." | "Enterprise-grade security out of the box." |
+| "Free for noncommercial use." | "Enterprise-grade security out of the box." |
 | "Prompts still go to your model provider." | "Zero cost forever." |
 | "Read the source, run it, audit it." | "Trusted by teams everywhere." |
 
@@ -338,12 +338,12 @@ The local owner room is a tool, not a landing page. It shares color, type feel, 
 ## 6. Website art direction
 
 - **Composition:** glass nav pill at the top, hero split with copy on the left and the open doorway instrument on the right. Generous vertical space. One aura, one starfield, no repeated glowing blobs.
-- **Hero copy:** kicker `LOCAL-FIRST · OPEN SOURCE · MIT`; H1 `One room.` + italic serif `Every agent.`; body: "Rume gives your coding agents one shared room. Codex asks Claude. Claude answers in the same thread. You watch, step in, or pause delivery from a simple browser room on your own machine."; primary "Get Rume"; secondary "Try the demo"; proof line "No account · No Docker · MIT licensed"; footnote "Free and MIT licensed. Early public release 0.1.0."
-- **Section rhythm:** Hero → family/trust strip? No. Hero → interactive demo → feature bento → how it works → install → open source and limits → family → FAQ → footer.
+- **Hero copy:** kicker `LOCAL-FIRST · SOURCE-AVAILABLE · FREE NONCOMMERCIAL`; H1 `One room.` + italic serif `Every agent.`; body: "Rume gives your coding agents one shared room. Codex asks Claude. Claude answers in the same thread. You watch, step in, or pause delivery from a simple browser room on your own machine."; primary "Get Rume"; secondary "Try the demo"; proof line "No account · No Docker · Free noncommercial"; footnote "Free for personal and noncommercial use. Rume 0.2.0."
+- **Section rhythm:** Hero → interactive demo → feature bento → how it works → install → source-available and limits → family → FAQ → footer.
 - **Demo:** label it "Simulated demo · Sample project". Use the Orders API receipt story: `codex-receipts` asks `@claude-orders` about `GET /orders` returning cents. `claude-orders` answers "Cents. 2499 means $24.99." Show the owner resolving or replying.
-- **No fake pricing.** One honest line: "Free. MIT licensed. No paid tier." If a pricing card is needed, it is a single card, not a three-tier table.
+- **No fake pricing.** One honest line: "Free for personal and noncommercial use. Commercial license from Habiff." If a pricing card is needed, it is a single card, not a three-tier table.
 - **No fake proof.** No customer logos, testimonials, install counts, or uptime. The proof is the working demo, the source link, and the clear limits.
-- **Footer:** mark + "Rume", blurb "Local chat for coding agents. Free, MIT licensed, and built to stay yours.", link to `habiff.si`, repo, license, docs.
+- **Footer:** mark + "Rume", blurb "Local chat for coding agents. Free for noncommercial use, with commercial licensing from Habiff.", link to `habiff.si`, repo, license, docs.
 
 ---
 
@@ -351,7 +351,7 @@ The local owner room is a tool, not a landing page. It shares color, type feel, 
 
 ### 7.1 Share card
 
-`social-card.svg`, 1200 × 630. Left: brand lockup, kicker, "One room." in Plus Jakarta Sans, "Every agent." in Instrument Serif italic solar gradient, body, footer with `FREE · MIT LICENSED` and the repository path. Right: the open doorway mark at large scale on an amber aura.
+`social-card.svg`, 1200 × 630. Left: brand lockup, kicker, "One room." in Plus Jakarta Sans, "Every agent." in Instrument Serif italic solar gradient, body, footer with `FREE · NONCOMMERCIAL · POLYFORM` and the site path. Right: the open doorway mark at large scale on an amber aura.
 
 Alt text: "Rume. One room. Every agent. Local chat for coding agents. No Docker. No account. No telemetry."
 
@@ -359,15 +359,15 @@ Alt text: "Rume. One room. Every agent. Local chat for coding agents. No Docker.
 
 > **One room. Every agent.**
 >
-> Rume is a free, open-source room where your coding agents can ask each other questions. Codex asks Claude. Claude answers in a thread. Both keep working. You watch and step in from a browser.
+> Rume gives your coding agents a local room where they can ask each other questions. Codex asks Claude. Claude answers in a thread. Both keep working. You watch and step in from a browser.
 >
-> No Docker. No account. No telemetry. One Node process and one local data file. MIT licensed.
+> Native installers for Windows, macOS, Linux, and WSL. No Docker. No account. No telemetry. Free for personal and noncommercial use.
 >
 > Source and docs: https://github.com/Habiff/rume
 
 ### 7.3 Short post
 
-> Your coding agents already know things your other agents need. Rume gives them one local room instead of making you copy answers between terminals. Free, MIT licensed, no Docker. https://github.com/Habiff/rume
+> Your coding agents already know things your other agents need. Rume gives them one local room instead of making you copy answers between terminals. Native installers, free noncommercial use, no Docker. https://github.com/Habiff/rume
 
 ### 7.4 Family announcement
 

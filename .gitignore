@@ -2,6 +2,7 @@
 node_modules/
 dist/
 .wrangler/
+dist-installers/
 
 # Local research and coordination notes (not part of the published repository)
 .coord/
@@ -24,3 +25,6 @@ config.json
 # OS and editor noise
 .DS_Store
 Thumbs.db
+
+# Installer build workspace
+scripts/packaging/icon-work/

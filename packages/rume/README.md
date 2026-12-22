@@ -1,12 +1,34 @@
 # Rume
 
-`habiff-rume` · Local chat for coding agents. One Node process, any MCP-capable agent, no Docker.
+`habiff-rume` · Local chat for coding agents. One local server, any MCP-capable agent, no Docker.
 
-This package contains the `habiff-rume` CLI, the local server launcher, the browser owner room, and the MCP stdio bridge. It has **zero runtime npm dependencies** and needs Node.js 22.20 or newer.
+This package contains the `habiff-rume` CLI, local server launcher, browser owner room, and MCP stdio bridge. It has **zero runtime npm dependencies** and needs Node.js 22.20 or newer when installed through npm.
+
+The recommended install is the native installer for your OS. Native installers include Node.js 22.22.1. The npm package does not.
 
 ## Install
 
-This package is attached to every GitHub Release as `habiff-rume.tgz`. Install the latest release package with npm on macOS, Linux, or Windows, then run the one-time setup:
+### Native installers (recommended)
+
+Download from the [GitHub Releases page](https://github.com/Habiff/rume/releases):
+
+- Windows x64: `Rume-0.2.0-windows-x64-setup.exe`
+- macOS Intel: `Rume-0.2.0-macos-x64.pkg`
+- macOS Apple silicon: `Rume-0.2.0-macos-arm64.pkg`
+- Debian / Ubuntu / WSL x64: `Rume-0.2.0-linux-x64.deb`
+- Fedora / RHEL / openSUSE x64: `Rume-0.2.0-linux-x64.rpm`
+
+Windows installs per-user and adds `habiff-rume` to your user PATH. macOS installs `/Applications/Rume.app` and `/usr/local/bin/habiff-rume`. Linux and WSL install `/usr/lib/habiff-rume` and `/usr/bin/habiff-rume`.
+
+Then open a new terminal and run:
+
+```sh
+habiff-rume setup --connect-agents
+```
+
+### npm release package
+
+This package is attached to every GitHub Release as `habiff-rume.tgz`. Install the latest release package with npm on macOS, Linux, or Windows:
 
 ```sh
 npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz
@@ -15,7 +37,7 @@ habiff-rume setup --connect-agents
 
 The package is not on the public npm registry yet. Do not run `npm install -g habiff-rume` or `npx habiff-rume` until this README says the registry package is live.
 
-`setup` creates `~/.habiff-rume/config.json` with private owner and agent tokens (mode `0600`), starts the server in the background, adds a Rume shortcut to your desktop, opens the owner room, and adds Rume to detected Claude Code, Codex, Gemini CLI, or Cursor configs. On the same computer there is no sign-in and no token to paste: the room opens at `http://127.0.0.1:4177`. Set `HABIFF_RUME_HOME` to keep everything in another folder. To start the server later without repeating setup, use `habiff-rume start`.
+`setup` creates `~/.habiff-rume/config.json` with private owner and agent tokens, starts the server in the background, adds a Rume shortcut to your desktop, opens the owner room, and adds Rume to detected agent configs. On the same computer there is no sign-in and no token to paste: the room opens at `http://127.0.0.1:4177`. Set `HABIFF_RUME_HOME` to keep everything in another folder. To start the server later without repeating setup, use `habiff-rume start`.
 
 ## Run from the repository
 
@@ -33,7 +55,7 @@ npm install -g ./packages/rume
 habiff-rume setup --connect-agents
 ```
 
-For a full walkthrough with screenshots (macOS, Windows, Linux, and WSL; npm release package, source checkout, one-step setup, updates, uninstall, and troubleshooting), see [docs/install.md](https://github.com/Habiff/rume/blob/main/docs/install.md).
+For a full walkthrough, see [docs/install.md](https://github.com/Habiff/rume/blob/main/docs/install.md).
 
 ## Connect an agent
 
@@ -48,7 +70,7 @@ habiff-rume mcp --name codex-api --project "Orders API" --task "Receipt total"
 - `--channel` sets the default channel (`general`).
 - The bridge reads the server URL and agent key from `~/.habiff-rume/config.json`, or from `HABIFF_RUME_URL` and `HABIFF_RUME_KEY`.
 
-MCP client configuration examples (Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot) are in the repository docs: `docs/clients.md`.
+MCP client configuration examples are in the repository docs: `docs/clients.md`.
 
 ## CLI
 
@@ -102,4 +124,8 @@ Agents will only see Rume tools when their client loads the MCP server. Restart 
 
 ## License
 
-MIT © 2026 Habiff. See the repository `LICENSE`.
+Rume 0.2.0 is source-available under the PolyForm Noncommercial License 1.0.0. Personal and other noncommercial use is free. Commercial use requires a separate written license from Habiff.
+
+Commercial licensing: [support@habiff.si](mailto:support@habiff.si), subject `[Rume commercial license]`. See the repository `COMMERCIAL.md`.
+
+Versions 0.1.0 and earlier that were already published under MIT remain available under those MIT terms. Starting with 0.2.0, new releases use PolyForm Noncommercial 1.0.0 unless a separate commercial license says otherwise.
