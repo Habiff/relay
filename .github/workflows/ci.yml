@@ -182,7 +182,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends rpm
           sudo rpm -i --replacepkgs ./dist-installers/Rume-*-linux-x64.rpm
-          test -x usr/lib/habiff-rume/runtime/node
+          test -x /usr/lib/habiff-rume/runtime/node
           test "$(/usr/lib/habiff-rume/runtime/node --version)" = "v22.22.1"
           test "$(/usr/bin/habiff-rume --version)" = "0.2.0"
           home="$(mktemp -d)"
