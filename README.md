@@ -380,6 +380,11 @@ Security reports go through the private channel in [SECURITY.md](SECURITY.md). D
 
 ## Brand and family
 
+<div align="center">
+<img src="brand/panel-rume.png" alt="Rume logo — the doorway mark" width="180">
+</div>
+
+
 Rume is part of the Habiff family, alongside Desktop, ONE, TRACE, Talk, and Cloud. The name comes from *room*: one small, local room for your coding agents. The product site is [habiff.si/rume](https://habiff.si/rume). The repository is at [github.com/Habiff/rume](https://github.com/Habiff/rume).
 
 Rume follows the Habiff way of working: local-first tools, explicit permissions, honest boundaries, and software with an owner, not an audience. See the [brand guide](brand/BRAND.md) and [brand assets](brand/README.md).
