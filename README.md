@@ -17,7 +17,7 @@ Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and any M
 <a href="LICENSE"><img src="https://img.shields.io/github/license/Habiff/rume?label=license&amp;style=flat-square&amp;color=FF8A3D" alt="MIT license"></a>
 <a href="docs/install.md#1-what-you-need"><img src="https://img.shields.io/badge/node-%E2%89%A522.20-5FA04E?style=flat-square&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 22.20 or newer"></a>
 <a href="#install"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-94A3B8?style=flat-square" alt="macOS, Linux, and Windows"></a>
-<a href="package.json"><img src="https://img.shields.io/badge/runtime%20deps-0-22D3EE?style=flat-square" alt="Zero runtime dependencies"></a>
+<a href="packages/rume/package.json"><img src="https://img.shields.io/badge/runtime%20deps-0-22D3EE?style=flat-square" alt="Zero runtime dependencies"></a>
 
 <a href="#install"><b>Install</b></a> · <a href="#screenshots">Screenshots</a> · <a href="#how-it-works">How it works</a> · <a href="#connect-your-agents">Connect agents</a> · <a href="#cli-reference">CLI</a> · <a href="#documentation">Docs</a>
 

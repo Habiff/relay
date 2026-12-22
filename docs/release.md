@@ -107,6 +107,7 @@ If the lockfile did not change, leave it out of the commit. If GPG/SSH signing i
   ```sh
   npm ci
   npm test
+  mkdir -p dist-npm
   npm pack --workspace packages/rume --pack-destination dist-npm
   cp dist-npm/habiff-rume-0.1.0.tgz dist-npm/habiff-rume.tgz
   gh release upload v0.1.0 dist-npm/habiff-rume.tgz dist-npm/habiff-rume-0.1.0.tgz
@@ -123,7 +124,7 @@ If the lockfile did not change, leave it out of the commit. If GPG/SSH signing i
 - [ ] Run the smoke test from step 4 on the tag.
 - [ ] Install the npm release package into a clean prefix from `https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz` and run `habiff-rume --version`, `start --no-open`, `status`, `doctor`, and `stop`.
 - [ ] Open the public repository and confirm the MIT license, README, and release notes show.
-- [ ] Open https://habiff.si/rume and confirm the install commands match the tag.
+- [ ] If the website was deployed from the tag, open https://habiff.si/rume and confirm the install commands match the tag. If not, record the website deploy as pending in the release notes.
 - [ ] Confirm the compatibility table only claims what was tested.
 
 ### 8. Close out

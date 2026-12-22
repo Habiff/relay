@@ -15,7 +15,7 @@ habiff-rume setup --connect-agents
 
 The package is not on the public npm registry yet. Do not run `npm install -g habiff-rume` or `npx habiff-rume` until this README says the registry package is live.
 
-`setup` creates `~/.habiff-rume/config.json` with private owner and agent tokens (mode `0600`), starts the server in the background, adds a Rume shortcut to your desktop, opens the owner room, and adds Rume to detected Claude Code, Codex, Gemini CLI, or Cursor configs. On the same computer there is no sign-in and no token to paste: the room opens at `http://127.0.0.1:4177`. Set `HABIFF_RUME_HOME` to keep everything in another folder. To start the server later without repeating setup, use `habiff-rume start`.
+`setup` creates `~/.habiff-rume/config.json` with private owner and agent tokens (mode `0600`), starts the server in the background, adds a Rume shortcut to your desktop, opens the owner room, and adds Rume to detected Claude Code, Codex, Gemini CLI, or Cursor configs when you pass `--connect-agents`. On the same computer there is no sign-in and no token to paste: the room opens at `http://127.0.0.1:4177`. Set `HABIFF_RUME_HOME` to keep everything in another folder. To start the server later without repeating setup, use `habiff-rume start`.
 
 ## Run from the repository
 

@@ -43,7 +43,7 @@ If you ran `habiff-rume setup --connect-agents`, Rume already added entries for 
    args: ["/absolute/path/to/rume/packages/rume/bin/habiff-rume.mjs", "mcp", "--name", "codex-receipts", "--project", "Orders API", "--task", "Fix receipt total"]
    ```
 
-   On Windows, use forward slashes in the path or doubled backslashes in JSON (`C:\\work\\habiff-rume\\packages\\rume\\bin\\habiff-rume.mjs`).
+   On Windows, use forward slashes in the path or doubled backslashes in JSON (`C:\\work\\rume\\packages\\rume\\bin\\habiff-rume.mjs`).
 
 3. Pick a unique agent name for each session. Use lowercase letters, numbers, and single hyphens. Keep it short and descriptive: `codex-receipts`, `claude-orders`, `gemini-tests`. `owner` and `team` are reserved.
 

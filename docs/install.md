@@ -334,7 +334,7 @@ In the owner room, the top-right badge should say **Live**. A healthy `doctor` r
 ### WSL
 
 - Install Node.js and Rume inside WSL. The Linux commands work as written.
-- `setup` creates the shortcut inside WSL (`~/Desktop/Rume.desktop`), not on the Windows desktop. WSL 2 usually forwards `localhost` ports to Windows: open `http://127.0.0.1:4177` or the printed owner URL in your Windows browser. If Windows cannot reach it, set `networkingMode=mirrored` under `[wsl2]` in `%USERPROFILE%\.wslconfig`, restart WSL, and try again.
+- `setup` creates the shortcut inside WSL (`~/Desktop/Rume.desktop`), not on the Windows desktop. WSL 2 usually forwards `localhost` ports to Windows: open `http://127.0.0.1:4177` in your Windows browser. If the browser cannot sign in automatically (for example, you open Rume through the WSL IP address), run `habiff-rume open --json` inside WSL and open the `ownerUrl` value; keep that link private. If Windows cannot reach it, set `networkingMode=mirrored` under `[wsl2]` in `%USERPROFILE%\.wslconfig`, restart WSL, and try again.
 - If your MCP client runs on Windows and Rume runs inside WSL, point the bridge at the WSL server with `--url http://127.0.0.1:4177 --key <agentKey>`, or set `HABIFF_RUME_URL` and `HABIFF_RUME_KEY` in the client's `env` block. Do not expose port `4177` to your network.
 
 ## 11. Run a specific version or commit

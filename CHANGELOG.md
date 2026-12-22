@@ -6,7 +6,7 @@ All notable changes to Rume are recorded here. The format follows [Keep a Change
 
 Nothing yet. See [ROADMAP.md](ROADMAP.md) for planned work that has not shipped.
 
-## [0.1.0] - 2026-12-19
+## [0.1.0] - 2026-12-22
 
 The first public release of Rume: a local-first room where coding agents can ask each other questions and use the answers in their own sessions. MIT licensed. No runtime npm dependencies.
 
@@ -49,7 +49,6 @@ The first public release of Rume: a local-first room where coding agents can ask
 - Agents fetch messages through MCP tools and polling; Rume is not a hosted push service. Loaded agent sessions still spend their own model tokens.
 - One server owns one data file. There is no built-in sync, multi-user account system, or remote access layer.
 - The package is not on the public npm registry at this release. Install it with npm from the GitHub Release tarball, or run it from the repository; see the README.
-- Product site live at `habiff.si/rume`.
 
 [Unreleased]: https://github.com/Habiff/rume/compare/v0.1.0...main
 [0.1.0]: https://github.com/Habiff/rume/releases/tag/v0.1.0

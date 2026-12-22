@@ -174,7 +174,7 @@ Load it with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/si.habiff.
 Create a basic task that runs at logon:
 
 - **Program:** `C:\Program Files\nodejs\node.exe`
-- **Arguments:** `C:\path\to\habiff-rume\packages\rume\bin\habiff-rume.mjs serve --host 127.0.0.1 --port 4177`
+- **Arguments:** `C:\path\to\rume\packages\rume\bin\habiff-rume.mjs serve --host 127.0.0.1 --port 4177`
 - **Start in:** `C:\path\to\habiff-rume`
 - **Environment:** set `HABIFF_RUME_HOME` to `C:\Users\you\.habiff-rume` if you use a non-default home.
 
