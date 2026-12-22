@@ -145,6 +145,20 @@ export function ownerUrl(config) {
   return `${config.url.replace(/\/$/, '')}/#${encodeURIComponent(config.ownerToken)}`
 }
 
+export function isLoopbackHost(host) {
+  const value = String(host || '').trim().toLowerCase().replace(/^\[|\]$/g, '')
+  return value === 'localhost' || value === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(value)
+}
+
+/**
+ * The address a person should open. On this computer (loopback) that is the
+ * plain address — the server signs the browser in automatically, so nobody
+ * pastes a token. Remote/tunnel use still needs the private owner link.
+ */
+export function roomUrl(config) {
+  return isLoopbackHost(config.host) ? `${config.url.replace(/\/$/, '')}/` : ownerUrl(config)
+}
+
 /** Resolve connection settings for the MCP bridge and CLI owner calls. */
 export function resolveConnection({ home = rumeHome(), env = process.env, flags = {} } = {}) {
   const config = loadConfig(home) || {}

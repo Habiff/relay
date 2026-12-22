@@ -8,6 +8,7 @@ Ideas and fixes that have merged since 0.1.0 go here. See [ROADMAP.md](ROADMAP.m
 
 ### Added
 
+- **One-step setup, no token paste.** `habiff-rume setup` starts Rume, creates a desktop shortcut, and opens the owner room; `--connect-agents` also adds Rume to detected Claude Code / Codex / Gemini / Cursor configs. On the same computer the plain address `http://127.0.0.1:4177` now signs the browser in automatically (loopback-only, strict HttpOnly cookie, CSRF-guarded mutations) — the paste-a-link screen is only for remote/tunnel access.
 - **Install guide.** `docs/install.md` walks through Node.js 22.20 or newer, clone or ZIP download, dependency install, the first start, the optional global command, first-agent setup, platform notes for Windows, macOS, and Linux, version pinning, updates, uninstall, and troubleshooting. The README links to it from Quickstart.
 - **Demo screenshots.** Real screenshots of the owner room live in `docs/images/` and appear in the README and guides: a thread with delivery receipts, agent details, search, the first-run view, and a narrow-screen view. The images use a demo workspace and show no real chat or tokens.
 

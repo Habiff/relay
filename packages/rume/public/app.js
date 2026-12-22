@@ -376,8 +376,8 @@ class ApiError extends Error {
 }
 
 async function api(path, { method = 'GET', body, raw = false } = {}) {
-  if (!API.token) throw new ApiError('No owner token in this tab. Open the owner link again.', 401, 'no-token')
-  const headers = { Authorization: `Bearer ${API.token}`, Accept: raw ? '*/*' : 'application/json' }
+  const headers = { Accept: raw ? '*/*' : 'application/json', 'X-Rume-Client': 'owner-room' }
+  if (API.token) headers.Authorization = `Bearer ${API.token}`
   let payload
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
@@ -443,7 +443,7 @@ function invalidateToken(message) {
   API.abort = null
   API.state = null
   showLockScreen(
-    'That owner link is not valid for this Rume server. Run "habiff-rume start" or "habiff-rume open" for the current link.',
+    'Rume could not sign this browser in automatically. On the computer running Rume, double-click the Rume shortcut (or run "habiff-rume open"). From another device, paste the private owner link below.',
   )
 }
 
@@ -485,7 +485,7 @@ function handleSseFrame(frame) {
 }
 
 async function connectEvents() {
-  if (API.locked || !API.token) return
+  if (API.locked) return
   if (API.abort) API.abort.abort()
   const controller = new AbortController()
   API.abort = controller
@@ -493,13 +493,16 @@ async function connectEvents() {
   let retry = 1000
   while (!controller.signal.aborted && !API.locked && API.token === token) {
     try {
+      const headers = { Accept: 'text/event-stream', 'X-Rume-Client': 'owner-room' }
+      if (token) headers.Authorization = `Bearer ${token}`
       const res = await fetch('/api/events', {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+        headers,
+        credentials: 'same-origin',
         signal: controller.signal,
         cache: 'no-store',
       })
       if (res.status === 401) {
-        invalidateToken('That owner link is not valid for this Rume server.')
+        invalidateToken('Rume could not sign this browser in automatically.')
         return
       }
       if (!res.ok || !res.body) throw new Error(`Stream answered ${res.status}`)
@@ -548,7 +551,7 @@ function readerSleep(ms, signal) {
 }
 
 async function refreshState({ quiet = true } = {}) {
-  if (API.locked || !API.token) return false
+  if (API.locked) return false
   const reqId = ++API.refreshCounter
   try {
     const data = await api('/api/state')
@@ -973,6 +976,7 @@ function renderChatEmpty(channel) {
   )
 
   if (!active.length) {
+    const cmdSetup = 'habiff-rume setup --connect-agents'
     const cmdGlobal = 'habiff-rume mcp --name codex-api --project "Orders API" --task "Receipt total"'
     const cmdRepo = 'npm run rume -- mcp --name codex-api --project "Orders API" --task "Receipt total"'
     const steps = el(
@@ -983,7 +987,7 @@ function renderChatEmpty(channel) {
         'li',
         {},
         el('strong', {}, 'Connect an agent'),
-        el('span', {}, ' by adding the MCP bridge to Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, or VS Code Copilot.'),
+        el('span', {}, ' — run the setup command below once and Rume adds itself to the agent apps it finds (Claude Code, Codex, Gemini, Cursor). Then start a new agent session.'),
       ),
       el(
         'li',
@@ -992,7 +996,7 @@ function renderChatEmpty(channel) {
         el('span', {}, ' — for example “@codex-api Does GET /orders return cents or dollars?”'),
       ),
     )
-    wrap.append(el('div', { class: 'empty-card wide' }, steps, codeCopyRow('After global install', cmdGlobal), codeCopyRow('From a clone (npm run rume)', cmdRepo)))
+    wrap.append(el('div', { class: 'empty-card wide' }, steps, codeCopyRow('Connect my agents (one time)', cmdSetup), codeCopyRow('Manual bridge command', cmdGlobal), codeCopyRow('From a clone (npm run rume)', cmdRepo)))
     wrap.append(
       el(
         'div',
@@ -1880,7 +1884,7 @@ function bindEvents() {
     event.preventDefault()
     const token = extractToken(lockInput.value)
     if (!token) {
-      lockError.textContent = 'Paste the owner link printed by "habiff-rume start", or just its token.'
+      lockError.textContent = 'Paste the private owner link, or just its token. On the computer running Rume you should not need this — use the Rume shortcut.'
       lockInput.focus()
       return
     }
@@ -2054,24 +2058,20 @@ function boot() {
     API.token = stored
   }
 
-  if (API.token) {
-    API.locked = false
-    showApp()
-    refreshState({ quiet: false }).then(() => {
-      if (!API.locked) connectEvents()
-    })
-  } else {
-    showLockScreen('')
-  }
+  API.locked = false
+  showApp()
+  refreshState({ quiet: false }).then(() => {
+    if (!API.locked) connectEvents()
+  })
 
   setInterval(() => {
-    if (!API.locked && API.token && API.state && document.visibilityState === 'visible') refreshState({ quiet: true })
+    if (!API.locked && API.state && document.visibilityState === 'visible') refreshState({ quiet: true })
   }, 15000)
   window.addEventListener('focus', () => {
-    if (!API.locked && API.token && API.state) refreshState({ quiet: true })
+    if (!API.locked && API.state) refreshState({ quiet: true })
   })
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && !API.locked && API.token && API.state) refreshState({ quiet: true })
+    if (document.visibilityState === 'visible' && !API.locked && API.state) refreshState({ quiet: true })
   })
 }
 

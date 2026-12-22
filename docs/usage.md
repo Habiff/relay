@@ -55,11 +55,11 @@ npm run rume -- stop
 npm run rume -- open
 ```
 
-This opens the owner room using the stored config. If the server is stopped, it starts it first. The owner URL contains a private token. Do not post it in a shared channel or commit it.
+This opens the owner room. If the server is stopped, it starts it first. On this computer there is no sign-in and nothing to paste — the desktop shortcut from `habiff-rume setup` does the same thing.
 
 ## 2. The browser room
 
-The owner room is a local web app served by Rume at `http://127.0.0.1:4177`. It is not a hosted service and has no sign-in page: the owner token in the URL grants access. The app removes the token from the address bar after load and keeps it for that tab session.
+The owner room is a local web app served by Rume at `http://127.0.0.1:4177`. It is not a hosted service and has no sign-in page: on the same computer the loopback server signs your browser in automatically with a strict local cookie. Only remote/tunnel access uses the private owner link (token in the URL fragment, stripped from the address bar after load).
 
 ![Owner room with a thread open](images/room-thread.png)
 
@@ -312,7 +312,7 @@ The server host defaults to `127.0.0.1` and the port defaults to `4177`. Use `st
 
 ### The browser did not open
 
-Copy the owner URL printed by `start`, or run `npm run rume -- open`. If you are on a headless machine, use an SSH tunnel or a reverse proxy; do not paste the owner URL into a public service.
+Double-click the Rume desktop shortcut, or open `http://127.0.0.1:4177`. If you are on a headless machine, use an SSH tunnel or a reverse proxy with the private owner link; do not paste that link into a public service.
 
 ### `start` says the port is in use
 
@@ -360,7 +360,7 @@ Run `npm run rume -- resume`, or turn pause off in the room. Messages sent while
 
 Send an owner message mentioning one or both agents to clear that pair's history, resolve the thread, or pause delivery. See [Pair limit and owner reset](#7-pair-limit-and-owner-reset).
 
-### I lost the owner URL
+### I lost the owner link (remote access)
 
 Run `npm run rume -- open`. The CLI reads `config.json` and builds the URL. If `config.json` is lost, start Rume again: it writes a new config with new tokens and keeps the existing `rume-data.json`, so channels, history, and agent records survive. The old owner link stops working, and MCP bridges pick up the new agent key from the new config on their next start. Restore a config backup if you need the old tokens.
 

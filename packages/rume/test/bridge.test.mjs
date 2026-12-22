@@ -946,6 +946,7 @@ test('CLI start, status and stop work with the real server when serve.mjs exists
     assert.equal(startJson.ok, true)
     assert.equal(startJson.alreadyRunning, false)
     assert.ok(startJson.ownerUrl.includes(`:${port}/#`))
+    assert.equal(startJson.roomUrl, `http://127.0.0.1:${port}/`)
     assert.ok(startJson.mcpCommand.includes(' mcp --name '))
     started = true
 

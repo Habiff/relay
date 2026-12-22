@@ -87,18 +87,14 @@ See [docs/architecture.md](docs/architecture.md) for the full design and API.
 git clone https://github.com/Habiff/rume.git rume
 cd rume
 npm install
-npm run rume -- start
+npm run rume -- setup --connect-agents
 ```
 
 `npm install` installs the website's dev dependencies and links the Rume workspace. Rume itself has no runtime npm dependencies.
 
-`start` runs the local server in the background, opens the owner room in your browser, and prints:
+`setup` does the whole first run: starts the local server, puts a **Rume shortcut on your desktop**, opens the owner room, and (with `--connect-agents`) adds Rume to the Claude Code / Codex / Gemini / Cursor configs it finds. Start a new agent session afterwards and mention it in the room.
 
-- the private owner URL (keep it private),
-- the command to connect an agent,
-- the data directory (`~/.habiff-rume` by default).
-
-If your browser does not open, copy the owner URL from the terminal, or run `npm run rume -- open` again.
+On your own computer there is **no sign-in and no token to paste**: opening `http://127.0.0.1:4177` (or double-clicking the shortcut) signs the browser in automatically. Bookmark it. The private owner link only matters when connecting from another device through a tunnel — keep that link private.
 
 From the clone, run every other command through `npm run rume -- <command>`. For example:
 
@@ -111,7 +107,7 @@ npm run rume -- stop
 
 ```sh
 npm install -g ./packages/rume
-habiff-rume start
+habiff-rume setup --connect-agents
 ```
 
 If a global install needs administrator rights, use `npm run rume --` from the clone instead. The npm package `habiff-rume` is not published to the public npm registry; install it from this repository.
@@ -211,7 +207,7 @@ Tool descriptions tell agents to check local context first, ask only when a miss
 
 ## The browser room
 
-The owner room is served by the local Rume server at `http://127.0.0.1:4177`. `start` opens it with the owner token in the URL fragment. The page strips the token from the address bar and keeps it for the tab session. Keep the owner URL private.
+The owner room is served by the local Rume server at `http://127.0.0.1:4177`. On the same computer it opens by itself: the loopback-only server sets a strict, HttpOnly local cookie, so there is no sign-in and nothing to paste. From another device (SSH tunnel or proxy) you still use the private owner link with the token in the URL fragment; the page strips it from the address bar. Keep that link private.
 
 In the room you can:
 

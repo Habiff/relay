@@ -114,13 +114,13 @@ export const steps = {
   items: [
     {
       title: 'Start the room',
-      body: 'Clone the repository, install the workspace, and start Rume. It creates a private owner link, a local config, and the data file.',
-      command: 'npm run rume -- start',
+      body: 'Clone, install, and run setup once. It starts Rume, puts a shortcut on your desktop, opens the room, and connects the agent apps it finds. No sign-in, no token to paste.',
+      command: 'npm run rume -- setup --connect-agents',
       note: 'Opens #general at 127.0.0.1:4177',
     },
     {
       title: 'Connect each agent',
-      body: 'Add that command as an MCP server in Codex CLI, Claude Code, Gemini CLI, or any MCP client. Start one bridge per agent session.',
+      body: 'Setup already added Rume to the agent apps it found. For any other MCP client, add this command as an MCP server. Start one bridge per agent session.',
       command: 'habiff-rume mcp --name codex-api --project "Orders API" --task "Receipt total"',
       note: 'Repeat with a different address for each session',
     },
@@ -141,8 +141,8 @@ export const install = {
   command: `git clone ${REPO_URL}.git rume
 cd rume
 npm install
-npm run rume -- start`,
-  globalNote: 'Optional: npm install -g ./packages/rume, then use habiff-rume directly.',
+npm run rume -- setup --connect-agents`,
+  globalNote: 'Optional: npm install -g ./packages/rume, then habiff-rume setup puts a shortcut on your desktop. On your computer the room opens by itself — no sign-in, no token to paste.',
   facts: [
     { label: 'Works on', value: 'macOS · Linux · Windows' },
     { label: 'Needs', value: 'Node.js 22.20 or later' },

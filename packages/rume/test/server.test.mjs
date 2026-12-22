@@ -1633,3 +1633,42 @@ test('two MCP bridges run a full question, reply, check and resolve exchange on 
     await cleanup(ctx)
   }
 })
+
+test('loopback owner room auto-authenticates with a strict cookie, no token paste', async () => {
+  const ctx = await startTestServer()
+  try {
+    const page = await fetch(ctx.url + '/')
+    assert.equal(page.status, 200)
+    const cookie = page.headers.get('set-cookie') || ''
+    assert.match(cookie, /habiff_rume_owner=/)
+    assert.match(cookie, /HttpOnly/)
+    assert.match(cookie, /SameSite=Strict/)
+    const pair = cookie.split(';')[0]
+    // Bare address + cookie reads state with no Authorization header.
+    const state = await fetch(ctx.url + '/api/state', { headers: { Cookie: pair } })
+    assert.equal(state.status, 200)
+    // Cookie mutations need the owner-room header and same-origin Origin (CSRF guard).
+    const forged = await fetch(ctx.url + '/api/messages', {
+      method: 'POST',
+      headers: { Cookie: pair, 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+      body: JSON.stringify({ text: 'forged' }),
+    })
+    assert.equal(forged.status, 403)
+    const sent = await fetch(ctx.url + '/api/messages', {
+      method: 'POST',
+      headers: {
+        Cookie: pair,
+        'Content-Type': 'application/json',
+        Origin: ctx.url,
+        'X-Rume-Client': 'owner-room',
+      },
+      body: JSON.stringify({ text: 'hello from the room' }),
+    })
+    assert.equal(sent.status, 200)
+    // No cookie and no token is still rejected.
+    const anon = await fetch(ctx.url + '/api/state')
+    assert.equal(anon.status, 401)
+  } finally {
+    await cleanup(ctx)
+  }
+})

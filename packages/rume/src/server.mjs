@@ -91,6 +91,40 @@ function readBearer(req) {
   return match ? match[1].trim() : ''
 }
 
+export const OWNER_COOKIE = 'habiff_rume_owner'
+
+export function isLoopbackAddress(value) {
+  const address = String(value || '').trim().toLowerCase().replace(/^\[|\]$/g, '')
+  return (
+    address === 'localhost' ||
+    address === '::1' ||
+    address === '127.0.0.1' ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(address) ||
+    address === '::ffff:127.0.0.1'
+  )
+}
+
+function hostWithoutPort(value) {
+  const host = String(value || '').trim().toLowerCase()
+  if (host.startsWith('[')) return host.slice(0, host.indexOf(']') + 1)
+  return host.split(':')[0]
+}
+
+function readCookie(req, name) {
+  const header = req.headers.cookie
+  if (typeof header !== 'string') return ''
+  for (const part of header.split(';')) {
+    const eq = part.indexOf('=')
+    if (eq < 0 || part.slice(0, eq).trim() !== name) continue
+    try {
+      return decodeURIComponent(part.slice(eq + 1).trim())
+    } catch {
+      return ''
+    }
+  }
+  return ''
+}
+
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = []
@@ -239,6 +273,17 @@ export async function startRumeServer(options = {}) {
     client.timer.unref?.()
   }
 
+  function canAutoAuth(req) {
+    // One-click local use: only when the server itself is bound to loopback,
+    // the request comes from loopback, and the Host header is loopback.
+    // A proxied/remote deployment never auto-authenticates.
+    return (
+      isLoopbackAddress(bindHost) &&
+      isLoopbackAddress(req.socket?.remoteAddress) &&
+      isLoopbackAddress(hostWithoutPort(req.headers.host))
+    )
+  }
+
   function serveStatic(req, res, method, path) {
     const entry = STATIC_FILES[path]
     if (!entry) return false
@@ -256,6 +301,10 @@ export async function startRumeServer(options = {}) {
       'Cache-Control': entry.cache || 'no-store',
     }
     if (entry.csp) headers['Content-Security-Policy'] = CSP
+    if ((path === '/' || path === '/index.html') && canAutoAuth(req)) {
+      headers['Set-Cookie'] =
+        `${OWNER_COOKIE}=${encodeURIComponent(ownerToken)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`
+    }
     res.writeHead(200, headers)
     res.end(method === 'HEAD' ? undefined : body)
     return true
@@ -313,7 +362,30 @@ export async function startRumeServer(options = {}) {
 
     // --- API auth ---
     const token = readBearer(req)
-    const role = tokenMatches(ownerToken, token) ? 'owner' : tokenMatches(agentKey, token) ? 'agent' : null
+    const cookieToken = token ? '' : readCookie(req, OWNER_COOKIE)
+    const viaCookie = !!cookieToken && tokenMatches(ownerToken, cookieToken)
+    if (viaCookie && method !== 'GET' && method !== 'HEAD') {
+      // CSRF guard for cookie auth: the real owner room sends a custom
+      // header (which cross-site forms cannot), and Origin must be same-host.
+      const origin = req.headers.origin
+      let originOk = !origin
+      if (origin) {
+        try {
+          originOk = new URL(origin).host === req.headers.host
+        } catch {
+          originOk = false
+        }
+      }
+      if (!originOk || req.headers['x-rume-client'] !== 'owner-room') {
+        return sendError(res, 403, 'This request did not come from the Rume owner room.', 'csrf-check-failed')
+      }
+    }
+    const role =
+      tokenMatches(ownerToken, token) || viaCookie
+        ? 'owner'
+        : tokenMatches(agentKey, token)
+          ? 'agent'
+          : null
     const requireOwner = () => {
       if (!role) throw new RumeError('Unauthorized. Send Authorization: Bearer <token>.', 401, 'unauthorized')
       if (role !== 'owner') throw new RumeError('Owner access is required for this endpoint.', 403, 'owner-required')

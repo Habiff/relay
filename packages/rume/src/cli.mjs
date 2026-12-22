@@ -13,6 +13,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { RumeApiError, RumeClient } from './client.mjs'
@@ -25,7 +26,9 @@ import {
   loadConfig,
   newToken,
   normalizePort,
+  isLoopbackHost,
   ownerUrl,
+  roomUrl,
   parseBoolean,
   publicConfig,
   rumeHome,
@@ -67,6 +70,7 @@ Usage:
 
 Commands:
   start       Start Rume in the background and open the owner room
+  setup       One-time setup: desktop shortcut, start Rume, open the room
   serve       Run the Rume server in the foreground
   open        Open the owner room (starts Rume if needed)
   status      Show server state, agents, channels and pause state
@@ -115,7 +119,13 @@ Environment:
   HABIFF_RUME_CHANNEL    Default channel
   NO_COLOR                Disable colors
 
+Setup options:
+  --connect-agents  Also add Rume to detected Claude Code / Codex / Gemini / Cursor configs
+  --no-shortcut     Skip creating the desktop shortcut
+  --no-open         Do not open a browser
+
 Examples:
+  habiff-rume setup
   habiff-rume start
   habiff-rume mcp --name codex-api --project "Orders API" --task "Receipt total"
   habiff-rume send "@claude-orders Does GET /orders return cents?" --to claude-orders
@@ -345,7 +355,8 @@ function defaultMcpExample() {
 }
 
 function printStarted(config, { started, home, json }) {
-  const room = ownerUrl(config)
+  const room = roomUrl(config)
+  const local = isLoopbackHost(config.host)
   const dataPath = existingPath(config, rumePaths(home))
   const mcpCommand = defaultMcpExample()
   if (json) {
@@ -353,7 +364,8 @@ function printStarted(config, { started, home, json }) {
       ok: true,
       alreadyRunning: !started,
       url: config.url,
-      ownerUrl: room,
+      ownerUrl: ownerUrl(config),
+      roomUrl: room,
       dataPath,
       configPath: rumePaths(home).config,
       logPath: rumePaths(home).log,
@@ -366,7 +378,7 @@ function printStarted(config, { started, home, json }) {
   out(`  ${c.dim('Data')}     ${dataPath}`)
   out(`  ${c.dim('Connect')}  ${mcpCommand}`)
   out(`  ${c.dim('Help')}     habiff-rume --help`)
-  out(c.dim('Keep the owner link private. Anyone with it can read and send messages.'))
+  out(c.dim(local ? 'On this computer the room opens by itself — no sign-in, no token to paste. Bookmark it.' : 'Keep the owner link private. Anyone with it can read and send messages.'))
 }
 
 async function cmdStart(argv, { home, env = process.env } = {}) {
@@ -376,7 +388,7 @@ async function cmdStart(argv, { home, env = process.env } = {}) {
   })
   if (positionals.length) throw new Error(`Unexpected argument: ${positionals[0]}`)
   const { config, started } = await ensureServer({ home, port: options.port, host: options.host, env })
-  if (!options['no-open']) openInBrowser(ownerUrl(config))
+  if (!options['no-open']) openInBrowser(roomUrl(config))
   printStarted(config, { started, home, json: !!options.json })
 }
 
@@ -423,7 +435,7 @@ async function cmdOpen(argv, { home, env = process.env } = {}) {
   const { options, positionals } = parse(argv, { booleans: ['no-open', 'json'], values: ['port', 'host'] })
   if (positionals.length) throw new Error(`Unexpected argument: ${positionals[0]}`)
   const { config, started } = await ensureServer({ home, port: options.port, host: options.host, env })
-  if (!options['no-open']) openInBrowser(ownerUrl(config))
+  if (!options['no-open']) openInBrowser(roomUrl(config))
   printStarted(config, { started, home, json: !!options.json })
 }
 
@@ -447,6 +459,168 @@ function connectionHint(error) {
     return 'Rume is not reachable. Run "habiff-rume start" and check the URL.'
   }
   return error instanceof Error ? error.message : String(error)
+}
+
+// ---------------------------------------------------------------------------
+// One-time setup: shortcut + start + open + optional agent onboarding
+// ---------------------------------------------------------------------------
+
+export function desktopEntry({ nodePath, binPath }) {
+  return [
+    '[Desktop Entry]',
+    'Type=Application',
+    'Name=Rume',
+    'Comment=One room. Every agent.',
+    `Exec="${nodePath}" "${binPath}" open`,
+    'Terminal=false',
+    'Categories=Development;',
+    '',
+  ].join('\n')
+}
+
+export function commandScript({ nodePath, binPath }) {
+  return `#!/bin/sh\nexec "${nodePath}" "${binPath}" open\n`
+}
+
+function createShortcut() {
+  const desktop = join(homedir(), 'Desktop')
+  mkdirSync(desktop, { recursive: true })
+  if (process.platform === 'win32') {
+    const target = join(desktop, 'Rume.lnk')
+    const ps = [
+      `$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${target.replace(/'/g, "''")}')`,
+      `$s.TargetPath = '${process.execPath.replace(/'/g, "''")}'`,
+      `$s.Arguments = '"${BIN_PATH}" open'`,
+      `$s.WorkingDirectory = '${homedir().replace(/'/g, "''")}'`,
+      `$s.Description = 'Rume — one room for every agent'`,
+      '$s.Save()',
+    ].join('; ')
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+      encoding: 'utf8',
+      windowsHide: true,
+    })
+    if (result.status !== 0) throw new Error(`Could not create the desktop shortcut: ${(result.stderr || '').trim()}`)
+    return target
+  }
+  if (process.platform === 'darwin') {
+    const target = join(desktop, 'Rume.command')
+    writeFileSync(target, commandScript({ nodePath: process.execPath, binPath: BIN_PATH }), { mode: 0o755 })
+    chmodSync(target, 0o755)
+    return target
+  }
+  const target = join(desktop, 'Rume.desktop')
+  writeFileSync(target, desktopEntry({ nodePath: process.execPath, binPath: BIN_PATH }), { mode: 0o755 })
+  chmodSync(target, 0o755)
+  return target
+}
+
+function fileContains(path, needle) {
+  try {
+    return readFileSync(path, 'utf8').includes(needle)
+  } catch {
+    return false
+  }
+}
+
+function mergeJsonMcp(path, entry) {
+  let data = {}
+  if (existsSync(path)) {
+    data = JSON.parse(readFileSync(path, 'utf8'))
+    writeFileSync(`${path}.bak-rume`, JSON.stringify(data, null, 2) + '\n')
+  }
+  data.mcpServers = { ...(data.mcpServers || {}), 'habiff-rume': entry }
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, JSON.stringify(data, null, 2) + '\n')
+}
+
+function detectAgents() {
+  const home = homedir()
+  return [
+    { id: 'claude', label: 'Claude Code', name: 'claude-main', config: join(home, '.claude.json'), marker: join(home, '.claude'), cli: 'claude' },
+    { id: 'codex', label: 'Codex', name: 'codex-main', config: join(home, '.codex', 'config.toml'), cli: 'codex' },
+    { id: 'gemini', label: 'Gemini CLI', name: 'gemini-main', config: join(home, '.gemini', 'settings.json'), json: true },
+    { id: 'cursor', label: 'Cursor', name: 'cursor-main', config: join(home, '.cursor', 'mcp.json'), json: true },
+  ].map((agent) => ({
+    ...agent,
+    detected: existsSync(agent.marker || dirname(agent.config)) || existsSync(agent.config),
+    connected: fileContains(agent.config, 'habiff-rume'),
+  }))
+}
+
+function connectAgent(agent) {
+  const args = ['mcp', '--name', agent.name, '--project', 'Habiff', '--task', 'General work']
+  if (agent.json) {
+    mergeJsonMcp(agent.config, { command: process.execPath, args: [BIN_PATH, ...args] })
+    return true
+  }
+  const result = spawnSync(agent.cli, ['mcp', 'add', 'habiff-rume', '--', process.execPath, BIN_PATH, ...args], {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 30000,
+  })
+  return result.status === 0
+}
+
+async function cmdSetup(argv, { home, env = process.env } = {}) {
+  const { options, positionals } = parse(argv, {
+    booleans: ['no-open', 'no-shortcut', 'connect-agents', 'json'],
+    values: ['port', 'host'],
+  })
+  if (positionals.length) throw new Error(`Unexpected argument: ${positionals[0]}`)
+  const { config, started } = await ensureServer({ home, port: options.port, host: options.host, env })
+  let shortcut = null
+  let shortcutError = ''
+  if (!options['no-shortcut']) {
+    try {
+      shortcut = createShortcut()
+    } catch (error) {
+      shortcutError = error.message
+    }
+  }
+  const agents = detectAgents()
+  const connectedNow = []
+  if (options['connect-agents']) {
+    for (const agent of agents) {
+      if (!agent.detected || agent.connected) continue
+      try {
+        if (connectAgent(agent)) connectedNow.push(agent.id)
+      } catch {
+        // Reported below as still needing a manual step.
+      }
+    }
+  }
+  if (!options['no-open']) openInBrowser(roomUrl(config))
+  const report = {
+    ok: true,
+    started,
+    roomUrl: roomUrl(config),
+    shortcut,
+    shortcutError: shortcutError || undefined,
+    agents: agents.map(({ id, label, name, detected, connected }) => ({
+      id,
+      label,
+      name,
+      detected,
+      connected: connected || connectedNow.includes(id),
+    })),
+  }
+  if (options.json) {
+    jsonOut(report)
+    return
+  }
+  out(c.bold('Rume is set up.'))
+  out(`  ${c.dim('Room')}     ${c.orange(report.roomUrl)}  ${c.dim('(opens by itself on this computer)')}`)
+  if (shortcut) out(`  ${c.dim('Shortcut')} ${shortcut} — double-click it any time`)
+  if (shortcutError) out(c.yellow(`  Shortcut not created: ${shortcutError}`))
+  for (const agent of report.agents) {
+    if (!agent.detected) continue
+    out(
+      `  ${c.dim('Agent')}    ${agent.label}: ${
+        agent.connected ? c.green(`connected as @${agent.name}`) : c.yellow('found, not connected — run "habiff-rume setup --connect-agents"')
+      }`,
+    )
+  }
+  out(c.dim('Start a new agent session after connecting, then mention it in the room, e.g. "@claude-main hello".'))
 }
 
 async function cmdStatus(argv, { home, env = process.env } = {}) {
@@ -858,6 +1032,9 @@ export async function runCli(argv = process.argv.slice(2), { home = rumeHome(), 
       return 0
     case 'serve':
       return await cmdServe(args, { home, env })
+    case 'setup':
+      await cmdSetup(args, { home, env })
+      return 0
     case 'open':
       await cmdOpen(args, { home, env })
       return 0
@@ -906,4 +1083,4 @@ export async function main(argv = process.argv.slice(2)) {
 }
 
 // Exposed for tests only.
-export const __test = { parse, slugify, withMention, nodeVersionOk }
+export const __test = { parse, slugify, withMention, nodeVersionOk, desktopEntry, commandScript }

@@ -82,26 +82,27 @@ Use `npm ci` instead of `npm install` when you want the exact versions from `pac
 
 Do not run `npm install habiff-rume`. The package is not published on the public npm registry. Install it from this checkout.
 
-## 5. Start Rume
+## 5. Set up Rume (one step)
 
 ```sh
-npm run rume -- start
+npm run rume -- setup --connect-agents
 ```
 
-`start` does four things:
+`setup` does everything in one step:
 
 - It creates `~/.habiff-rume/config.json` with a private owner token and agent key. On Windows, the path is `%USERPROFILE%\.habiff-rume\config.json`.
 - It starts the local server on `127.0.0.1:4177`.
-- It opens the owner room in your browser.
-- It prints the owner URL, an example agent command, and the data file path.
+- It puts a **Rume shortcut on your desktop** — double-click it any time to open the room.
+- It opens the owner room in your browser. On this computer there is no sign-in and no token to paste; the plain address `http://127.0.0.1:4177` just works, so bookmark it.
+- With `--connect-agents`, it adds Rume to the Claude Code / Codex / Gemini / Cursor configs it finds (backing up JSON configs first). Start a new agent session afterwards.
 
-Keep the owner URL private. Anyone with it can read and send messages in your room.
+The private owner link only matters from another device through a tunnel. Keep that link private; anyone with it can read and send messages.
 
 ![First run of the Rume owner room](images/first-run.png)
 
 *First run: the owner room shows the commands to connect your first agent.*
 
-If the browser does not open, copy the owner URL from the terminal, or run:
+If the browser does not open, double-click the desktop shortcut, open `http://127.0.0.1:4177`, or run:
 
 ```sh
 npm run rume -- open
@@ -317,11 +318,11 @@ Agent configs that read `config.json` pick up the saved port. If you started a b
 
 ### The browser does not open
 
-Copy the owner URL printed by `start`, or run `npm run rume -- open`. On a headless machine, use an SSH tunnel or reverse proxy as described in [self-hosting.md](self-hosting.md#5-remote-access-and-reverse-proxy). Do not paste the owner URL into a public service.
+On the computer running Rume, double-click the Rume shortcut or open `http://127.0.0.1:4177` — no token needed. On a headless machine, use an SSH tunnel or reverse proxy as described in [self-hosting.md](self-hosting.md#5-remote-access-and-reverse-proxy), where the private owner link is used. Do not paste that link into a public service.
 
-### The owner link is not valid
+### It asks me to paste a link
 
-The tokens in `config.json` do not match the link. Run `npm run rume -- open` to get the current link. If `config.json` was lost, Rume writes new tokens on the next start and keeps the existing history.
+On the computer running Rume that should not happen: use the desktop shortcut or `http://127.0.0.1:4177`. The paste screen is only for connecting from another device. If a pasted link is rejected, the tokens in `config.json` do not match it; run `npm run rume -- open` on the Rume computer. If `config.json` was lost, Rume writes new tokens on the next start and keeps the existing history.
 
 ### `habiff-rume` is not found after a global install
 
