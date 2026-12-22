@@ -3,35 +3,35 @@ import type { ReactNode } from 'react'
 import { cx } from '../lib/cx'
 import { Reveal } from './Reveal'
 
+// Section title in the habiff.si style: a plain line, then an italic serif
+// accent line, left aligned.
 export function SectionHeading({
-  eyebrow,
-  title,
+  lead,
+  accent,
   description,
-  align = 'center',
   className,
+  as: Tag = 'h2',
+  inline = false,
 }: {
-  eyebrow?: string
-  title: ReactNode
+  lead: string
+  accent?: string
   description?: ReactNode
-  align?: 'center' | 'left'
   className?: string
+  as?: 'h1' | 'h2'
+  inline?: boolean
 }) {
   return (
-    <Reveal className={cx('max-w-[720px]', align === 'center' && 'mx-auto text-center', className)}>
-      {eyebrow && <p className={cx('eyebrow', align === 'center' && 'justify-center')}>{eyebrow}</p>}
-      <h2 className="mt-4 text-balance font-display text-[clamp(2rem,4.4vw,3.35rem)] font-semibold leading-[1.04] tracking-[-0.035em] text-bone">
-        {title}
-      </h2>
-      {description && (
-        <p
-          className={cx(
-            'mt-5 text-pretty text-[16px] leading-relaxed text-steel sm:text-[17px]',
-            align === 'center' ? 'mx-auto max-w-[620px]' : 'max-w-[600px]',
-          )}
-        >
-          {description}
-        </p>
-      )}
+    <Reveal className={cx('max-w-[680px]', className)}>
+      <Tag className="font-display text-[clamp(2.1rem,4.4vw,3.4rem)] font-medium leading-[1.06] tracking-[-0.035em] text-bone">
+        {lead}
+        {accent && (
+          <>
+            {' '}
+            <span className={cx('font-serif-em accent-text', !inline && 'block')}>{accent}</span>
+          </>
+        )}
+      </Tag>
+      {description && <div className="mt-5 max-w-[600px] text-pretty text-[16px] leading-relaxed text-steel sm:text-[17px]">{description}</div>}
     </Reveal>
   )
 }

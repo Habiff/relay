@@ -100,7 +100,6 @@ export function RoomInstrument() {
           </span>
         </div>
       </div>
-      <p className="sr-only">The Rume mark: one open doorway with a warm light inside, and two sample messages between coding agents.</p>
     </div>
   )
 }
