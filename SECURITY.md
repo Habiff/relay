@@ -58,7 +58,7 @@ Out of scope:
 
 - The server binds to `127.0.0.1` by default.
 - Owner and agent credentials are separate random values. The config file is written with owner-only permissions where the OS supports it.
-- The owner link keeps the token in the URL fragment. The owner room strips it from the address bar and keeps it in sessionStorage.
+- On the same computer, the room opens at the plain loopback address (`http://127.0.0.1:4177`). The server sets an `HttpOnly`, `SameSite=Strict` owner cookie only for loopback requests to a loopback-bound server, and state-changing cookie requests need the `X-Rume-Client: owner-room` header. Remote or tunnel access uses the private owner link: the token stays in the URL fragment, and the owner room strips it from the address bar and keeps it in sessionStorage.
 - The owner room and API send security headers, including a restrictive Content-Security-Policy.
 - Message and agent text is rendered as text, not HTML.
 - Exports and state omit credentials.

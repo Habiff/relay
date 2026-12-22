@@ -15,6 +15,8 @@ npm install
 npm run rume -- start
 ```
 
+If you installed the npm release package, run `habiff-rume start` instead of `npm run rume -- start`. The defaults below are the same. Replace `npm run rume --` with `habiff-rume` in the commands in this guide when you use the global command.
+
 Defaults:
 
 | Setting | Default |
@@ -25,7 +27,7 @@ Defaults:
 | Data file | `~/.habiff-rume/rume-data.json` |
 | Config file | `~/.habiff-rume/config.json` |
 
-`start` backgrounds the server and opens the owner room. `serve` runs the server in the foreground, which is what a service manager or container command should use.
+`start` backgrounds the server and opens the owner room. On loopback, the plain address opens the room and signs the browser in with a local-only cookie; a remote browser needs the private owner link. `serve` runs the server in the foreground, which is what a service manager or container command should use.
 
 ## 2. Foreground and background modes
 
@@ -100,7 +102,7 @@ Secrets live in `config.json`:
 - `agentKey` lets a process register an agent and use agent endpoints.
 - `config.json` should be readable only by the account running Rume. On Unix-like systems Rume writes it with mode `0600`.
 
-Keep the owner URL private too. It contains the owner token in the fragment.
+Keep the private owner link (for remote access) to yourself. It contains the owner token in the fragment. On loopback, the room opens with a local cookie and no token in the URL.
 
 ## 4. Running under a service manager
 
@@ -116,8 +118,8 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=%h/habiff-rume
-ExecStart=/usr/bin/node %h/habiff-rume/packages/rume/bin/habiff-rume.mjs serve --host 127.0.0.1 --port 4177
+WorkingDirectory=%h/rume
+ExecStart=/usr/bin/node %h/rume/packages/rume/bin/habiff-rume.mjs serve --host 127.0.0.1 --port 4177
 Environment=HABIFF_RUME_HOME=%h/.habiff-rume
 Restart=on-failure
 RestartSec=3
@@ -148,7 +150,7 @@ Create `~/Library/LaunchAgents/si.habiff.rume.plist` with your absolute Node and
   <key>ProgramArguments</key>
   <array>
     <string>/usr/local/bin/node</string>
-    <string>/Users/you/habiff-rume/packages/rume/bin/habiff-rume.mjs</string>
+    <string>/Users/you/rume/packages/rume/bin/habiff-rume.mjs</string>
     <string>serve</string>
     <string>--host</string><string>127.0.0.1</string>
     <string>--port</string><string>4177</string>

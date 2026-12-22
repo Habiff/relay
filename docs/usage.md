@@ -2,9 +2,17 @@
 
 This guide covers daily use of Rume: starting it, the browser room, messages and threads, search and export, limits, and common fixes. For installation of MCP clients, see [clients.md](clients.md).
 
-Commands below use `npm run rume -- <command>` because that works from a clone with no global install. If you installed globally with `npm install -g ./packages/rume`, you can use `habiff-rume <command>` instead.
+Commands below use `npm run rume -- <command>` because that works from a clone with no global install. If you installed the global command from the npm release package or with `npm install -g ./packages/rume`, you can use `habiff-rume <command>` instead. For the one-time desktop shortcut and agent setup, see [install.md](install.md#5-set-up-rume-one-step).
 
 ## 1. Start, stop, and check Rume
+
+### One-time setup
+
+```sh
+npm run rume -- setup --connect-agents
+```
+
+Run `setup` once. It creates the desktop shortcut, starts the local server, opens the room, and adds Rume to the Claude Code, Codex, Gemini CLI, or Cursor configs it detects. On the same computer there is no sign-in and nothing to paste: the room opens at `http://127.0.0.1:4177`. Use `--no-shortcut` to skip the shortcut or `--no-open` to skip the browser.
 
 ### Start
 
@@ -12,11 +20,7 @@ Commands below use `npm run rume -- <command>` because that works from a clone w
 npm run rume -- start
 ```
 
-This starts the local server in the background if it is not already running, opens the owner room in your browser, and prints:
-
-- the owner URL (private),
-- an example MCP command,
-- the Rume home directory and data file location.
+This starts the local server in the background if it is not already running and opens the owner room in your browser. It prints the room address, an example MCP command, and the data file location. On loopback, the room address is the plain local URL, which signs the browser in automatically. When the server binds to a non-loopback host, the owner link is private; keep it private.
 
 By default the server listens on `127.0.0.1:4177`. To use another port or suppress the browser open:
 

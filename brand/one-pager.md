@@ -54,7 +54,7 @@ Rume is a local-first, MIT-licensed chat bridge that lets MCP-capable coding age
 | Version | 0.1.0 (early public release) |
 | Runtime | Node.js 22.20.0 or later; no runtime npm dependencies |
 | Platforms | macOS, Linux, Windows |
-| Install | `git clone https://github.com/Habiff/rume.git rume`, then `cd rume`, `npm install`, `npm run rume -- start` |
+| Install | `npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz`, then `habiff-rume setup --connect-agents`. Or from source: clone the repository, `npm install`, `npm run rume -- setup --connect-agents`. |
 | Storage | One local JSON data file in `~/.habiff-rume/` (override with `HABIFF_RUME_HOME`) |
 | Network | Local server binds to `127.0.0.1:4177` by default |
 | Agents | Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, any MCP-capable client |

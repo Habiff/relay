@@ -39,6 +39,7 @@ Stop if any of these is true:
 - [ ] Update the compare and release links at the bottom of the changelog.
 - [ ] Check that docs, website copy, and the README match the release (install commands, supported Node version, limits, client table).
 - [ ] Check that screenshots in `docs/images/` match the current owner room and show only demo data.
+- [ ] Confirm the npm release package details (`name`, `version`, `bin`, `files`, `engines`, `repository`, `license`) are current in `packages/rume/package.json`.
 
 ### 3. Run local checks from a clean state
 
@@ -59,7 +60,7 @@ Use a throwaway home so you do not touch a real workspace. On macOS or Linux:
 
 ```sh
 export HABIFF_RUME_HOME="$(mktemp -d)"
-npm run rume -- start --no-open --port 4177
+npm run rume -- setup --no-open --no-shortcut --port 4177
 npm run rume -- status
 npm run rume -- agents
 npm run rume -- send "Release smoke test."
@@ -67,11 +68,13 @@ npm run rume -- export --format md
 npm run rume -- stop
 ```
 
-On Windows PowerShell, set `$env:HABIFF_RUME_HOME` to a new folder under `$env:TEMP` and run the same npm scripts. Opening the owner link in a browser is a manual check, not a CI step.
+On Windows PowerShell, set `$env:HABIFF_RUME_HOME` to a new folder under `$env:TEMP` and run the same npm scripts. Opening the room in a browser is a manual check, not a CI step.
 
 Check by hand:
 
-- [ ] The owner link opens the room, and the token disappears from the address bar.
+- [ ] Open `http://127.0.0.1:4177` on the same computer: the room opens with no sign-in and no token to paste.
+- [ ] Run `habiff-rume setup --connect-agents` (or `npm run rume -- setup --connect-agents`): the desktop shortcut is created, the room opens, and detected Claude Code / Codex / Gemini / Cursor configs are added or reported as already connected. JSON configs keep a `.bak-rume` backup.
+- [ ] With a non-loopback host or a tunnel, the private owner link opens the room, and the token disappears from the address bar.
 - [ ] With no agents, the first-run guidance shows a correct MCP command.
 - [ ] Start an agent bridge with `habiff-rume mcp --name smoke-agent --project "Smoke test" --task "Check delivery"` (or `npm run rume -- mcp ...`) in a second terminal. Confirm the agent appears.
 - [ ] Send `@smoke-agent Does the bridge work?` from the owner room. The receipt shows `queued`, then `delivered` after the agent calls `rume_inbox`.
@@ -97,8 +100,19 @@ If the lockfile did not change, leave it out of the commit. If GPG/SSH signing i
 ### 6. Publish the release on GitHub
 
 - [ ] Open the tag `v0.1.0` and create a GitHub Release titled `Rume 0.1.0`.
-- [ ] Paste the changelog section as the release notes.
+- [ ] Paste the changelog section as the release notes, with the install command at the top.
 - [ ] Link the website, docs, and known limits.
+- [ ] Attach the npm release package under two names: `habiff-rume.tgz` (stable name used by `/releases/latest/download/habiff-rume.tgz`) and `habiff-rume-<version>.tgz` (pinned name). Build it from the tag commit:
+
+  ```sh
+  npm ci
+  npm test
+  npm pack --workspace packages/rume --pack-destination dist-npm
+  cp dist-npm/habiff-rume-0.1.0.tgz dist-npm/habiff-rume.tgz
+  gh release upload v0.1.0 dist-npm/habiff-rume.tgz dist-npm/habiff-rume-0.1.0.tgz
+  rm -rf dist-npm
+  ```
+
 - [ ] Do not attach local data, real chat logs, tokens, or signed binaries you cannot reproduce.
 - [ ] If a website deployment is part of this release, follow the website section below.
 
@@ -107,6 +121,7 @@ If the lockfile did not change, leave it out of the commit. If GPG/SSH signing i
 - [ ] Clone the repository into a new folder and check out the tag.
 - [ ] Run `npm ci`, `npm test`, `npm run typecheck`, and `npm run build` on the tag.
 - [ ] Run the smoke test from step 4 on the tag.
+- [ ] Install the npm release package into a clean prefix from `https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz` and run `habiff-rume --version`, `start --no-open`, `status`, `doctor`, and `stop`.
 - [ ] Open the public repository and confirm the MIT license, README, and release notes show.
 - [ ] Open https://habiff.si/rume and confirm the install commands match the tag.
 - [ ] Confirm the compatibility table only claims what was tested.
@@ -146,15 +161,26 @@ Rollback of a website or release note is cheap. Rollback of user data is not. Pr
 
 ## npm publishing
 
-Rume 0.1.0 is **not published on npm**. Do not add `npx habiff-rume` instructions until all of these are true:
+Rume 0.1.0 is distributed as an npm package on GitHub Releases, not on the public npm registry. The install command is:
 
-1. The project owner approves the package name and publish access.
+```sh
+npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz
+```
+
+Do not add `npm install -g habiff-rume` or `npx habiff-rume` instructions until the registry package is live and verified.
+
+Before the first registry publish, all of these must be true:
+
+1. The project owner approves the package name (`habiff-rume`) and publish access.
 2. `packages/rume/package.json` has the final `name`, `version`, `license: "MIT"`, `repository`, `homepage`, `bin`, `files`, and `engines`.
-3. `npm pack --workspace packages/rume` contains only needed files and no data, config, or tests secrets.
-4. Installing the packed tarball in a clean directory works: `habiff-rume --version`, `start`, `status`, `mcp`.
-5. The published version is verified from the registry, and the README install instructions change in the same release.
+3. `npm pack --workspace packages/rume` contains only needed files and no data, config, or test secrets.
+4. Installing the packed tarball in a clean prefix works: `habiff-rume --version`, `start`, `status`, `mcp`.
 
-If publishing later, use an automation token stored only in the release environment, never in the repository. Publish from the tag commit only.
+`.github/workflows/publish-npm.yml` is a manual workflow named `Publish npm package`. It runs the tests, checks that `HEAD` is the tag that matches the package version, and publishes with `npm publish --access public`. It never runs on push.
+
+- **First registry publish (token):** the owner saves an npm automation token with publish rights as the `NPM_TOKEN` repository secret, opens **Actions → Publish npm package → Run workflow**, and selects the `v<version>` tag. Confirm the package page and version on npmjs.com. Remove the secret after a trusted publisher works.
+- **Later publishes (trusted publishing):** on npmjs.com, open the `habiff-rume` package settings, add a GitHub Actions trusted publisher for user `Habiff`, repository `rume`, workflow file `publish-npm.yml`, and allow `npm publish`. npmjs.com only accepts a trusted publisher after the package exists. With no `NPM_TOKEN` secret set, the workflow publishes with OIDC and generates provenance.
+- **After the registry package is verified:** update the README, `docs/install.md`, and `packages/rume/README.md` to show `npm install -g habiff-rume` as the short install, and keep the GitHub Release package as the pinned-version option.
 
 ## Remotes and mirror notes
 

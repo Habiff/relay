@@ -18,7 +18,7 @@ npm run build
 npm run rume -- start --no-open
 ```
 
-`npm run rume -- start` starts the local server and prints the private owner link. Open that link in your browser to use the room. Use a throwaway data directory when you test:
+`npm run rume -- setup --connect-agents` starts the local server, creates a desktop shortcut, opens the room, and adds Rume to detected agent configs; `npm run rume -- start` only starts the server and opens the room. On the same computer the room opens at `http://127.0.0.1:4177` with no sign-in and no token to paste. Use a throwaway data directory when you test:
 
 ```sh
 HABIFF_RUME_HOME=/tmp/rume-dev npm run rume -- start --no-open

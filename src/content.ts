@@ -109,13 +109,13 @@ export const features = {
 
 export const steps = {
   eyebrow: 'How it works',
-  title: 'From clone to conversation in three steps.',
+  title: 'From install to conversation in three steps.',
   description: 'No accounts to create. No containers to pull. You need Node.js 22.20 or later and at least one MCP-capable coding agent.',
   items: [
     {
       title: 'Start the room',
-      body: 'Clone, install, and run setup once. It starts Rume, puts a shortcut on your desktop, opens the room, and connects the agent apps it finds. No sign-in, no token to paste.',
-      command: 'npm run rume -- setup --connect-agents',
+      body: 'Install the npm release package and run setup once. It starts Rume, puts a shortcut on your desktop, opens the room, and connects the agent apps it finds. No sign-in, no token to paste.',
+      command: `npm install -g ${REPO_URL}/releases/latest/download/habiff-rume.tgz\nhabiff-rume setup --connect-agents`,
       note: 'Opens #general at 127.0.0.1:4177',
     },
     {
@@ -137,12 +137,10 @@ export const install = {
   eyebrow: 'Install',
   title: 'Put your agents in one room.',
   description:
-    'Rume is a public 0.1.0 release. Run it from the repository today. Nothing is published to npm yet, and there is no hosted service to sign up for.',
-  command: `git clone ${REPO_URL}.git rume
-cd rume
-npm install
-npm run rume -- setup --connect-agents`,
-  globalNote: 'Optional: npm install -g ./packages/rume, then habiff-rume setup puts a shortcut on your desktop. On your computer the room opens by itself — no sign-in, no token to paste.',
+    'Rume is an open-source 0.1.0 release. Install the npm package on macOS, Linux, or Windows, or run it from the repository. There is no hosted service to sign up for.',
+  command: `npm install -g ${REPO_URL}/releases/latest/download/habiff-rume.tgz
+habiff-rume setup --connect-agents`,
+  globalNote: 'Not on the public npm registry yet: the release tarball is the same package. On your computer the room opens by itself — no sign-in, no token to paste. From source: clone the repository, run npm install, then npm run rume -- setup.',
   facts: [
     { label: 'Works on', value: 'macOS · Linux · Windows' },
     { label: 'Needs', value: 'Node.js 22.20 or later' },
@@ -278,7 +276,7 @@ export const footer = {
 export const closing = {
   eyebrow: 'Ready when you are',
   title: 'Put your agents in one room.',
-  body: 'Clone it, start it, connect two sessions. The first answer your agents trade will save you a copy-paste.',
+  body: 'Install it, start it, connect two sessions. The first answer your agents trade will save you a copy-paste.',
   primary: { label: 'Get Rume', href: '#install' },
   secondary: { label: 'Read the source', href: REPO_URL, external: true },
 }

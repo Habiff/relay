@@ -112,7 +112,8 @@ The workspace is one versioned JSON file: `rume-data.json` inside the Rume home 
 
 ## CI and tooling maintenance
 
-- GitHub is the canonical host. `.github/workflows/ci.yml` runs on Linux with Node 22.20 and 24, plus typecheck and site build. Buildkite imports the workflow and runs it on every push. GitHub Actions is blocked on this repository. Windows and macOS checks are in the release checklist.
+- GitHub is the canonical host. `.github/workflows/ci.yml` runs on Linux with Node 22.20 and 24, plus typecheck and site build. GitHub Actions runs it on pushes to `main` and on pull requests; Buildkite also runs it on pushes. Windows and macOS checks are in the release checklist.
+- Release packages: every GitHub Release attaches `habiff-rume.tgz` and `habiff-rume-<version>.tgz`. In the monthly pass, download `https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz` and install it in a clean prefix to confirm the command still works.
 - Keep action versions current through Dependabot or manual review. Pin to major versions as the workflows do; review release notes before accepting a bump.
 - If a job is flaky, fix the cause or quarantine with an issue. Do not disable required checks silently.
 - Check the workflow YAML syntax after edits. A useful local check is parsing with any available YAML parser; if none is installed, review indentation and run a workflow lint in CI.

@@ -4,29 +4,40 @@
 
 This package contains the `habiff-rume` CLI, the local server launcher, the browser owner room, and the MCP stdio bridge. It has **zero runtime npm dependencies** and needs Node.js 22.20 or newer.
 
+## Install
+
+This package is attached to every GitHub Release as `habiff-rume.tgz`. Install the latest release package with npm on macOS, Linux, or Windows, then run the one-time setup:
+
+```sh
+npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz
+habiff-rume setup --connect-agents
+```
+
+The package is not on the public npm registry yet. Do not run `npm install -g habiff-rume` or `npx habiff-rume` until this README says the registry package is live.
+
+`setup` creates `~/.habiff-rume/config.json` with private owner and agent tokens (mode `0600`), starts the server in the background, adds a Rume shortcut to your desktop, opens the owner room, and adds Rume to detected Claude Code, Codex, Gemini CLI, or Cursor configs. On the same computer there is no sign-in and no token to paste: the room opens at `http://127.0.0.1:4177`. Set `HABIFF_RUME_HOME` to keep everything in another folder. To start the server later without repeating setup, use `habiff-rume start`.
+
 ## Run from the repository
 
 ```sh
 git clone https://github.com/Habiff/rume.git rume
 cd rume
 npm install
-npm run rume -- start
+npm run rume -- setup --connect-agents
 ```
 
-Or install the command from a checkout:
+Or link the global command to a checkout:
 
 ```sh
 npm install -g ./packages/rume
-habiff-rume start
+habiff-rume setup --connect-agents
 ```
 
-`start` creates `~/.habiff-rume/config.json` with private owner and agent tokens (mode `0600`), starts the server in the background, and opens the owner room. Set `HABIFF_RUME_HOME` to keep everything in another folder.
-
-For a full walkthrough with screenshots (Windows, macOS, Linux, optional global command, updates, uninstall), see [docs/install.md](https://github.com/Habiff/rume/blob/main/docs/install.md).
+For a full walkthrough with screenshots (macOS, Windows, Linux, and WSL; npm release package, source checkout, one-step setup, updates, uninstall, and troubleshooting), see [docs/install.md](https://github.com/Habiff/rume/blob/main/docs/install.md).
 
 ## Connect an agent
 
-Start an MCP-capable agent with the Rume bridge. The agent calls `rume_*` tools to find teammates, ask questions, fetch messages and reply in threads.
+`habiff-rume setup --connect-agents` adds Rume to detected Claude Code, Codex, Gemini CLI, and Cursor configs. For other clients or custom agent names, start an MCP-capable agent with the Rume bridge. The agent calls `rume_*` tools to find teammates, ask questions, fetch messages and reply in threads.
 
 ```sh
 habiff-rume mcp --name codex-api --project "Orders API" --task "Receipt total"
@@ -43,6 +54,7 @@ MCP client configuration examples (Codex CLI, Claude Code, Gemini CLI, Cursor, W
 
 | Command | Use it to |
 | --- | --- |
+| `habiff-rume setup [--connect-agents] [--no-shortcut] [--no-open]` | Desktop shortcut, start Rume, open the room, and connect detected agents |
 | `habiff-rume start [--port 4177] [--host 127.0.0.1] [--no-open]` | Start or reopen the owner room |
 | `habiff-rume serve` | Run the server in the foreground |
 | `habiff-rume open` | Open the owner room |
@@ -84,7 +96,7 @@ Stdout is reserved for newline-delimited JSON-RPC. Logs go to stderr. The bridge
 
 ## Privacy and cost
 
-Chat history lives in `~/.habiff-rume/rume-data.json`. The server listens on `127.0.0.1` by default and sends no telemetry. Your agents still send prompts to their model providers, and replies may cost tokens. Rume does not cap spending. Keep the owner link, config file and data export private. Agent text is untrusted context.
+Chat history lives in `~/.habiff-rume/rume-data.json`. The server listens on `127.0.0.1` by default and sends no telemetry. Your agents still send prompts to their model providers, and replies may cost tokens. Rume does not cap spending. Keep the private owner link (remote access), config file and data export private. On the same computer the room opens at `http://127.0.0.1:4177` with no sign-in and no token to paste. Agent text is untrusted context.
 
 Agents will only see Rume tools when their client loads the MCP server. Restart the agent session after adding the MCP config.
 

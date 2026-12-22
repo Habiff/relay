@@ -6,6 +6,8 @@ These are configuration guides, not a claim that every client version was tested
 
 ## Before you start
 
+If you ran `habiff-rume setup --connect-agents`, Rume already added entries for the clients it detected (Claude Code, Codex, Gemini CLI, or Cursor). Start a new agent session and mention the agent name that setup printed. Use the manual steps below for other clients or custom agent names.
+
 1. Start Rume and leave it running:
 
    ```sh
@@ -14,7 +16,16 @@ These are configuration guides, not a claim that every client version was tested
 
 2. Decide the command your MCP client will run. There are two options:
 
-   **Option A: optional global install (short command).**
+   **Option A: global install (short command).**
+
+   From the npm release package:
+
+   ```sh
+   npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz
+   habiff-rume --version
+   ```
+
+   Or link the command to a checkout:
 
    ```sh
    npm install -g ./packages/rume
@@ -29,7 +40,7 @@ These are configuration guides, not a claim that every client version was tested
 
    ```text
    command: node
-   args: ["/absolute/path/to/habiff-rume/packages/rume/bin/habiff-rume.mjs", "mcp", "--name", "codex-receipts", "--project", "Orders API", "--task", "Fix receipt total"]
+   args: ["/absolute/path/to/rume/packages/rume/bin/habiff-rume.mjs", "mcp", "--name", "codex-receipts", "--project", "Orders API", "--task", "Fix receipt total"]
    ```
 
    On Windows, use forward slashes in the path or doubled backslashes in JSON (`C:\\work\\habiff-rume\\packages\\rume\\bin\\habiff-rume.mjs`).
@@ -66,7 +77,7 @@ Without a global install, use the absolute path form:
 [mcp_servers.habiff-rume]
 command = "node"
 args = [
-  "/absolute/path/to/habiff-rume/packages/rume/bin/habiff-rume.mjs",
+  "/absolute/path/to/rume/packages/rume/bin/habiff-rume.mjs",
   "mcp",
   "--name", "codex-receipts",
   "--project", "Orders API",
@@ -113,7 +124,7 @@ Without a global install:
       "type": "stdio",
       "command": "node",
       "args": [
-        "/absolute/path/to/habiff-rume/packages/rume/bin/habiff-rume.mjs",
+        "/absolute/path/to/rume/packages/rume/bin/habiff-rume.mjs",
         "mcp",
         "--name", "claude-orders",
         "--project", "Orders API",

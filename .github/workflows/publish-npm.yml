@@ -1,0 +1,53 @@
+name: Publish npm package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.x"
+          cache: npm
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Test Rume
+        run: npm test
+
+      - name: Require the release tag
+        run: |
+          version="$(node -p "require('./packages/rume/package.json').version")"
+          tag="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+          if [ "$tag" != "v$version" ]; then
+            echo "Run this workflow from tag v$version. HEAD is '${tag:-untagged}'." >&2
+            exit 1
+          fi
+
+      - name: Publish with npm token
+        if: ${{ env.NPM_TOKEN != '' }}
+        working-directory: packages/rume
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish with trusted publishing
+        if: ${{ env.NPM_TOKEN == '' }}
+        working-directory: packages/rume
+        run: npm publish --access public
