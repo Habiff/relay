@@ -541,7 +541,7 @@ test('installed launchers use HABIFF_RUME_LAUNCHER for MCP and source installs f
   const old = process.env.HABIFF_RUME_LAUNCHER
   const oldComSpec = process.env.ComSpec
   try {
-    const launcher = process.platform === 'win32' ? process.execPath : '/opt/rume/rume'
+    const launcher = process.execPath
     process.env.HABIFF_RUME_LAUNCHER = launcher
     assert.equal(__test.launcherPath(), launcher)
     assert.deepEqual(__test.commandInvocation(['mcp', '--name', 'x']), {
