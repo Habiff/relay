@@ -659,7 +659,7 @@ async function cmdStatus(argv, { home, env = process.env } = {}) {
     out(`  Data       ${data.dataPath}`)
     if (!status.paused) {
       // Keep the owner link out of normal status output; "open" prints it.
-      out(`  Room       ${c.dim('run "habiff-rume open" to open the private owner room')}`)
+      out(`  Room       ${config.url}/ ${c.dim('(opens by itself on this computer)')}`)
     }
     return 0
   } catch (error) {
