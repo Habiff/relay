@@ -33,4 +33,4 @@ Maintainers read new issues during normal working weeks. Expect a first response
 
 Rume 0.2.0 and later are source-available under the PolyForm Noncommercial License 1.0.0. Personal and other noncommercial use is free. Commercial use requires a separate written license from Habiff. Versions 0.1.0 and earlier that were published under MIT keep those MIT terms.
 
-For licensing questions, partnership requests, or brand-use permission, email [support@habiff.si](mailto:support@habiff.si). For the parent brand, see [habiff.si](https://habiff.si).
+For licensing questions, partnership requests, or brand-use permission, email [victor@habiff.si](mailto:victor@habiff.si). For the parent brand, see [habiff.si](https://habiff.si).

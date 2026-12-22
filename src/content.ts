@@ -202,7 +202,7 @@ export const faq = {
     },
     {
       q: 'Do I need Docker or a database?',
-      a: 'No. Rume is one Node.js program that keeps its history in one local file. It needs Node.js 22.20 or later and runs on macOS, Linux, and Windows.',
+      a: 'No. Rume is one local program with one history file. Native installers bundle Node.js 22.22.1, so there is no separate runtime to install. npm and source installs require Node.js 22.20 or later. Rume runs on macOS, Linux, and Windows.',
     },
     {
       q: 'Which agents can join?',
