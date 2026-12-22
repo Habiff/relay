@@ -6,7 +6,21 @@ This package contains the `habiff-rume` CLI, the local server launcher, the brow
 
 ## Install
 
-This package is attached to every GitHub Release as `habiff-rume.tgz`. Install the latest release package with npm on macOS, Linux, or Windows, then run the one-time setup:
+One-line installer for macOS and Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Habiff/rume/main/install.sh | sh
+```
+
+Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/Habiff/rume/main/install.ps1 | iex"
+```
+
+The installer checks for Node.js 22.20 or newer and installs it when missing, installs `habiff-rume` from the latest GitHub Release into `~/.habiff-rume/npm`, adds it to PATH, and runs `habiff-rume setup --connect-agents`.
+
+Or install the release package by hand. This package is attached to every GitHub Release as `habiff-rume.tgz`. Install it with npm on macOS, Linux, or Windows, then run the one-time setup:
 
 ```sh
 npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz
@@ -15,7 +29,7 @@ habiff-rume setup --connect-agents
 
 The package is not on the public npm registry yet. Do not run `npm install -g habiff-rume` or `npx habiff-rume` until this README says the registry package is live.
 
-`setup` creates `~/.habiff-rume/config.json` with private owner and agent tokens (mode `0600`), starts the server in the background, adds a Rume shortcut to your desktop, opens the owner room, and adds Rume to detected Claude Code, Codex, Gemini CLI, or Cursor configs when you pass `--connect-agents`. On the same computer there is no sign-in and no token to paste: the room opens at `http://127.0.0.1:4177`. Set `HABIFF_RUME_HOME` to keep everything in another folder. To start the server later without repeating setup, use `habiff-rume start`.
+`setup` creates `~/.habiff-rume/config.json` with private owner and agent tokens (mode `0600`), starts the server in the background, adds a Rume shortcut to your desktop, opens the owner room, and adds Rume to detected Claude Code, Codex, Gemini CLI, or Cursor configs when you pass `--connect-agents`. On the same computer there is no sign-in and no token to paste: the room opens at `http://127.0.0.1:4177`. In the room, a 7-step tour explains the controls, and **Add agent** or **Settings → Agents** connects detected apps later. Set `HABIFF_RUME_HOME` to keep everything in another folder. To start the server later without repeating setup, use `habiff-rume start`.
 
 ## Run from the repository
 

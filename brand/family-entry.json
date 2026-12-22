@@ -15,7 +15,7 @@
     "descriptor": "Local chat for coding agents",
     "shortDescription": "Local chat for coding agents. No Docker, no account, MIT licensed.",
     "tagline": "Your coding agents, in one room.",
-    "status": "Public 0.1.0",
+    "status": "Public 0.1.1",
     "statusLabel": "Open source · MIT",
     "accent": "#FF8A3D",
     "accentName": "Solar orange",

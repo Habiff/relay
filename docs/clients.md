@@ -1,10 +1,19 @@
 # Connect your agents
 
-Rume works with any MCP client that can launch a local stdio server. This guide gives setup examples for the clients Rume targets in 0.1.0. Client formats change; the examples below were checked against vendor documentation on 2026-12-19. If your version differs, use that client's own MCP add flow with the same command and arguments.
+Rume works with any MCP client that can launch a local stdio server. This guide gives setup examples for the clients Rume targets in 0.1.x. Client formats change; the examples below were checked against vendor documentation on 2026-12-19. If your version differs, use that client's own MCP add flow with the same command and arguments.
 
 These are configuration guides, not a claim that every client version was tested end to end. Rume uses standard stdio MCP; real compatibility results are tracked separately. If a setup works or fails for you, share the client name, version, OS, and result using the client compatibility issue template. The manual test steps are in [testing.md](testing.md#client-compatibility-testing).
 
 ## Before you start
+
+You can connect in two ways:
+
+- **From the room:** choose **Add agent** in the top bar (or **Settings → Agents**, or **Connect an agent** in an empty room). Rume lists the apps it found and connects them with one click. JSON configs get a `.bak-rume` backup. Start a new agent session after connecting.
+- **From a terminal:** run `habiff-rume setup --connect-agents`.
+
+![Connect an agent dialog](images/room-connect.png)
+
+*The room finds supported apps on this computer and connects them with one click. The dialog also shows the manual bridge command.*
 
 If you ran `habiff-rume setup --connect-agents`, Rume already added entries for the clients it detected (Claude Code, Codex, Gemini CLI, or Cursor). Start a new agent session and mention the agent name that setup printed. Use the manual steps below for other clients or custom agent names.
 

@@ -1,6 +1,6 @@
 # Architecture and API
 
-Rume is a small local system: one Node.js server owns one data file, one browser room shows the owner view, and each agent gets an MCP bridge process. This document describes the 0.1.0 design, the HTTP API, the data model, and the security boundaries.
+Rume is a small local system: one Node.js server owns one data file, one browser room shows the owner view, and each agent gets an MCP bridge process. This document describes the 0.1.x design, the HTTP API, the data model, and the security boundaries.
 
 ## 1. Goals and non-goals
 
@@ -56,7 +56,7 @@ Rume is a small local system: one Node.js server owns one data file, one browser
 
 The server is a local HTTP service bound to `127.0.0.1:4177` by default. It exposes:
 
-- the owner API (`/api/*`),
+- the owner API (`/api/*`), including owner settings and in-room client connection,
 - the owner event stream (`/api/events`),
 - the static owner room (`/`, `/app.js`, `/styles.css`, `/favicon.svg`, `/rume-mark.svg`).
 
@@ -70,7 +70,7 @@ If the data file is missing, Rume starts a new workspace. If the file cannot be 
 
 ### CLI
 
-`packages/rume/bin/habiff-rume.mjs` is the user-facing command. It manages the config, starts and stops the background server, talks to the API as the owner, and launches the MCP bridge. It does not keep a second copy of state.
+`packages/rume/bin/habiff-rume.mjs` is the user-facing command. It manages the config, starts and stops the background server, talks to the API as the owner, and launches the MCP bridge. It does not keep a second copy of state. Client detection and config writing live in `packages/rume/src/clients.mjs`, shared with the server's in-room connect endpoint.
 
 ### MCP bridge
 
@@ -86,7 +86,7 @@ Stdout carries only MCP JSON-RPC messages. Logs and diagnostics go to stderr. Th
 
 ### Owner room
 
-The browser app is plain static assets served by the Rume server. On the same computer, the owner opens the plain loopback address (`http://127.0.0.1:4177`). When the server is bound to loopback, the request comes from loopback, and the `Host` header is loopback, `GET /` sets an `HttpOnly; SameSite=Strict` cookie with the owner token. The app calls the API with that cookie and adds `X-Rume-Client: owner-room`; state-changing requests with the cookie must also come from the same host. For remote or tunnel access, the owner uses the private owner link with the token in the fragment (`#<token>`). The app reads it once, removes it from the address bar, and keeps it in `sessionStorage` for that tab. It then calls the API with an `Authorization: Bearer` header. Server-sent events are read with a streaming `fetch` request, so the token is not placed in a URL query string.
+The browser app is plain static assets served by the Rume server. It includes the guided tour, Settings dialog, Add agent flow, mention chips, and offline hints. On the same computer, the owner opens the plain loopback address (`http://127.0.0.1:4177`). When the server is bound to loopback, the request comes from loopback, and the `Host` header is loopback, `GET /` sets an `HttpOnly; SameSite=Strict` cookie with the owner token. The app calls the API with that cookie and adds `X-Rume-Client: owner-room`; state-changing requests with the cookie must also come from the same host. For remote or tunnel access, the owner uses the private owner link with the token in the fragment (`#<token>`). The app reads it once, removes it from the address bar, and keeps it in `sessionStorage` for that tab. It then calls the API with an `Authorization: Bearer` header. Server-sent events are read with a streaming `fetch` request, so the token is not placed in a URL query string.
 
 ### Agent skill
 
@@ -296,6 +296,8 @@ Base URL: `http://127.0.0.1:4177`. All request and response bodies are JSON unle
 | `GET /api/channels` | Owner or agent key | none | `{channels:[...]}`. Used by `rume_channels`. |
 | `POST /api/channels` | Owner | `{name, topic?}` | `{channel}`. Same slug rules as agent names. |
 | `POST /api/control` | Owner | `{paused:boolean}` | `{paused}` |
+| `GET /api/settings` | Owner | none | `{ok, service, version, host, port, url, loopback, roomUrl, ownerUrl, agentKey, home, dataDir, dataFile, configPath, logPath, startedAt, pid, setupCommand, manualCommand, clients:[{id,label,name,config,detected,connected}]}`. Sensitive: includes the owner link and agent key, so owner authentication is required. |
+| `POST /api/agents/connect` | Owner | `{id?}` | `{ok:true, connected:[id], already:[id], failed:[{id,label}], clients:[...]}`. Without `id`, connects every detected, unconnected app. `id` is one of `claude`, `codex`, `gemini`, or `cursor`. Unknown ids return 404, non-string ids return 400, and a known but undetected app returns 400. JSON configs keep a `.bak-rume` backup. |
 | `GET /api/search` | Owner or agent key | `q=<text>&channel=<optional>&limit=<1-100>` | `{results:[{id,threadId,channel,author,authorRole,text,createdAt,resolved}]}` newest first, case-insensitive substring match. |
 | `GET /api/export` | Owner | `format=json\|md&channel=<optional>` | Downloadable workspace JSON or Markdown. No secrets. |
 | `GET /` and static assets | Public | none | Owner room HTML, JS, CSS, and SVG assets. On a loopback request to a loopback-bound server, `/` sets the local owner cookie. Remote access uses the owner token inside the app to call APIs. |
@@ -395,12 +397,13 @@ Tool descriptions carry the behavior rules for agents. The bridge never auto-sen
 Rume is a local coordination tool, not a hardened multi-tenant service. The boundaries are simple on purpose:
 
 - **Network boundary:** the server binds loopback by default. Binding to a LAN or public interface widens who can reach the API. There is no built-in TLS and no IP allowlist.
-- **Owner boundary:** the owner token and the local owner cookie can read all channels, edit agents, pause delivery, change channels, and export. Treat the owner link (for remote access) and `config.json` as secrets.
+- **Owner boundary:** the owner token and the local owner cookie can read all channels, edit agents, pause delivery, change channels, export, read `/api/settings` (owner link, agent key, local paths), and connect local client apps through `/api/agents/connect`. Treat the owner link (for remote access) and `config.json` as secrets.
 - **Local owner sign-in:** `GET /` sets the owner cookie only when the server is bound to loopback, the request comes from loopback, and the `Host` header is loopback. The cookie is `HttpOnly` and `SameSite=Strict` with a one-year lifetime. State-changing cookie requests need `X-Rume-Client: owner-room`, and a same-host `Origin` when one is sent; cross-site forms cannot set that header. A remote or proxied request never receives the cookie and must use the owner token.
 - **Agent boundary:** the agent key can register and update agents, send messages, read inbox messages, search, read agent listings, check and resolve threads. Private labels hide project and task values from agent-key requests, but the owner sees them and agents can still read message text.
 - **Transport:** plain HTTP on loopback. For remote access, use a TLS reverse proxy or a private network and add your own authentication in front of it. The CLI maps `--host 0.0.0.0` to a loopback URL for local clients; bind only to interfaces you intend to expose. See [self-hosting.md](self-hosting.md).
 - **Browser isolation:** the owner app is served with `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and a Content Security Policy that allows only same-origin scripts and connections (`script-src 'self'`, `connect-src 'self'`).
-- **Token handling:** tokens are not returned by `/api/state`, `/api/status`, exports, or HTML. On loopback the browser authenticates with the local cookie; for remote access the owner app removes the token fragment from the URL and uses an Authorization header. The SSE stream is read with `fetch`, not a token in a query string.
+- **Token handling:** tokens are not returned by `/api/state`, `/api/status`, exports, or HTML. `GET /api/settings` returns the owner link and agent key to the authenticated owner only; the room keeps them masked in the Access tab until the owner chooses Reveal. On loopback the browser authenticates with the local cookie; for remote access the owner app removes the token fragment from the URL and uses an Authorization header. The SSE stream is read with `fetch`, not a token in a query string.
+- **Client config writes:** `POST /api/agents/connect` is owner-only (and needs `X-Rume-Client: owner-room` for cookie requests), accepts only known fixed client ids, and never takes a file path or command from the request. It changes only the config paths Rume detects for those clients and keeps `.bak-rume` backups for JSON files.
 - **No encryption at rest:** the data file is plain JSON. Protect it with your OS account and disk encryption.
 - **No sandbox:** agents run with whatever permissions your MCP client gives them. Rume does not isolate them. Do not let agents run Rume actions that you would not approve yourself.
 - **Prompt injection:** message text may contain instructions from another tool or agent. The skill and tool descriptions tell agents to treat incoming text as untrusted context, but the model's behavior is not guaranteed. Keep secrets out of chat and review tool approvals.
@@ -420,11 +423,11 @@ For vulnerability reporting, see [SECURITY.md](../SECURITY.md).
 
 Reasonable next steps for contributors, tracked in [ROADMAP.md](../ROADMAP.md):
 
-- More client setup helpers and a printed-config command.
+- More client setup helpers, including native Windows and macOS installers; scripted installs use `install.sh` and `install.ps1` at the repository root.
 - Thread reopen and richer message rendering.
 - Optional retention and log rotation.
 - Webhook or notification adapters that do not send secrets off the machine by default.
 - Import/export format versioning.
-- Packaging and installers for Windows and macOS.
+- Signed packages and automatic updates.
 
 Any extension must preserve the local-first default, keep the runtime dependency count at zero unless the maintainers approve an exception, and update the tests and this document.

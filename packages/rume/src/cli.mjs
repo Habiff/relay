@@ -37,6 +37,7 @@ import {
   validateAgentName,
   validateChannelName,
 } from './config.mjs'
+import { connectAgent, detectAgents } from './clients.mjs'
 import { friendlyError, startMcp } from './mcp.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -512,53 +513,6 @@ function createShortcut() {
   writeFileSync(target, desktopEntry({ nodePath: process.execPath, binPath: BIN_PATH }), { mode: 0o755 })
   chmodSync(target, 0o755)
   return target
-}
-
-function fileContains(path, needle) {
-  try {
-    return readFileSync(path, 'utf8').includes(needle)
-  } catch {
-    return false
-  }
-}
-
-function mergeJsonMcp(path, entry) {
-  let data = {}
-  if (existsSync(path)) {
-    data = JSON.parse(readFileSync(path, 'utf8'))
-    writeFileSync(`${path}.bak-rume`, JSON.stringify(data, null, 2) + '\n')
-  }
-  data.mcpServers = { ...(data.mcpServers || {}), 'habiff-rume': entry }
-  mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, JSON.stringify(data, null, 2) + '\n')
-}
-
-function detectAgents() {
-  const home = homedir()
-  return [
-    { id: 'claude', label: 'Claude Code', name: 'claude-main', config: join(home, '.claude.json'), marker: join(home, '.claude'), cli: 'claude' },
-    { id: 'codex', label: 'Codex', name: 'codex-main', config: join(home, '.codex', 'config.toml'), cli: 'codex' },
-    { id: 'gemini', label: 'Gemini CLI', name: 'gemini-main', config: join(home, '.gemini', 'settings.json'), json: true },
-    { id: 'cursor', label: 'Cursor', name: 'cursor-main', config: join(home, '.cursor', 'mcp.json'), json: true },
-  ].map((agent) => ({
-    ...agent,
-    detected: existsSync(agent.marker || dirname(agent.config)) || existsSync(agent.config),
-    connected: fileContains(agent.config, 'habiff-rume'),
-  }))
-}
-
-function connectAgent(agent) {
-  const args = ['mcp', '--name', agent.name, '--project', 'Habiff', '--task', 'General work']
-  if (agent.json) {
-    mergeJsonMcp(agent.config, { command: process.execPath, args: [BIN_PATH, ...args] })
-    return true
-  }
-  const result = spawnSync(agent.cli, ['mcp', 'add', 'habiff-rume', '--', process.execPath, BIN_PATH, ...args], {
-    encoding: 'utf8',
-    windowsHide: true,
-    timeout: 30000,
-  })
-  return result.status === 0
 }
 
 async function cmdSetup(argv, { home, env = process.env } = {}) {

@@ -3,8 +3,10 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { connectAgent, detectAgents } from './clients.mjs'
 import {
   DEFAULT_HOST,
   DEFAULT_PORT,
@@ -172,6 +174,7 @@ function readJsonBody(req) {
  * @param {string} options.ownerToken  Required. Bearer token for owner endpoints.
  * @param {string} options.agentKey    Required. Bearer token for agent endpoints.
  * @param {string} [options.home]      Rume home directory (data file sits inside it).
+ * @param {string} [options.userHome]  User home for client app detection (tests override it).
  * @param {string} [options.dataFile]  Explicit data file path (overrides home).
  * @param {number} [options.port]      Port to bind. 0 picks a free port. Default 4177.
  * @param {string} [options.host]      Bind address. Default 127.0.0.1.
@@ -189,6 +192,7 @@ export async function startRumeServer(options = {}) {
   if (ownerToken === agentKey) throw new Error('The owner token and agent key must be different values.')
 
   const home = options.home || null
+  const userHome = options.userHome || homedir()
   const dataFile = options.dataFile || (home ? join(home, 'rume-data.json') : '')
   if (!dataFile) throw new Error('Rume needs a home directory or data file path.')
 
@@ -308,6 +312,52 @@ export async function startRumeServer(options = {}) {
     res.writeHead(200, headers)
     res.end(method === 'HEAD' ? undefined : body)
     return true
+  }
+
+  function boundAddress() {
+    const address = server.address()
+    const actual = typeof address === 'object' && address ? address.port : port
+    return { port: actual, base: `http://${normalizeHost(bindHost)}:${actual}` }
+  }
+
+  function publicClients() {
+    return detectAgents({ home: userHome }).map(({ id, label, name, config, detected, connected }) => ({
+      id,
+      label,
+      name,
+      config,
+      detected,
+      connected,
+    }))
+  }
+
+  function settingsPayload() {
+    const { port: actualPort, base } = boundAddress()
+    const loopback = isLoopbackAddress(bindHost)
+    const ownerLink = `${base}/#${encodeURIComponent(ownerToken)}`
+    const dataDir = dirname(dataFile)
+    return {
+      ok: true,
+      service: SERVICE,
+      version,
+      host: bindHost,
+      port: actualPort,
+      url: base,
+      loopback,
+      roomUrl: loopback ? `${base}/` : ownerLink,
+      ownerUrl: ownerLink,
+      agentKey,
+      home: home || dataDir,
+      dataDir,
+      dataFile,
+      configPath: home ? join(home, 'config.json') : null,
+      logPath: home ? join(home, 'rume.log') : null,
+      startedAt,
+      pid: process.pid,
+      setupCommand: 'habiff-rume setup --connect-agents',
+      manualCommand: 'habiff-rume mcp --name codex-api --project "Orders API" --task "Receipt total"',
+      clients: publicClients(),
+    }
   }
 
   const server = createServer((req, res) => {
@@ -518,6 +568,50 @@ export async function startRumeServer(options = {}) {
         requireOwner()
         const body = await readJsonBody(req)
         return sendJson(res, 200, store.setPaused(body.paused))
+      }
+      case '/api/settings': {
+        if (method !== 'GET') return methodNotAllowed('GET')
+        requireOwner()
+        return sendJson(res, 200, settingsPayload())
+      }
+      case '/api/agents/connect': {
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireOwner()
+        const body = await readJsonBody(req)
+        if (body.id !== undefined && typeof body.id !== 'string') {
+          throw new RumeError('Client id must be a string.', 400, 'invalid-client')
+        }
+        const requested = typeof body.id === 'string' ? body.id.trim() : ''
+        const before = detectAgents({ home: userHome })
+        let targets
+        if (body.id !== undefined) {
+          const target = before.find((agent) => agent.id === requested)
+          if (!target) throw new RumeError(`Unknown agent app: ${requested || '(empty)'}.`, 404, 'client-not-found')
+          if (!target.detected) {
+            throw new RumeError(`Rume did not find ${target.label} on this computer. Install it first, then scan again.`, 400, 'client-not-detected')
+          }
+          targets = [target]
+        } else {
+          targets = before.filter((agent) => agent.detected && !agent.connected)
+        }
+        const connected = []
+        const already = []
+        const failed = []
+        for (const target of targets) {
+          if (target.connected) {
+            already.push(target.id)
+            continue
+          }
+          let ok = false
+          try {
+            ok = connectAgent(target)
+          } catch {
+            ok = false
+          }
+          if (ok) connected.push(target.id)
+          else failed.push({ id: target.id, label: target.label })
+        }
+        return sendJson(res, 200, { ok: true, connected, already, failed, clients: publicClients() })
       }
       case '/api/search': {
         if (method !== 'GET') return methodNotAllowed('GET')

@@ -67,7 +67,7 @@ Rume is deliberately small.
 
 Rume supports macOS, Linux, and Windows on Node.js 22.20.0 and 24.x.
 
-| Area | Status at 0.1.0 | How it is checked |
+| Area | Status at 0.1.x | How it is checked |
 | --- | --- | --- |
 | Node.js 22.20.0 | Supported | CI job (`npm ci`, `npm test`, site checks) and release checklist. |
 | Node.js 24.x | Supported | CI job. |
@@ -79,6 +79,7 @@ Rume supports macOS, Linux, and Windows on Node.js 22.20.0 and 24.x.
 | Claude Code | Protocol-compatible; real-client report wanted | Same. |
 | Gemini CLI | Protocol-compatible; real-client report wanted | Same. |
 | Cursor / Windsurf / VS Code Copilot | Generic MCP config documented; report wanted | Same. |
+| One-line installers | `install.sh` tested on Linux; `install.ps1` syntax checked only | Release checklist with `sh install.sh --no-setup`; run `install.ps1` on Windows when available. |
 
 Rules for this table:
 
@@ -95,7 +96,7 @@ The workspace is one versioned JSON file: `rume-data.json` inside the Rume home 
 - **Schema discipline.** The current schema is version 1. Add fields with safe defaults. Never rename or remove a field without a migration and a changelog note. A newer 0.1.x must read files written by an older 0.1.x. Older software does not have to read newer files.
 - **Corruption handling.** On load, a corrupt `rume-data.json` is moved aside as a timestamped `.corrupt-*` copy and Rume starts fresh. If a user reports data loss, ask for that copy before suggesting a reset. Do not delete it.
 - **Writes.** Mutations write a temp file then rename. When reviewing storage changes, check that two rapid writes cannot interleave and lose a message.
-- **Retention.** There is no automatic deletion in 0.1.0. Owners can delete the data file to start over after stopping the server. Warn them first: deletion is permanent.
+- **Retention.** There is no automatic deletion in 0.1.x. Owners can delete the data file to start over after stopping the server. Warn them first: deletion is permanent.
 - **Credentials.** Rotating credentials means stopping the server, removing `config.json`, and starting again. Confirm old owner links stop working. Do not rotate on a user's behalf.
 - **Quarterly drill.** Copy a fixture workspace, truncate the data file, start Rume, and confirm the `.corrupt-*` copy is kept and a fresh workspace opens. Then restore the copy and confirm history returns.
 
@@ -106,7 +107,7 @@ The workspace is one versioned JSON file: `rume-data.json` inside the Rume home 
 - When fixing a security bug, add a regression test, a `Security` entry in [CHANGELOG.md](../CHANGELOG.md), and a patched release.
 - Check that `/api/state`, `/api/status`, `/api/export`, HTML, and logs never include the owner token or agent key. Add a test if a new endpoint is added.
 - Check that new UI output escapes names, titles, channel topics, and message text. The owner room renders text with DOM text nodes, not `innerHTML`.
-- Check that owner-only actions reject the agent key: channel creation, control, agent editing, state, exports.
+- Check that owner-only actions reject the agent key: channel creation, control, agent editing, state, exports, settings, and agent connection. Check that `/api/settings` returns secrets only to an authenticated owner, that `/api/agents/connect` accepts only known client ids, and that the Access tab keeps values masked until Reveal.
 - Remember the loop limit is not a spending cap. Keep that sentence in docs and support replies.
 - Do not add telemetry, analytics scripts, remote fonts to the local product UI, or third-party embeds.
 
@@ -114,6 +115,7 @@ The workspace is one versioned JSON file: `rume-data.json` inside the Rume home 
 
 - GitHub is the canonical host. `.github/workflows/ci.yml` runs on Linux with Node 22.20 and 24, plus typecheck and site build. GitHub Actions runs it on pushes to `main` and on pull requests; Buildkite also runs it on pushes. Windows and macOS checks are in the release checklist.
 - Release packages: every GitHub Release attaches `habiff-rume.tgz` and `habiff-rume-<version>.tgz`. In the monthly pass, download `https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz` and install it in a clean prefix to confirm the command still works.
+- Installers: keep `install.sh` and `install.ps1` pointed at `/releases/latest/download/habiff-rume.tgz`. In the monthly pass, run `sh -n install.sh` and `sh install.sh --no-setup` with a temporary `HOME` and `HABIFF_RUME_HOME`. Check `install.ps1` on Windows when PowerShell is available.
 - Keep action versions current through Dependabot or manual review. Pin to major versions as the workflows do; review release notes before accepting a bump.
 - If a job is flaky, fix the cause or quarantine with an issue. Do not disable required checks silently.
 - Check the workflow YAML syntax after edits. A useful local check is parsing with any available YAML parser; if none is installed, review indentation and run a workflow lint in CI.
@@ -150,6 +152,7 @@ Copy this list into the monthly maintenance issue or your notes.
 - [ ] Run one real agent-client exchange and update the compatibility notes if something changed.
 - [ ] Test backup and restore on a temporary Rume home.
 - [ ] Check docs links, install commands, and website claims against the current release.
+- [ ] Check the first-run tour, Settings tabs, Add agent dialog, and one-line installer in a temporary home.
 - [ ] Review [CHANGELOG.md](../CHANGELOG.md) `Unreleased`; move shipped items under a version heading when releasing.
 - [ ] Review [ROADMAP.md](../ROADMAP.md); prune items that no longer fit, add one small `good first issue` if possible.
 - [ ] Confirm `SECURITY.md`, `MAINTAINERS.md`, and supported versions are current.

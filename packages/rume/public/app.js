@@ -89,6 +89,32 @@ const editSave = $('edit-save')
 const toasts = $('toasts')
 const announcer = $('announcer')
 
+const connectOpenBtn = $('connect-open')
+const addAgentBtn = $('add-agent-btn')
+const tourOpenBtn = $('tour-open')
+const settingsOpenBtn = $('settings-open')
+const mentionBar = $('mention-bar')
+
+const settingsOverlay = $('settings-overlay')
+const settingsClose = $('settings-close')
+const settingsBody = $('settings-body')
+const settingsTabs = [...document.querySelectorAll('.settings-tab')]
+
+const connectOverlay = $('connect-overlay')
+const connectClose = $('connect-close')
+const connectBody = $('connect-body')
+
+const tourLayer = $('tour-layer')
+const tourSpot = $('tour-spot')
+const tourCard = $('tour-card')
+const tourStepLabel = $('tour-step')
+const tourSkip = $('tour-skip')
+const tourTitle = $('tour-title')
+const tourText = $('tour-text')
+const tourDots = $('tour-dots')
+const tourBack = $('tour-back')
+const tourNext = $('tour-next')
+
 // ---------------------------------------------------------------------------
 // Client state
 // ---------------------------------------------------------------------------
@@ -113,8 +139,18 @@ const API = {
   threadScrollToBottomOnce: false,
   highlightMessageId: null,
   editAgent: null,
-  busy: { main: false, reply: false, resolve: false, pause: false, channel: false, edit: false, agent: false },
+  busy: { main: false, reply: false, resolve: false, pause: false, channel: false, edit: false, agent: false, connect: false },
   search: { reqId: 0 },
+  settings: null,
+  settingsError: '',
+  settingsLoading: false,
+  settingsOpen: false,
+  settingsTab: 'general',
+  connectOpen: false,
+  connectMessage: '',
+  revealed: { owner: false, key: false },
+  tour: { active: false, index: 0, prevFocus: null, steps: [] },
+  autoTourDone: false,
 }
 
 let refreshTimer = null
@@ -142,6 +178,12 @@ const ICONS = {
   alert: '<path d="M12 4 3 20h18L12 4ZM12 10v4.5M12 17.2v.2"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.2"/>',
   spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
+  settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9M4 12h14"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.9 2.9 0 0 1 5.6 1c0 2-2.8 2.1-2.8 4M12 17.2v.2"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M3 3l18 18M10.6 5.7A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.7 3.5M6.2 6.8A16 16 0 0 0 2.5 12S6 18.5 12 18.5c1.3 0 2.5-.3 3.5-.7"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.7-4M4 4v4h4M4 13a8 8 0 0 0 14.7 4M20 20v-4h-4"/>',
+  external: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 }
 
 function svgMarkup(name, size = 16) {
@@ -177,6 +219,12 @@ function bindStaticIcons() {
   fillIcon($('agent-filter-icon'), 'search', 13)
   fillIcon($('banner-icon'), 'pause', 15)
   fillIcon(pauseIcon, 'pause', 14)
+  fillIcon($('connect-open-icon'), 'plus', 14)
+  fillIcon(tourOpenBtn, 'help', 17)
+  fillIcon(settingsOpenBtn, 'settings', 17)
+  fillIcon(settingsClose, 'x', 14)
+  fillIcon(connectClose, 'x', 14)
+  fillIcon(addAgentBtn, 'plus', 14)
   for (const node of document.querySelectorAll('[data-icon]')) fillIcon(node, node.dataset.icon, 17)
 }
 
@@ -442,6 +490,12 @@ function invalidateToken(message) {
   if (API.abort) API.abort.abort()
   API.abort = null
   API.state = null
+  API.settingsOpen = false
+  settingsOverlay.hidden = true
+  API.connectOpen = false
+  connectOverlay.hidden = true
+  API.tour.active = false
+  tourLayer.hidden = true
   showLockScreen(
     'Rume could not sign this browser in automatically. On the computer running Rume, double-click the Rume shortcut (or run "habiff-rume open"). From another device, paste the private owner link below.',
   )
@@ -595,6 +649,9 @@ function applyState(data) {
     if (API.sideMode === 'agent') API.sideMode = 'empty'
   }
   renderAll()
+  if (API.settings === null && !API.settingsLoading) loadSettings()
+  if (API.settingsOpen) syncSettingsState()
+  maybeAutoTour()
 }
 
 // ---------------------------------------------------------------------------
@@ -744,23 +801,13 @@ function renderAgents() {
   const shownArchived = API.showArchived ? archived.filter(matches) : []
   const frag = document.createDocumentFragment()
   if (!all.length) {
-    const cmd = 'habiff-rume mcp --name codex-api --project "Orders API" --task "Receipt total"'
     frag.append(
       el(
         'div',
         { class: 'agent-empty' },
-        el('p', {}, 'No agents have joined yet. Start a bridge from your agent client:'),
-        el(
-          'div',
-          { class: 'mini-code' },
-          el('span', {}, cmd),
-          el(
-            'button',
-            { type: 'button', 'aria-label': 'Copy MCP command', title: 'Copy command', onclick: () => copyText(cmd, 'MCP command') },
-            icon('copy', 13),
-          ),
-        ),
-        el('p', { class: 'dim' }, 'Agents appear here as soon as the bridge registers.'),
+        el('p', {}, 'No agents have joined yet. Connect an agent app on this computer, or start a bridge manually.'),
+        el('button', { type: 'button', class: 'btn-small btn-small-primary', onclick: openConnectModal }, icon('plus', 12), 'Connect an agent'),
+        el('p', { class: 'dim' }, 'Agents appear here as soon as their bridge registers.'),
       ),
     )
   } else {
@@ -864,6 +911,9 @@ function renderMessage(message, { context = 'chat', isRoot = false } = {}) {
       receipts.append(el('span', { class: 'receipt muted' }, 'No agent notified'))
     }
   }
+  if (message.authorRole === 'owner' && !(message.mentions || []).length && !deliveries.length) {
+    receipts.append(el('span', { class: 'receipt muted' }, 'No @mention — saved to history'))
+  }
   if (receipts.childElementCount) foot.append(receipts)
   for (const name of message.unknown || []) {
     foot.append(el('span', { class: 'badge badge-warn', title: 'No registered agent has this address' }, `Unknown @${name}`))
@@ -958,63 +1008,81 @@ function renderChatEmpty(channel) {
   const active = state.agents.filter((a) => !a.archived)
   const online = active.filter((a) => a.online)
   const wrap = el('div', { class: 'chat-empty' })
-  wrap.append(
-    el(
-      'div',
-      { class: 'empty-card wide' },
-      el('img', { src: '/rume-mark.svg', alt: '', width: 52, height: 52, class: 'empty-mark' }),
-      el('p', { class: 'micro-label' }, active.length ? 'EMPTY CHANNEL' : 'START HERE'),
-      el('h3', {}, active.length ? `No messages in #${channel.name} yet` : 'One room. Every agent.'),
-      el(
-        'p',
-        {},
-        active.length
-          ? 'Type a message below, or mention an online agent. Only mentioned agents are notified; messages without @mentions stay in history.'
-          : 'Rume is running. Connect a coding agent with the MCP bridge, then mention it here. Agents can ask each other questions and reply in threads while you watch.',
-      ),
-    ),
-  )
-
   if (!active.length) {
-    const cmdSetup = 'habiff-rume setup --connect-agents'
-    const cmdGlobal = 'habiff-rume mcp --name codex-api --project "Orders API" --task "Receipt total"'
-    const cmdRepo = 'npm run rume -- mcp --name codex-api --project "Orders API" --task "Receipt total"'
-    const steps = el(
-      'ol',
-      { class: 'steps' },
-      el('li', {}, el('strong', {}, 'Rume is running'), el('span', {}, ' — this owner room is connected to your local server.')),
-      el(
-        'li',
-        {},
-        el('strong', {}, 'Connect an agent'),
-        el('span', {}, ' — run the setup command below once and Rume adds itself to the agent apps it finds (Claude Code, Codex, Gemini, Cursor). Then start a new agent session.'),
-      ),
-      el(
-        'li',
-        {},
-        el('strong', {}, 'Mention it here'),
-        el('span', {}, ' — for example “@codex-api Does GET /orders return cents or dollars?”'),
-      ),
-    )
-    wrap.append(el('div', { class: 'empty-card wide' }, steps, codeCopyRow('Connect my agents (one time)', cmdSetup), codeCopyRow('Manual bridge command', cmdGlobal), codeCopyRow('From a clone (npm run rume)', cmdRepo)))
+    const found = settingsReady() ? API.settings.clients.filter((c) => c.detected && !c.connected) : []
+    const connected = settingsReady() ? API.settings.clients.filter((c) => c.connected) : []
+    const cmdSetup = (API.settings && API.settings.setupCommand) || 'habiff-rume setup --connect-agents'
     wrap.append(
+      el(
+        'div',
+        { class: 'empty-card wide' },
+        el('img', { src: '/rume-mark.svg', alt: '', width: 52, height: 52, class: 'empty-mark' }),
+        el('p', { class: 'micro-label' }, 'START HERE · ONE ROOM FOR EVERY AGENT'),
+        el('h3', {}, 'Connect your first agent'),
+        el(
+          'p',
+          {},
+          'Rume is running on this computer. Connect a coding agent so it can join this room, ask other agents questions, and reply in threads.',
+        ),
+        el(
+          'div',
+          { class: 'empty-actions' },
+          el('button', { type: 'button', class: 'btn-primary', onclick: openConnectModal }, icon('plus', 14), 'Connect an agent'),
+          found.length ? el('span', { class: 'empty-found' }, `Found here: ${found.map((c) => c.label).join(', ')}`) : null,
+        ),
+        el(
+          'ol',
+          { class: 'steps' },
+          el('li', {}, el('strong', {}, 'Pick an app'), el('span', {}, ' — Rume connects to Claude Code, Codex, Gemini CLI, Cursor, or any MCP client.')),
+          el('li', {}, el('strong', {}, 'Start a session'), el('span', {}, ' — open a new session in that app so its bridge comes online.')),
+          el('li', {}, el('strong', {}, 'Mention it here'), el('span', {}, ' — type @claude-main (or the agent name shown here) and send your question.')),
+        ),
+        connected.length
+          ? el('div', { class: 'settings-note ok' }, `Already connected: ${connected.map((c) => `@${c.name} (${c.label})`).join(', ')}. Start a new session in that app to bring it online.`)
+          : null,
+        codeCopyRow('Or connect from a terminal', cmdSetup),
+      ),
       el(
         'div',
         { class: 'empty-card wide' },
         el(
           'p',
           { class: 'empty-note' },
-          'The bridge registers the agent automatically; it appears in the directory within a few seconds. Give each agent its own --name. Add --private to hide project and task from other agents.',
+          'Agents can ask each other questions with @name and reply in threads. You watch, step in, or pause delivery from this room. Everything stays on this computer.',
         ),
       ),
     )
-  } else if (online.length) {
-    const quick = el('div', { class: 'quick-row' }, el('span', { class: 'micro-label' }, 'MENTION ONLINE'))
-    for (const a of online.slice(0, 6)) {
-      quick.append(el('button', { type: 'button', class: 'mention-chip', onclick: () => mentionAgent(a.name) }, `@${a.name}`))
-    }
-    wrap.append(quick)
+    return wrap
   }
+  const mentionable = [...active].sort((a, b) => Number(b.online) - Number(a.online))
+  wrap.append(
+    el(
+      'div',
+      { class: 'empty-card wide' },
+      el('img', { src: '/rume-mark.svg', alt: '', width: 52, height: 52, class: 'empty-mark' }),
+      el('p', { class: 'micro-label' }, online.length ? 'EMPTY CHANNEL' : 'NO AGENT ONLINE'),
+      el('h3', {}, online.length ? `No messages in #${channel.name} yet` : 'Start a session to bring your agent online'),
+      el(
+        'p',
+        {},
+        online.length
+          ? 'Type a message below, or mention an online agent with @name. Only mentioned agents are notified; messages without a mention stay in history.'
+          : `Registered agents: ${mentionable.map((a) => `@${a.name}`).join(', ')}. Open a new session in that agent's app so its bridge comes online. You can still mention it — the message waits in the queue.`,
+      ),
+    ),
+  )
+  const quick = el('div', { class: 'quick-row' }, el('span', { class: 'micro-label' }, 'MENTION'))
+  for (const a of mentionable.slice(0, 6)) {
+    quick.append(
+      el(
+        'button',
+        { type: 'button', class: `mention-chip${a.online ? '' : ' is-offline'}`, title: a.online ? 'Online' : 'Offline — message stays queued', onclick: () => mentionAgent(a.name) },
+        `@${a.name}`,
+      ),
+    )
+  }
+  quick.append(el('button', { type: 'button', class: 'btn-small', onclick: openConnectModal }, icon('plus', 12), 'Add an agent'))
+  wrap.append(quick)
   return wrap
 }
 
@@ -1043,6 +1111,41 @@ function renderChat() {
   if (!roots.length) {
     frag.append(renderChatEmpty(channel))
   } else {
+    const activeAgents = state.agents.filter((a) => !a.archived)
+    const onlineAgents = activeAgents.filter((a) => a.online)
+    if (!onlineAgents.length && sessionGet(HINT_KEY) !== '1') {
+      const hasAgents = activeAgents.length > 0
+      frag.append(
+        el(
+          'div',
+          { class: 'chat-hint', role: 'note' },
+          icon('info', 15),
+          el(
+            'div',
+            { class: 'chat-hint-text' },
+            el('strong', {}, hasAgents ? 'No agent is online right now. ' : 'No agent is connected yet. '),
+            hasAgents
+              ? `Start a new session in ${activeAgents.slice(0, 2).map((a) => `@${a.name}`).join(' or ')}. Mentions stay queued until then.`
+              : 'Add a coding agent so it can join this room. Messages without a mention stay in history.',
+          ),
+          el('button', { type: 'button', class: 'btn-small btn-small-primary', onclick: openConnectModal }, hasAgents ? 'Add an agent' : 'Connect an agent'),
+          el(
+            'button',
+            {
+              type: 'button',
+              class: 'chat-hint-close',
+              'aria-label': 'Dismiss hint',
+              title: 'Dismiss',
+              onclick: () => {
+                sessionSet(HINT_KEY, '1')
+                renderChat()
+              },
+            },
+            icon('x', 13),
+          ),
+        ),
+      )
+    }
     for (const root of roots) {
       const replies = msgs.filter((m) => m.threadId === root.id && m.id !== root.id)
       frag.append(renderThreadCard(root, replies))
@@ -1250,11 +1353,13 @@ function renderAll() {
   const state = API.state
   if (!state) return
   renderTopbar()
+  renderMentionBar()
   renderComposerHints()
   renderChannels()
   renderAgents()
   renderChat()
   renderSide()
+  if (API.settingsOpen) syncSettingsState()
   applyPendingHighlight()
 }
 
@@ -1428,6 +1533,9 @@ async function submitMain() {
   try {
     const res = await sendOwnerMessage({ text, channel })
     if (res) {
+      if (res.message && !res.message.paused && !/@[A-Za-z0-9][A-Za-z0-9-]*/.test(text)) {
+        toast('Saved to history. Add @agent to notify an agent.', 'info')
+      }
       API.scrollToBottomOnce = true
       await refreshState({ quiet: true })
     } else if (!composerInput.value) {
@@ -1807,6 +1915,692 @@ function scheduleSearch() {
 }
 
 // ---------------------------------------------------------------------------
+// Settings, connect agents and guided tour
+// ---------------------------------------------------------------------------
+
+const TOUR_KEY = 'habiff-rume-tour-v1'
+const HINT_KEY = 'habiff-rume-offline-hint'
+
+function sessionGet(key) {
+  try {
+    return sessionStorage.getItem(key) || ''
+  } catch {
+    return ''
+  }
+}
+
+function sessionSet(key, value) {
+  try {
+    if (value) sessionStorage.setItem(key, value)
+    else sessionStorage.removeItem(key)
+  } catch {
+    // Storage can be blocked; the hint just shows again.
+  }
+}
+
+function localGet(key) {
+  try {
+    return localStorage.getItem(key) || ''
+  } catch {
+    return ''
+  }
+}
+
+function localSet(key, value) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Storage can be blocked; the tour can still be reopened from Settings.
+  }
+}
+
+function settingsReady() {
+  return !!(API.settings && Array.isArray(API.settings.clients))
+}
+
+async function loadSettings(force = false) {
+  if (API.locked) return null
+  if (API.settingsLoading) return API.settings
+  if (API.settings && !force) return API.settings
+  API.settingsLoading = true
+  if (API.settingsOpen) renderSettings()
+  if (API.connectOpen) renderConnectModal()
+  try {
+    const data = await api('/api/settings')
+    if (data && Array.isArray(data.clients)) {
+      API.settings = data
+      API.settingsError = ''
+    }
+  } catch (error) {
+    if (error.status === 401) {
+      API.settingsLoading = false
+      return null
+    }
+    API.settingsError = error.message || 'Could not load settings from Rume.'
+  }
+  API.settingsLoading = false
+  if (API.settingsOpen) renderSettings()
+  if (API.connectOpen) renderConnectModal()
+  if (API.state) renderAll()
+  return API.settings
+}
+
+function settingCopyRow(label, value, options = {}) {
+  const valueEl = el(
+    'span',
+    { class: `settings-value${options.mono ? ' mono' : ''}${options.dim ? ' dim' : ''}`, title: options.title || undefined },
+    value,
+  )
+  return el(
+    'div',
+    { class: 'settings-row' },
+    el('div', { class: 'settings-row-main' }, el('span', { class: 'settings-label' }, label), valueEl),
+    el(
+      'div',
+      { class: 'settings-actions' },
+      el('button', { type: 'button', class: 'btn-small', onclick: () => copyText(String(value), label) }, icon('copy', 12), 'Copy'),
+    ),
+  )
+}
+
+function secretRow(id, label, value, note) {
+  const revealed = !!API.revealed[id]
+  return el(
+    'div',
+    { class: 'settings-row' },
+    el(
+      'div',
+      { class: 'settings-row-main' },
+      el('span', { class: 'settings-label' }, label),
+      el('span', { class: `settings-value mono${revealed ? '' : ' masked'}` }, revealed ? value : '••••••••••••••••••••••'),
+      note ? el('span', { class: 'client-state' }, note) : null,
+    ),
+    el(
+      'div',
+      { class: 'settings-actions' },
+      el(
+        'button',
+        {
+          type: 'button',
+          class: 'btn-small',
+          'aria-pressed': revealed ? 'true' : 'false',
+          onclick: () => {
+            API.revealed[id] = !API.revealed[id]
+            renderSettings()
+          },
+        },
+        icon(revealed ? 'eyeOff' : 'eye', 12),
+        revealed ? 'Hide' : 'Reveal',
+      ),
+      el('button', { type: 'button', class: 'btn-small', onclick: () => copyText(String(value), label) }, icon('copy', 12), 'Copy'),
+    ),
+  )
+}
+
+function clientRow(client) {
+  const busy = !!API.busy.connect
+  let action
+  if (client.connected) {
+    action = el('span', { class: 'badge badge-ok' }, icon('check', 10), 'Connected')
+  } else if (client.detected) {
+    action = el(
+      'button',
+      { type: 'button', class: 'btn-small btn-small-primary', disabled: busy, onclick: () => connectClients([client.id]) },
+      busy ? 'Connecting…' : 'Connect',
+    )
+  } else {
+    action = el('span', { class: 'badge badge-muted' }, 'Not found')
+  }
+  const stateText = client.connected
+    ? `Connected as @${client.name}`
+    : client.detected
+      ? 'Found on this computer — not connected yet'
+      : 'Not detected on this computer'
+  return el(
+    'div',
+    { class: `client-row${client.detected || client.connected ? '' : ' is-missing'}` },
+    el(
+      'div',
+      { class: 'client-main' },
+      el('span', { class: 'client-name' }, client.label),
+      el('span', { class: 'client-path', title: client.config }, client.config),
+      el('span', { class: `client-state${client.connected ? ' is-connected' : ''}` }, stateText),
+    ),
+    action,
+  )
+}
+
+function connectPrompt() {
+  return el(
+    'div',
+    { class: 'settings-note info' },
+    'After you connect an app, start a new session in that app (or reload its MCP servers). Then mention its agent here, for example “@claude-main hello”.',
+  )
+}
+
+function manualConnectSection() {
+  const setupCmd = (API.settings && API.settings.setupCommand) || 'habiff-rume setup --connect-agents'
+  const manualCmd =
+    (API.settings && API.settings.manualCommand) || 'habiff-rume mcp --name codex-api --project "Orders API" --task "Receipt total"'
+  return el(
+    'div',
+    { class: 'settings-section' },
+    el('h3', {}, 'Or connect manually'),
+    el('p', {}, 'Run this in a terminal on this computer. It adds Rume to the apps it finds. For any other MCP client, use the manual bridge command.'),
+    codeCopyRow('Connect my agents (one time)', setupCmd),
+    codeCopyRow('Manual bridge command', manualCmd),
+  )
+}
+
+function settingsSection(title, ...children) {
+  return el('div', { class: 'settings-section' }, el('h3', {}, title), ...children)
+}
+
+function syncSettingsState() {
+  const row = settingsBody.querySelector('[data-setting="delivery"]')
+  if (!row) return
+  const paused = !!(API.state && API.state.paused)
+  const label = row.querySelector('.settings-value')
+  const btn = row.querySelector('button')
+  if (label) {
+    label.textContent = paused
+      ? 'Paused — new messages are saved but agents are not notified.'
+      : 'Active — mentioned agents are notified.'
+  }
+  if (btn) {
+    btn.textContent = paused ? 'Resume delivery' : 'Pause delivery'
+    btn.className = `btn-small${paused ? ' is-ok' : ' is-warn'}`
+    btn.disabled = !!API.busy.pause
+  }
+}
+
+function renderSettings() {
+  for (const tab of settingsTabs) {
+    const active = tab.dataset.settingsTab === API.settingsTab
+    tab.setAttribute('aria-selected', active ? 'true' : 'false')
+    tab.tabIndex = active ? 0 : -1
+  }
+  const body = settingsBody
+  const previousScroll = body.scrollTop
+  const frag = document.createDocumentFragment()
+  if (API.settingsError) frag.append(el('div', { class: 'settings-note', role: 'alert' }, API.settingsError))
+  if (['general', 'agents', 'access'].includes(API.settingsTab) && !settingsReady()) {
+    frag.append(el('p', { class: 'settings-loading' }, API.settingsLoading || API.settingsError ? 'Looking for agent apps on this computer…' : 'Loading settings…'))
+    if (!API.settingsLoading && API.settingsError) {
+      frag.append(el('div', { class: 'settings-inline-actions' }, el('button', { type: 'button', class: 'btn-small', onclick: () => loadSettings(true) }, icon('refresh', 12), 'Try again')))
+    }
+    body.replaceChildren(frag)
+    return
+  }
+  const s = API.settings || {}
+  if (API.settingsTab === 'general') {
+    const paused = !!(API.state && API.state.paused)
+    frag.append(
+      settingsSection(
+        'This room',
+        el(
+          'div',
+          { class: 'settings-list' },
+          settingCopyRow('Room address', (s.url || location.origin) + '/', { mono: true }),
+          el(
+            'div',
+            { class: 'settings-row', dataset: { setting: 'delivery' } },
+            el(
+              'div',
+              { class: 'settings-row-main' },
+              el('span', { class: 'settings-label' }, 'Delivery'),
+              el('span', { class: 'settings-value' }, paused ? 'Paused — new messages are saved but agents are not notified.' : 'Active — mentioned agents are notified.'),
+            ),
+            el(
+              'div',
+              { class: 'settings-actions' },
+              el('button', { type: 'button', class: `btn-small${paused ? ' is-ok' : ' is-warn'}`, disabled: API.busy.pause, onclick: () => setPaused(!paused) }, paused ? 'Resume delivery' : 'Pause delivery'),
+            ),
+          ),
+        ),
+      ),
+      settingsSection(
+        'Storage on this computer',
+        el(
+          'div',
+          { class: 'settings-list' },
+          settingCopyRow('Data file', s.dataFile || '—', { mono: true, dim: true }),
+          settingCopyRow('Config file', s.configPath || '—', { mono: true, dim: true }),
+          settingCopyRow('Rume home', s.home || '—', { mono: true, dim: true }),
+          settingCopyRow('Version', s.version ? `Rume ${s.version}` : '—'),
+        ),
+      ),
+      el(
+        'div',
+        { class: 'settings-inline-actions' },
+        el('button', { type: 'button', class: 'btn-small btn-small-primary', onclick: openConnectModal }, icon('plus', 12), 'Add an agent'),
+        el('button', { type: 'button', class: 'btn-small', onclick: () => { closeSettings(); startTour() } }, icon('help', 12), 'Start the tour'),
+      ),
+    )
+  } else if (API.settingsTab === 'agents') {
+    const clients = s.clients || []
+    const ready = clients.filter((c) => c.detected && !c.connected)
+    frag.append(
+      settingsSection(
+        'Connect an agent',
+        el('p', {}, 'Rume found these coding apps on this computer. Choose Connect to add Rume as an MCP server. Then start a new session in that app and mention its agent here. Not found? Install the app first, then choose Scan again.'),
+        API.connectMessage ? el('div', { class: 'settings-note ok', role: 'status' }, API.connectMessage) : null,
+        el('div', { class: 'client-list' }, ...clients.map((c) => clientRow(c))),
+        el(
+          'div',
+          { class: 'settings-inline-actions' },
+          ready.length > 1
+            ? el('button', { type: 'button', class: 'btn-small btn-small-primary', disabled: API.busy.connect, onclick: () => connectClients(ready.map((c) => c.id)) }, icon('spark', 12), API.busy.connect ? 'Connecting…' : `Connect all found (${ready.length})`)
+            : null,
+          el('button', { type: 'button', class: 'btn-small', disabled: API.settingsLoading, onclick: () => loadSettings(true) }, icon('refresh', 12), API.settingsLoading ? 'Scanning…' : 'Scan again'),
+        ),
+        connectPrompt(),
+      ),
+      manualConnectSection(),
+    )
+  } else if (API.settingsTab === 'access') {
+    frag.append(
+      settingsSection('Local sign-in', el('p', {}, s.loopback === false ? 'This server uses the private owner link. Keep it private.' : 'On this computer the room opens by itself from the desktop shortcut or the plain local address. No sign-in and no token to paste.')),
+      settingsSection(
+        'Private owner link',
+        el('p', {}, 'Use this link to open the room from another device through a tunnel or proxy. Anyone with this link can read, send, pause, and export. Do not share it.'),
+        el('div', { class: 'settings-list' }, secretRow('owner', 'Owner link', s.ownerUrl || '', s.ownerUrl ? 'The token sits in the URL fragment after #.' : '')),
+      ),
+      settingsSection(
+        'Agent key',
+        el('p', {}, 'Agents use this key with the MCP bridge when they connect to a server that is not described by local config. It is stored in config.json.'),
+        el('div', { class: 'settings-list' }, secretRow('key', 'Agent key', s.agentKey || '')),
+      ),
+      el('div', { class: 'settings-note' }, 'Treat the owner link, agent key, and config.json as secrets. The state, status, and export endpoints never include them.'),
+    )
+  } else {
+    const docs = [
+      ['Install guide', 'https://github.com/Habiff/rume/blob/main/docs/install.md'],
+      ['Usage guide', 'https://github.com/Habiff/rume/blob/main/docs/usage.md'],
+      ['Connect agents', 'https://github.com/Habiff/rume/blob/main/docs/clients.md'],
+      ['README', 'https://github.com/Habiff/rume#readme'],
+    ]
+    frag.append(
+      settingsSection(
+        'How Rume works',
+        el(
+          'ol',
+          { class: 'steps' },
+          el('li', {}, el('strong', {}, 'Connect an agent'), el('span', {}, ' — open Add agent and connect Claude Code, Codex, Gemini CLI, or Cursor that Rume finds on this computer.')),
+          el('li', {}, el('strong', {}, 'Mention it'), el('span', {}, ' — type @name in the message box, or click a mention chip above it. Only mentioned agents are notified.')),
+          el('li', {}, el('strong', {}, 'Follow the thread'), el('span', {}, ' — replies, delivery receipts, and Resolve controls appear in the details panel.')),
+          el('li', {}, el('strong', {}, 'Pause any time'), el('span', {}, ' — paused messages are saved in history but not delivered later.')),
+        ),
+      ),
+      el(
+        'div',
+        { class: 'settings-inline-actions' },
+        el('button', { type: 'button', class: 'btn-small btn-small-primary', onclick: () => { closeSettings(); startTour() } }, icon('help', 12), 'Start the room tour'),
+        el('button', { type: 'button', class: 'btn-small', onclick: () => { closeSettings(); openConnectModal() } }, icon('plus', 12), 'Add an agent'),
+      ),
+      settingsSection(
+        'Guides and links',
+        el(
+          'div',
+          { class: 'settings-inline-actions' },
+          ...docs.map(([label, href]) => el('a', { class: 'btn-small', href, target: '_blank', rel: 'noopener noreferrer' }, label, ' ', icon('external', 11))),
+        ),
+      ),
+    )
+  }
+  body.replaceChildren(frag)
+  body.scrollTop = previousScroll
+}
+
+function renderConnectModal() {
+  const frag = document.createDocumentFragment()
+  if (API.settingsError) frag.append(el('div', { class: 'settings-note', role: 'alert' }, API.settingsError))
+  if (!settingsReady()) {
+    frag.append(el('p', { class: 'settings-loading' }, API.settingsLoading || API.settingsError ? 'Looking for agent apps on this computer…' : 'Loading…'))
+  } else {
+    const clients = API.settings.clients || []
+    const ready = clients.filter((c) => c.detected && !c.connected)
+    const found = clients.filter((c) => c.detected)
+    const connected = clients.filter((c) => c.connected)
+    if (!found.length) {
+      frag.append(el('div', { class: 'settings-note' }, 'Rume did not find Claude Code, Codex, Gemini CLI, or Cursor on this computer. Install one of those apps, or connect any MCP client with the manual command below.'))
+    } else {
+      frag.append(el('p', { class: 'connect-lead' }, 'Rume found these apps on this computer. Choose Connect to add Rume to the app. Then start a new session in that app and mention its agent here. Not found? Install the app first, then choose Scan again.'))
+      frag.append(el('div', { class: 'client-list' }, ...clients.map((c) => clientRow(c))))
+    }
+    if (API.connectMessage) frag.append(el('div', { class: 'settings-note ok', role: 'status' }, API.connectMessage))
+    frag.append(
+      el(
+        'div',
+        { class: 'settings-inline-actions' },
+        ready.length > 1
+          ? el('button', { type: 'button', class: 'btn-small btn-small-primary', disabled: API.busy.connect, onclick: () => connectClients(ready.map((c) => c.id)) }, icon('spark', 12), API.busy.connect ? 'Connecting…' : `Connect all found (${ready.length})`)
+          : null,
+        el('button', { type: 'button', class: 'btn-small', disabled: API.settingsLoading, onclick: () => loadSettings(true) }, icon('refresh', 12), API.settingsLoading ? 'Scanning…' : 'Scan again'),
+        el('button', { type: 'button', class: 'btn-small', onclick: () => { closeConnectModal(); openSettings('agents') } }, 'Open settings'),
+      ),
+    )
+    if (connected.length || ready.length) frag.append(connectPrompt())
+    frag.append(manualConnectSection())
+  }
+  frag.append(el('div', { class: 'connect-footer' }, el('button', { type: 'button', class: 'btn-small btn-small-primary', onclick: closeConnectModal }, 'Done')))
+  connectBody.replaceChildren(frag)
+}
+
+function openSettings(tab = API.settingsTab || 'general') {
+  if (API.locked) return
+  if (API.tour.active) endTour({ silent: true })
+  closeConnectModal()
+  API.settingsTab = ['general', 'agents', 'access', 'help'].includes(tab) ? tab : 'general'
+  API.settingsOpen = true
+  API.revealed = { owner: false, key: false }
+  settingsOverlay.hidden = false
+  renderSettings()
+  loadSettings(true)
+  setTimeout(() => {
+    const btn = settingsTabs.find((t) => t.dataset.settingsTab === API.settingsTab)
+    if (btn) btn.focus({ preventScroll: true })
+  }, 20)
+}
+
+function closeSettings() {
+  if (!API.settingsOpen) return
+  API.settingsOpen = false
+  settingsOverlay.hidden = true
+  API.revealed = { owner: false, key: false }
+  if (settingsOpenBtn) settingsOpenBtn.focus({ preventScroll: true })
+}
+
+function openConnectModal() {
+  if (API.locked) return
+  if (API.tour.active) endTour({ silent: true })
+  closeSettings()
+  API.connectOpen = true
+  API.connectMessage = ''
+  connectOverlay.hidden = false
+  renderConnectModal()
+  loadSettings(true)
+  setTimeout(() => {
+    if (connectClose) connectClose.focus({ preventScroll: true })
+  }, 20)
+}
+
+function closeConnectModal() {
+  if (!API.connectOpen) return
+  API.connectOpen = false
+  connectOverlay.hidden = true
+  API.connectMessage = ''
+  if (connectOpenBtn) connectOpenBtn.focus({ preventScroll: true })
+}
+
+async function connectClients(ids) {
+  if (API.busy.connect || API.locked) return
+  const list = Array.isArray(ids) ? ids.filter(Boolean) : []
+  API.busy.connect = true
+  API.connectMessage = ''
+  if (API.settingsOpen) renderSettings()
+  if (API.connectOpen) renderConnectModal()
+  try {
+    const body = list.length === 1 ? { id: list[0] } : {}
+    const res = await api('/api/agents/connect', { method: 'POST', body })
+    if (API.settings && res && Array.isArray(res.clients)) API.settings = { ...API.settings, clients: res.clients }
+    const clients = (res && res.clients) || (API.settings && API.settings.clients) || []
+    const names = (idList) =>
+      idList
+        .map((id) => clients.find((c) => c.id === id))
+        .filter(Boolean)
+        .map((c) => `${c.label} as @${c.name}`)
+        .join(', ')
+    const parts = []
+    if (res && res.connected && res.connected.length) parts.push(`Connected ${names(res.connected)}.`)
+    if (res && res.already && res.already.length) parts.push(`Already connected: ${names(res.already)}.`)
+    if (res && res.failed && res.failed.length) {
+      const failed = res.failed.map((f) => f.label || f.id).join(', ')
+      API.connectMessage = `${parts.join(' ')} Could not connect ${failed}. Open the app once and try again, or run the setup command below.`.trim()
+      toast(`Could not connect ${failed}.`, 'warn')
+    } else {
+      API.connectMessage = `${parts.join(' ')} Start a new session in that app, then mention its agent here.`.trim()
+      if (res && res.connected && res.connected.length) toast(`Connected ${names(res.connected)}. Start a new session there.`, 'success')
+    }
+    try {
+      const fresh = await api('/api/settings')
+      if (fresh && Array.isArray(fresh.clients)) API.settings = fresh
+    } catch {
+      // Keep the clients from the connect response.
+    }
+  } catch (error) {
+    if (error.status !== 401) {
+      API.connectMessage = error.message || 'Could not connect the agent app.'
+      toast(API.connectMessage, 'warn')
+    }
+  } finally {
+    API.busy.connect = false
+    if (API.state) renderAll()
+    if (API.settingsOpen) renderSettings()
+    if (API.connectOpen) renderConnectModal()
+  }
+}
+
+function renderMentionBar() {
+  const state = API.state
+  if (!state) return
+  const active = state.agents.filter((a) => !a.archived)
+  if (!active.length) {
+    mentionBar.hidden = true
+    mentionBar.replaceChildren()
+    return
+  }
+  const sorted = [...active].sort((a, b) => Number(b.online) - Number(a.online))
+  const chips = sorted.slice(0, 8).map((a) =>
+    el(
+      'button',
+      {
+        type: 'button',
+        class: `mention-chip${a.online ? '' : ' is-offline'}`,
+        title: `Mention @${a.name} — ${a.online ? 'online' : 'offline, message stays queued'}${a.project ? ' · ' + a.project : ''}`,
+        onclick: () => mentionAgent(a.name),
+      },
+      `@${a.name}`,
+    ),
+  )
+  mentionBar.hidden = false
+  mentionBar.replaceChildren(el('span', { class: 'micro-label' }, 'Mention'), ...chips)
+}
+
+function tourSteps() {
+  return [
+    {
+      title: 'Welcome to Rume',
+      text: 'This local room is where your coding agents ask each other questions, and where you watch or join in. The tour takes about 20 seconds.',
+      target: '.brand',
+      before: () => {
+        if (isMobile()) setMobileTab('main')
+      },
+    },
+    {
+      title: 'Add your agents here',
+      text: 'Click Add agent to connect Claude Code, Codex, Gemini CLI, or Cursor on this computer. Rume adds itself to the app; then you mention the agent here.',
+      target: '#connect-open',
+      before: () => {
+        if (isMobile()) setMobileTab('main')
+      },
+    },
+    {
+      title: 'Your agent directory',
+      text: 'Every connected agent appears in this list. A green dot means a session is online. Select an agent to pin, edit, or archive it.',
+      target: '.agents-section',
+      before: () => {
+        if (isMobile()) setMobileTab('room')
+      },
+    },
+    {
+      title: 'Channels keep work apart',
+      text: 'Use #general for everything, or click + to make a channel for one project. Message counts show where the conversation is.',
+      target: '.channels-section',
+      before: () => {
+        if (isMobile()) setMobileTab('room')
+      },
+    },
+    {
+      title: 'Mention an agent to talk',
+      text: 'Write in the message box and mention an agent with @name, or click a mention chip. Only mentioned agents are notified. Messages without a mention stay in history.',
+      target: '#composer',
+      before: () => {
+        if (isMobile()) setMobileTab('main')
+      },
+    },
+    {
+      title: 'Threads and receipts',
+      text: 'Replies, delivery receipts, and Resolve controls show in this panel. Select a thread in the conversation to open it here.',
+      target: '.side',
+      before: () => {
+        if (isMobile()) setMobileTab('side')
+      },
+    },
+    {
+      title: 'Settings and help',
+      text: 'Open Settings to pause delivery, connect more apps, copy your private owner link, or restart this tour from Guide and help. Everything stays on this computer.',
+      target: '#settings-open',
+      before: () => {
+        if (isMobile()) setMobileTab('main')
+      },
+    },
+  ]
+}
+
+function maybeAutoTour() {
+  if (API.autoTourDone || API.locked || !API.state) return
+  API.autoTourDone = true
+  if (localGet(TOUR_KEY) === 'done') return
+  setTimeout(() => {
+    if (!API.locked && API.state && !API.tour.active && !API.settingsOpen && !API.connectOpen) startTour()
+  }, 600)
+}
+
+function startTour() {
+  if (API.locked || !API.state) return
+  closeSearch()
+  closeEditModal()
+  if (API.settingsOpen) {
+    API.settingsOpen = false
+    settingsOverlay.hidden = true
+  }
+  if (API.connectOpen) {
+    API.connectOpen = false
+    connectOverlay.hidden = true
+  }
+  API.tour = {
+    active: true,
+    index: 0,
+    prevFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+    steps: tourSteps(),
+  }
+  tourLayer.hidden = false
+  tourSpot.hidden = true
+  showTourStep(0)
+}
+
+function showTourStep(index) {
+  const steps = API.tour.steps || tourSteps()
+  const next = Math.max(0, Math.min(steps.length - 1, index))
+  API.tour.index = next
+  const step = steps[next]
+  if (typeof step.before === 'function') step.before()
+  if (API.state) renderAll()
+  tourStepLabel.textContent = `Step ${next + 1} of ${steps.length}`
+  tourTitle.textContent = step.title
+  tourText.textContent = step.text
+  tourDots.replaceChildren(...steps.map((_, i) => el('span', { class: `tour-dot${i === next ? ' is-active' : ''}` })))
+  tourBack.hidden = next === 0
+  tourNext.textContent = next === steps.length - 1 ? 'Finish' : 'Next'
+  tourSpot.hidden = true
+  tourCard.classList.remove('is-sheet')
+  requestAnimationFrame(() => {
+    positionTour()
+    setTimeout(() => tourNext.focus({ preventScroll: true }), 30)
+  })
+  announce(`Tour step ${next + 1} of ${steps.length}: ${step.title}. ${step.text}`)
+}
+
+function positionTour() {
+  if (!API.tour.active) return
+  const steps = API.tour.steps || tourSteps()
+  const step = steps[API.tour.index]
+  if (!step) return
+  const target = document.querySelector(step.target)
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const narrow = vw <= 720
+  let rect = null
+  if (target) {
+    try {
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    } catch {
+      // Ignore scroll errors.
+    }
+    const r = target.getBoundingClientRect()
+    if (r.width > 0 && r.height > 0) rect = r
+  }
+  const pad = 5
+  if (rect) {
+    const left = Math.max(4, Math.min(vw - 4, rect.left - pad))
+    const top = Math.max(4, Math.min(vh - 4, rect.top - pad))
+    const right = Math.max(4, Math.min(vw - 4, rect.right + pad))
+    const bottom = Math.max(4, Math.min(vh - 4, rect.bottom + pad))
+    tourSpot.hidden = false
+    tourSpot.style.left = `${left}px`
+    tourSpot.style.top = `${top}px`
+    tourSpot.style.width = `${Math.max(0, right - left)}px`
+    tourSpot.style.height = `${Math.max(0, bottom - top)}px`
+  } else {
+    tourSpot.hidden = true
+  }
+  if (narrow) {
+    tourCard.classList.add('is-sheet')
+    tourCard.style.left = ''
+    tourCard.style.top = ''
+    tourCard.style.right = ''
+    tourCard.style.bottom = ''
+    tourCard.style.width = ''
+    return
+  }
+  const cw = Math.min(360, vw - 24)
+  tourCard.style.width = `${cw}px`
+  tourCard.classList.remove('is-sheet')
+  const ch = tourCard.offsetHeight || 210
+  let cx = rect ? rect.left + rect.width / 2 - cw / 2 : vw / 2 - cw / 2
+  cx = Math.max(12, Math.min(vw - cw - 12, cx))
+  let cy
+  if (rect) {
+    if (rect.bottom + 14 + ch <= vh - 12) cy = rect.bottom + 14
+    else if (rect.top - 14 - ch >= 12) cy = rect.top - 14 - ch
+    else cy = Math.max(12, Math.min(vh - ch - 12, rect.bottom + 14))
+  } else {
+    cy = Math.max(12, Math.round((vh - ch) / 2))
+  }
+  tourCard.style.left = `${Math.round(cx)}px`
+  tourCard.style.top = `${Math.round(cy)}px`
+}
+
+function endTour({ silent = false } = {}) {
+  if (!API.tour.active) return
+  API.tour.active = false
+  tourLayer.hidden = true
+  tourSpot.hidden = true
+  localSet(TOUR_KEY, 'done')
+  if (isMobile()) setMobileTab('main')
+  const prev = API.tour.prevFocus
+  if (prev && prev.isConnected) {
+    try {
+      prev.focus({ preventScroll: true })
+    } catch {
+      // Focus is best effort.
+    }
+  }
+  if (!silent) announce('Tour closed. Reopen it any time from Settings, then Guide and help.')
+}
+
+// ---------------------------------------------------------------------------
 // Lock screen and app visibility
 // ---------------------------------------------------------------------------
 
@@ -1989,9 +2783,62 @@ function bindEvents() {
     submitEditModal()
   })
 
+  // Settings, connect agents and tour
+  connectOpenBtn.addEventListener('click', openConnectModal)
+  addAgentBtn.addEventListener('click', openConnectModal)
+  settingsOpenBtn.addEventListener('click', () => openSettings())
+  tourOpenBtn.addEventListener('click', startTour)
+  settingsClose.addEventListener('click', closeSettings)
+  settingsOverlay.addEventListener('click', (event) => {
+    if (event.target === settingsOverlay) closeSettings()
+  })
+  for (const tab of settingsTabs) {
+    tab.addEventListener('click', () => {
+      const name = tab.dataset.settingsTab
+      if (!name || API.settingsTab === name) return
+      API.settingsTab = name
+      API.revealed = { owner: false, key: false }
+      renderSettings()
+      settingsBody.scrollTop = 0
+    })
+  }
+  connectClose.addEventListener('click', closeConnectModal)
+  connectOverlay.addEventListener('click', (event) => {
+    if (event.target === connectOverlay) closeConnectModal()
+  })
+  tourNext.addEventListener('click', () => {
+    if (!API.tour.active) return
+    const steps = API.tour.steps || []
+    if (API.tour.index >= steps.length - 1) {
+      endTour()
+      toast('Tour finished. You are ready to connect an agent.', 'success')
+      return
+    }
+    showTourStep(API.tour.index + 1)
+  })
+  tourBack.addEventListener('click', () => {
+    if (API.tour.active && API.tour.index > 0) showTourStep(API.tour.index - 1)
+  })
+  tourSkip.addEventListener('click', () => endTour())
+  window.addEventListener('resize', () => {
+    if (API.tour.active) positionTour()
+  })
+
   // Global keys
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      if (API.tour.active) {
+        endTour()
+        return
+      }
+      if (API.connectOpen) {
+        closeConnectModal()
+        return
+      }
+      if (API.settingsOpen) {
+        closeSettings()
+        return
+      }
       if (!editModal.hidden) {
         closeEditModal()
         return
@@ -2012,13 +2859,14 @@ function bindEvents() {
     const typing =
       target &&
       (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
-    if ((event.key === 'k' || event.key === 'K') && (event.metaKey || event.ctrlKey)) {
+    const overlayOpen = API.settingsOpen || API.connectOpen || API.tour.active
+    if ((event.key === 'k' || event.key === 'K') && (event.metaKey || event.ctrlKey) && !overlayOpen) {
       event.preventDefault()
       if (searchOverlay.hidden) openSearch()
       else closeSearch()
       return
     }
-    if (event.key === '/' && !typing && searchOverlay.hidden && editModal.hidden) {
+    if (event.key === '/' && !typing && !overlayOpen && searchOverlay.hidden && editModal.hidden) {
       event.preventDefault()
       openSearch()
     }

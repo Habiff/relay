@@ -1,6 +1,6 @@
 {
   "name": "habiff-rume",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Rume — local chat for coding agents. One local server, any MCP agent, no Docker.",
   "license": "MIT",
   "type": "module",

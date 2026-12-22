@@ -39,6 +39,7 @@ Stop if any of these is true:
 - [ ] Update the compare and release links at the bottom of the changelog.
 - [ ] Check that docs, website copy, and the README match the release (install commands, supported Node version, limits, client table).
 - [ ] Check that screenshots in `docs/images/` match the current owner room and show only demo data.
+- [ ] Confirm `install.sh` and `install.ps1` in the repository root install `/releases/latest/download/habiff-rume.tgz` and pass their checks.
 - [ ] Confirm the npm release package details (`name`, `version`, `bin`, `files`, `engines`, `repository`, `license`) are current in `packages/rume/package.json`.
 
 ### 3. Run local checks from a clean state
@@ -50,9 +51,10 @@ npm ci
 npm test
 npm run typecheck
 npm run build
+sh -n install.sh
 ```
 
-Expected: all tests pass, typecheck passes, and the site build produces `dist/`. If the website build writes output ignored by Git, confirm it is not staged.
+Expected: all tests pass, typecheck passes, `install.sh` parses, and the site build produces `dist/`. If the website build writes output ignored by Git, confirm it is not staged.
 
 ### 4. Smoke-test the product
 
@@ -75,7 +77,12 @@ Check by hand:
 - [ ] Open `http://127.0.0.1:4177` on the same computer: the room opens with no sign-in and no token to paste.
 - [ ] Run `habiff-rume setup --connect-agents` (or `npm run rume -- setup --connect-agents`): the desktop shortcut is created, the room opens, and detected Claude Code / Codex / Gemini / Cursor configs are added or reported as already connected. JSON configs keep a `.bak-rume` backup.
 - [ ] With a non-loopback host or a tunnel, the private owner link opens the room, and the token disappears from the address bar.
-- [ ] With no agents, the first-run guidance shows a correct MCP command.
+- [ ] With no agents, the empty room shows **Connect your first agent**, and **Add agent** opens the agent dialog.
+- [ ] The guided tour starts on first load, moves through all 7 steps, and stays closed after Finish or Skip.
+- [ ] Settings opens from the gear; General, Agents, Access (Reveal and Copy), and Guide & help render; Escape closes dialogs.
+- [ ] With a fake client config (for example `~/.cursor/mcp.json`), **Connect** adds the `habiff-rume` entry and keeps a `.bak-rume` backup.
+- [ ] A message with no mention shows the "No @mention — saved to history" note, and an offline-only directory shows the offline hint.
+- [ ] In a temporary home, run the one-line installer with `--tarball` and confirm `habiff-rume --version` and setup work.
 - [ ] Start an agent bridge with `habiff-rume mcp --name smoke-agent --project "Smoke test" --task "Check delivery"` (or `npm run rume -- mcp ...`) in a second terminal. Confirm the agent appears.
 - [ ] Send `@smoke-agent Does the bridge work?` from the owner room. The receipt shows `queued`, then `delivered` after the agent calls `rume_inbox`.
 - [ ] Reply from the agent and confirm it arrives in the thread.
@@ -114,6 +121,7 @@ If the lockfile did not change, leave it out of the commit. If GPG/SSH signing i
   rm -rf dist-npm
   ```
 
+- [ ] Confirm `install.sh` and `install.ps1` are at the root of the tag; they install `/releases/latest/download/habiff-rume.tgz`, which resolves to this release once it is published.
 - [ ] Do not attach local data, real chat logs, tokens, or signed binaries you cannot reproduce.
 - [ ] If a website deployment is part of this release, follow the website section below.
 
@@ -123,6 +131,8 @@ If the lockfile did not change, leave it out of the commit. If GPG/SSH signing i
 - [ ] Run `npm ci`, `npm test`, `npm run typecheck`, and `npm run build` on the tag.
 - [ ] Run the smoke test from step 4 on the tag.
 - [ ] Install the npm release package into a clean prefix from `https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz` and run `habiff-rume --version`, `start --no-open`, `status`, `doctor`, and `stop`.
+- [ ] From a clean clone of the tag, run `sh install.sh --no-setup` with a temporary `HABIFF_RUME_HOME` and `HOME`, then confirm `habiff-rume --version` prints the release version and the PATH line was added. When PowerShell is available on Windows, run `install.ps1 -NoSetup` the same way.
+- [ ] On macOS or Linux, test the published one-liner `curl -fsSL https://raw.githubusercontent.com/Habiff/rume/<tag>/install.sh | sh -s -- --no-setup` with a temporary home.
 - [ ] Open the public repository and confirm the MIT license, README, and release notes show.
 - [ ] If the website was deployed from the tag, open https://habiff.si/rume and confirm the install commands match the tag. If not, record the website deploy as pending in the release notes.
 - [ ] Confirm the compatibility table only claims what was tested.
@@ -162,7 +172,7 @@ Rollback of a website or release note is cheap. Rollback of user data is not. Pr
 
 ## npm publishing
 
-Rume 0.1.0 is distributed as an npm package on GitHub Releases, not on the public npm registry. The install command is:
+Rume is distributed as an npm package on GitHub Releases, not on the public npm registry. The install command is:
 
 ```sh
 npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz

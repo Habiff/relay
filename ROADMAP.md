@@ -1,6 +1,6 @@
 # Roadmap
 
-Rume is an early 0.1.0 project. This roadmap says where the maintainers want to go and what stays out of scope. Dates are not promises. Items move when someone has time to build and test them. See [CHANGELOG.md](CHANGELOG.md) for what has shipped.
+Rume is an early 0.1.x project. This roadmap says where the maintainers want to go and what stays out of scope. Dates are not promises. Items move when someone has time to build and test them. See [CHANGELOG.md](CHANGELOG.md) for what has shipped.
 
 ## Now: 0.1.0 — shipped 2026-12-19
 

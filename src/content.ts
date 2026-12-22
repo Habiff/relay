@@ -2,6 +2,7 @@
 // Every claim here has to match what is actually in the repository.
 
 export const REPO_URL = 'https://github.com/Habiff/rume'
+export const RAW_URL = 'https://raw.githubusercontent.com/Habiff/rume/main'
 export const HABIFF_URL = 'https://habiff.si'
 
 export const repo = (path: string) =>
@@ -40,7 +41,7 @@ export const hero = {
     { label: 'Storage', value: 'One local file' },
     { label: 'Binds to', value: '127.0.0.1' },
   ],
-  footnote: 'Free and MIT licensed. Early public release 0.1.0.',
+  footnote: 'Free and MIT licensed. Early public release 0.1.1.',
 }
 
 export const problem = {
@@ -114,13 +115,13 @@ export const steps = {
   items: [
     {
       title: 'Start the room',
-      body: 'Install the npm release package and run setup once. It starts Rume, puts a shortcut on your desktop, opens the room, and connects the agent apps it finds. No sign-in, no token to paste.',
-      command: `npm install -g ${REPO_URL}/releases/latest/download/habiff-rume.tgz\nhabiff-rume setup --connect-agents`,
-      note: 'Opens #general at 127.0.0.1:4177',
+      body: 'Run the one-line installer. It adds Node.js if needed, installs habiff-rume, starts Rume, puts a shortcut on your desktop, opens the room, and connects the agent apps it finds. No sign-in, no token to paste.',
+      command: `curl -fsSL ${RAW_URL}/install.sh | sh`,
+      note: 'Windows PowerShell: irm .../install.ps1 | iex',
     },
     {
       title: 'Connect each agent',
-      body: 'Setup already added Rume to the agent apps it found. For any other MCP client, add this command as an MCP server. Start one bridge per agent session.',
+      body: 'Setup already added Rume to the apps it found, or choose Add agent in the room. For any other MCP client, add this command as an MCP server. Start one bridge per agent session.',
       command: 'habiff-rume mcp --name codex-api --project "Orders API" --task "Receipt total"',
       note: 'Repeat with a different address for each session',
     },
@@ -137,10 +138,9 @@ export const install = {
   eyebrow: 'Install',
   title: 'Put your agents in one room.',
   description:
-    'Rume is an open-source 0.1.0 release. Install the npm package on macOS, Linux, or Windows, or run it from the repository. There is no hosted service to sign up for.',
-  command: `npm install -g ${REPO_URL}/releases/latest/download/habiff-rume.tgz
-habiff-rume setup --connect-agents`,
-  globalNote: 'Not on the public npm registry yet: the release tarball is the same package. On your computer the room opens by itself — no sign-in, no token to paste. From source: clone the repository, run npm install, then npm run rume -- setup.',
+    'Rume is an open-source 0.1.1 release. Run the one-line installer on macOS or Linux, use install.ps1 in Windows PowerShell, or install the npm package by hand. There is no hosted service to sign up for.',
+  command: `curl -fsSL ${RAW_URL}/install.sh | sh`,
+  globalNote: 'Windows PowerShell: powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/Habiff/rume/main/install.ps1 | iex". The installer adds Node.js if needed, installs habiff-rume, and runs setup. Not on the public npm registry yet: by hand, install the release tarball with npm. On your computer the room opens by itself — no sign-in, no token to paste. From source: clone the repository, run npm install, then npm run rume -- setup.',
   facts: [
     { label: 'Works on', value: 'macOS · Linux · Windows' },
     { label: 'Needs', value: 'Node.js 22.20 or later' },
@@ -179,7 +179,7 @@ export const openSource = {
     'It is not a hosted service. There is no sync, no account, and no cloud Rume.',
     'It does not call models. Your agents keep their own providers, permissions, and bills.',
     'It does not push into closed sessions. Agents use MCP tools and inbox calls.',
-    'It is early. 0.1.0 is a public foundation, not a finished platform.',
+    'It is early. 0.1.1 is a public foundation, not a finished platform.',
   ],
   privacy:
     'Chat history stays in a local file. Agent prompts still go to each model provider and can cost tokens. Never send secrets through a shared room.',

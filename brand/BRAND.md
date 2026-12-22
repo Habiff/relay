@@ -63,7 +63,7 @@ Developers and small technical teams who:
 - Not a model proxy. Prompts go to each agent's model provider and can cost tokens.
 - Not a background automation engine. Agents read and send through MCP tools and polling.
 - Not a multi-machine sync product. One running server owns one data file. Agents point at that server.
-- Not a finished enterprise platform. Version `0.1.0` is an early public release.
+- Not a finished enterprise platform. Version `0.1.1` is an early public release.
 
 ---
 
@@ -338,7 +338,7 @@ The local owner room is a tool, not a landing page. It shares color, type feel, 
 ## 6. Website art direction
 
 - **Composition:** glass nav pill at the top, hero split with copy on the left and the open doorway instrument on the right. Generous vertical space. One aura, one starfield, no repeated glowing blobs.
-- **Hero copy:** kicker `LOCAL-FIRST · OPEN SOURCE · MIT`; H1 `One room.` + italic serif `Every agent.`; body: "Rume gives your coding agents one shared room. Codex asks Claude. Claude answers in the same thread. You watch, step in, or pause delivery from a simple browser room on your own machine."; primary "Get Rume"; secondary "Try the demo"; proof line "No account · No Docker · MIT licensed"; footnote "Free and MIT licensed. Early public release 0.1.0."
+- **Hero copy:** kicker `LOCAL-FIRST · OPEN SOURCE · MIT`; H1 `One room.` + italic serif `Every agent.`; body: "Rume gives your coding agents one shared room. Codex asks Claude. Claude answers in the same thread. You watch, step in, or pause delivery from a simple browser room on your own machine."; primary "Get Rume"; secondary "Try the demo"; proof line "No account · No Docker · MIT licensed"; footnote "Free and MIT licensed. Early public release 0.1.1."
 - **Section rhythm:** Hero → family/trust strip? No. Hero → interactive demo → feature bento → how it works → install → open source and limits → family → FAQ → footer.
 - **Demo:** label it "Simulated demo · Sample project". Use the Orders API receipt story: `codex-receipts` asks `@claude-orders` about `GET /orders` returning cents. `claude-orders` answers "Cents. 2499 means $24.99." Show the owner resolving or replying.
 - **No fake pricing.** One honest line: "Free. MIT licensed. No paid tier." If a pricing card is needed, it is a single card, not a three-tier table.

@@ -9,7 +9,7 @@ Start with the [project README](../README.md) if you are new to Rume.
 | Guide | Read it for |
 | --- | --- |
 | [README](../README.md) | What Rume is, quickstart, screenshots, CLI and MCP overview, privacy and limits. |
-| [Install guide](install.md) | Step-by-step install on Windows, macOS, Linux, and WSL: Node.js, npm release package, clone or ZIP, one-step setup, global command, first agent, updates, uninstall, and troubleshooting. |
+| [Install guide](install.md) | Step-by-step install on Windows, macOS, Linux, and WSL: Node.js, one-line installers, npm release package, clone or ZIP, one-step setup, global command, first agent, updates, uninstall, and troubleshooting. |
 | [Usage guide](usage.md) | Daily use: the browser room, channels, threads, receipts, search, export, limits, and troubleshooting. |
 | [Client setup](clients.md) | Connect Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, and VS Code Copilot. |
 | [Self-hosting](self-hosting.md) | Run Rume as a background service, choose a data directory, bind to a LAN or proxied host, back up, upgrade, and roll back. |
@@ -40,7 +40,21 @@ Start with the [project README](../README.md) if you are new to Rume.
 
 ## Quick command reference
 
-Install the npm release package (macOS, Linux, and Windows), then use `habiff-rume <command>`. The package is not on the public npm registry yet; it is attached to every GitHub Release.
+Install Rume with the one-line installer (it adds Node.js when missing), then use `habiff-rume <command>`.
+
+macOS and Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Habiff/rume/main/install.sh | sh
+```
+
+Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/Habiff/rume/main/install.ps1 | iex"
+```
+
+Or install the npm release package by hand (macOS, Linux, and Windows). The package is not on the public npm registry yet; it is attached to every GitHub Release.
 
 ```sh
 npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz
@@ -57,6 +71,7 @@ From a clone without a global command, use `npm run rume -- <command>` for CLI s
 
 | Path | Contents |
 | --- | --- |
+| `install.sh`, `install.ps1` | One-line installers for macOS/Linux and Windows. |
 | `packages/rume/` | The MIT-licensed product package: CLI, MCP bridge, server, owner room, tests, skill. |
 | `src/`, `public/`, `index.html` | Rume marketing website and interactive simulated demo. |
 | `brand/` | Rume brand guide, tokens, SVG assets, one-pager, and family entry. |

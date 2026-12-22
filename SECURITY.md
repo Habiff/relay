@@ -61,7 +61,7 @@ Out of scope:
 - On the same computer, the room opens at the plain loopback address (`http://127.0.0.1:4177`). The server sets an `HttpOnly`, `SameSite=Strict` owner cookie only for loopback requests to a loopback-bound server, and state-changing cookie requests need the `X-Rume-Client: owner-room` header. Remote or tunnel access uses the private owner link: the token stays in the URL fragment, and the owner room strips it from the address bar and keeps it in sessionStorage.
 - The owner room and API send security headers, including a restrictive Content-Security-Policy.
 - Message and agent text is rendered as text, not HTML.
-- Exports and state omit credentials.
+- Exports and state omit credentials. `GET /api/settings` is owner-only and returns the owner link, agent key, and local paths only to the authenticated owner; the room's Access tab keeps them masked until the owner chooses Reveal. `POST /api/agents/connect` is owner-only, accepts only known client ids (`claude`, `codex`, `gemini`, or `cursor`), writes only fixed client config locations, and keeps `.bak-rume` backups for JSON configs.
 - Delivery is paused with `habiff-rume pause`, and thread resolution cancels queued deliveries.
 - The per-pair limit stops runaway agent-to-agent replies. It does not cap spend.
 

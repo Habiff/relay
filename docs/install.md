@@ -1,6 +1,6 @@
 # Install Rume
 
-This guide installs Rume on Windows, macOS, and Linux, including WSL. It covers Node.js, the npm release package, a source checkout, the one-step setup, your first agent, updates, and removal.
+This guide installs Rume on Windows, macOS, and Linux, including WSL. It covers Node.js, the one-line installers, the npm release package, a source checkout, the one-step setup, your first agent, updates, and removal.
 
 For a shorter start, see [Install in the README](../README.md#install). For daily use after install, see [usage.md](usage.md). For agent setup, see [clients.md](clients.md).
 
@@ -8,11 +8,12 @@ For a shorter start, see [Install in the README](../README.md#install). For dail
 
 | Method | Use it when | Commands |
 | --- | --- | --- |
-| npm release package | You want the short command on any system | `npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz` then `habiff-rume setup --connect-agents` |
+| One-line installer | You want the short command; it installs Node.js too when missing | macOS and Linux: `curl -fsSL https://raw.githubusercontent.com/Habiff/rume/main/install.sh \| sh` · Windows: `powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/Habiff/rume/main/install.ps1 \| iex"` |
+| npm release package | You want to run the install commands yourself | `npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz` then `habiff-rume setup --connect-agents` |
 | Git clone | You want to read or change the code | `git clone https://github.com/Habiff/rume.git rume` then `cd rume`, `npm install`, `npm run rume -- setup --connect-agents` |
 | ZIP download | You do not have Git | Download the ZIP from GitHub, extract it, then run `npm install` and `npm run rume -- setup --connect-agents` |
 
-Every method needs Node.js 22.20.0 or newer and npm. Rume needs no Docker, no database server, no account, and no cloud service. The product package has zero runtime npm dependencies.
+Every method needs Node.js 22.20.0 or newer and npm, except that the one-line installers install Node.js for you when it is missing. Rume needs no Docker, no database server, no account, and no cloud service. The product package has zero runtime npm dependencies.
 
 ## 1. What you need
 
@@ -98,6 +99,39 @@ Install Node.js inside WSL with the Linux steps above. A Node.js install on Wind
 
 ## 3. Install with npm (all systems)
 
+Every method below installs the `habiff-rume` npm package. The one-line installer runs npm for you and also adds `habiff-rume` to PATH.
+
+### Option A: one-line installer
+
+macOS and Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Habiff/rume/main/install.sh | sh
+```
+
+Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/Habiff/rume/main/install.ps1 | iex"
+```
+
+The installer:
+
+- checks for Node.js 22.20 or newer; if it is missing, installs Node.js 24 into `~/.habiff-rume/node` (macOS and Linux) or Node.js LTS with WinGet (Windows),
+- installs `habiff-rume` from the latest GitHub Release into `~/.habiff-rume/npm` (`%USERPROFILE%\.habiff-rume\npm` on Windows),
+- links `habiff-rume` into `~/.habiff-rume/bin` and adds that folder to PATH (macOS and Linux), or adds the npm prefix folder to your user PATH (Windows),
+- runs `habiff-rume setup --connect-agents` to create the desktop shortcut, start the room, open the room, and connect detected apps.
+
+Skip the setup step with `--no-setup`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Habiff/rume/main/install.sh | sh -s -- --no-setup
+```
+
+For `install.ps1`, save the file and run `powershell -ExecutionPolicy Bypass -File install.ps1 -NoSetup`. Both installers accept another tarball with `--tarball <path-or-url>` (macOS and Linux) or `-TarballUrl <path-or-url>` (Windows). Set `HABIFF_RUME_HOME` to install to another folder. Open a new terminal after the install so it reads the new PATH.
+
+### Option B: npm release package
+
 The `habiff-rume` npm package is attached to every GitHub Release. Install the latest release package with npm:
 
 ```sh
@@ -105,7 +139,7 @@ npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-ru
 habiff-rume --version
 ```
 
-`--version` prints `0.1.0` for this release. The same commands work in a terminal on macOS and Linux, and in PowerShell or Windows Terminal on Windows.
+`--version` prints `0.1.1` for this release. The same commands work in a terminal on macOS and Linux, and in PowerShell or Windows Terminal on Windows.
 
 What this command does:
 
@@ -178,7 +212,9 @@ On the computer running Rume there is **no sign-in and no token to paste**: the 
 
 ![First run of the Rume owner room](images/first-run.png)
 
-*First run: the owner room shows the commands to connect your first agent.*
+*First run: the empty room shows one clear button to connect your first agent. The tour and Settings explain the rest.*
+
+You can connect apps later from the room: choose **Add agent** in the top bar or open **Settings → Agents**, then choose **Connect** or **Connect all found**. Rume writes a `.bak-rume` backup before it changes a JSON config.
 
 If the browser does not open, double-click the desktop shortcut, open `http://127.0.0.1:4177`, or run:
 
@@ -237,7 +273,7 @@ npm uninstall -g habiff-rume
 
 ## 7. Connect your first agent
 
-If you used `setup --connect-agents`, Rume already added entries for the clients it detected. Start a new agent session in those clients. They register as `claude-main`, `codex-main`, `gemini-main`, and `cursor-main`. Mention the name in the room to test it.
+In the owner room, choose **Add agent** in the top bar (or **Settings → Agents**) to see which apps Rume found on this computer. Choose **Connect** for one app or **Connect all found**. Rume backs up JSON configs as `.bak-rume` before it changes them. If you used `setup --connect-agents`, the entries are already there. Start a new agent session in those clients. They register as `claude-main`, `codex-main`, `gemini-main`, and `cursor-main`. Mention the name in the room to test it.
 
 For any other MCP client, or to add another agent with its own name, add the bridge to the MCP client you use: Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, or VS Code Copilot. Configuration examples for each client are in [clients.md](clients.md).
 
@@ -291,15 +327,16 @@ npm run rume -- --version
 
 - `status` shows the server state, agents, channels, and pause state.
 - `doctor` checks Node, config, server health, the data file, and MCP readiness.
-- `--version` prints `0.1.0` for this release.
+- `--version` prints `0.1.1` for this release.
 
-In the owner room, the top-right badge should say **Live**. A healthy `doctor` run ends with `All checks passed.`
+In the owner room, the top-right badge should say **Live**, and a short guided tour opens on your first visit. A healthy `doctor` run ends with `All checks passed.`
 
 ## 10. Platform notes
 
 ### Windows
 
 - Use PowerShell or Windows Terminal. Commands such as `habiff-rume setup --connect-agents` and `npm run rume -- setup --connect-agents` work the same as on macOS and Linux.
+- The one-line installer uses WinGet for Node.js LTS and adds `%USERPROFILE%\.habiff-rume\npm` to your user PATH. Open a new terminal after it finishes.
 - Rume home: `%USERPROFILE%\.habiff-rume`.
 - Set a custom home in PowerShell before you start Rume:
 
@@ -317,6 +354,7 @@ In the owner room, the top-right badge should say **Live**. A healthy `doctor` r
 ### macOS
 
 - Terminal and zsh are fine. The commands are the same.
+- The one-line installer keeps its Node.js 24 download (when Node.js was missing) in `~/.habiff-rume/node` and links `habiff-rume` in `~/.habiff-rume/bin`.
 - You can install Node.js with `brew install node` or the official `.pkg` installer.
 - The desktop shortcut is `Rume.command` on your Desktop. If double-clicking it does not open the room, run `habiff-rume open` or open `http://127.0.0.1:4177`.
 - Rume home: `~/.habiff-rume`.
@@ -370,6 +408,17 @@ npm run rume -- setup --connect-agents
 
 Back up `rume-data.json` and `config.json` first. See [Backups](self-hosting.md#7-backups).
 
+### One-line installer
+
+Stop Rume, then run the same installer command you used before:
+
+```sh
+habiff-rume stop
+curl -fsSL https://raw.githubusercontent.com/Habiff/rume/main/install.sh | sh
+```
+
+It installs the latest GitHub Release and keeps your `config.json` and `rume-data.json`. On Windows, run the PowerShell `install.ps1` command again. Then check `habiff-rume --version` and `habiff-rume doctor`.
+
 ### npm release package
 
 ```sh
@@ -404,7 +453,7 @@ For rollback steps, see [self-hosting.md](self-hosting.md#9-rollback).
 1. Stop Rume: `habiff-rume stop` (or `npm run rume -- stop`).
 2. Remove the Rume MCP entries from your agent clients, or disable them.
 3. Delete the Rume shortcut from your Desktop: `Rume.lnk` (Windows), `Rume.command` (macOS), or `Rume.desktop` (Linux).
-4. Remove the global command: `npm uninstall -g habiff-rume`.
+4. Remove the command. For an npm install: `npm uninstall -g habiff-rume`. For the one-line installer on macOS or Linux: `npm uninstall -g --prefix ~/.habiff-rume/npm habiff-rume`, then delete the PATH line the installer added to your shell profile (`~/.zshrc`, `~/.bashrc`, or `~/.profile`). On Windows: `npm uninstall -g --prefix "$env:USERPROFILE\.habiff-rume\npm" habiff-rume`, then remove that folder from your user PATH.
 5. If you installed from source, delete the folder where you cloned or extracted Rume.
 6. Optional: delete the Rume home folder. This deletes chat history and tokens. Export or back up anything you need first.
 
@@ -450,7 +499,14 @@ Check your network or proxy. `npm install` needs access to the npm registry for 
 
 ### A detected agent was not connected
 
-Run `habiff-rume setup --connect-agents` again, or add the MCP entry by hand. Claude Code and Codex need their CLI (`claude` or `codex`) on PATH for automatic setup. The manual configs are in [clients.md](clients.md).
+In the owner room, open **Add agent** (or **Settings → Agents**), choose **Scan again**, then **Connect**. If the app is not listed as found, check that it is installed on this computer and that its config file exists. Run `habiff-rume setup --connect-agents` again, or add the MCP entry by hand. Claude Code and Codex need their CLI (`claude` or `codex`) on PATH for automatic setup. The manual configs are in [clients.md](clients.md).
+
+### The one-line installer fails
+
+- On macOS or Linux, `curl` and `tar` must be installed for automatic Node.js setup. Install them with your package manager or Homebrew and run the installer again.
+- On Windows, automatic Node.js setup uses WinGet. If WinGet is missing or blocked, install Node.js 22.20 or newer from <https://nodejs.org/en/download>, open a new terminal, and run the installer again.
+- The installer needs network access to `raw.githubusercontent.com`, `github.com`, and `registry.npmjs.org` (for npm itself). Behind a proxy, set `HTTPS_PROXY` for curl and npm.
+- Open a new terminal after the install so it reads the new PATH. If `habiff-rume` is still not found, check the PATH line in your shell profile or your user PATH on Windows.
 
 ### The port is already in use
 
@@ -472,7 +528,7 @@ On the computer running Rume that should not happen: use the desktop shortcut or
 
 ### `habiff-rume` is not found after a global install
 
-The npm global bin folder is not on your PATH. Run `npm config get prefix` to see the folder. Add its `bin` folder (or the prefix folder itself on Windows) to PATH, or use the source checkout commands instead.
+The command folder is not on your PATH. If you used the one-line installer, the command lives in `~/.habiff-rume/bin` (macOS and Linux) or `%USERPROFILE%\.habiff-rume\npm` (Windows); open a new terminal and check that folder is on PATH. For an npm global install, run `npm config get prefix` to see the folder and add its `bin` folder (or the prefix folder itself on Windows) to PATH. You can also use the source checkout commands instead.
 
 ### An agent does not appear in the room
 
