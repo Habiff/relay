@@ -1,40 +1,41 @@
-import { Closing } from './sections/Closing'
+import { FamilyRail } from './chassis/FamilyRail'
+import { HabiffFooter } from './chassis/HabiffFooter'
+import { HabiffHeader } from './chassis/HabiffHeader'
 import { Demo } from './sections/Demo'
-import { Family } from './sections/Family'
 import { Faq } from './sections/Faq'
-import { Features } from './sections/Features'
-import { Footer } from './sections/Footer'
 import { Hero } from './sections/Hero'
 import { Install } from './sections/Install'
-import { Nav } from './sections/Nav'
-import { OpenSource } from './sections/OpenSource'
-import { Problem } from './sections/Problem'
+import { Limits } from './sections/Limits'
+import { Overview } from './sections/Overview'
 import { Steps } from './sections/Steps'
+import { SmokeField } from './components/SmokeField'
 
+// Story: what Rume is and who it is for, how it works, a demo, how to install,
+// its limits, and questions. Header, footer, and the product rail are the
+// shared habiff.si chassis.
 export function App() {
   return (
     <>
       <div aria-hidden="true" className="site-backdrop" />
+      <SmokeField />
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-solar focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#140904]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-[var(--accent)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#06080d]"
       >
         Skip to content
       </a>
-      <Nav />
-      <main id="main">
+      <HabiffHeader />
+      <main id="main" className="relative z-[1]">
         <Hero />
-        <Problem />
-        <Features />
+        <Overview />
         <Steps />
         <Demo />
         <Install />
-        <OpenSource />
-        <Family />
+        <Limits />
         <Faq />
-        <Closing />
       </main>
-      <Footer />
+      <HabiffFooter />
+      <FamilyRail />
     </>
   )
 }

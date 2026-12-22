@@ -2,7 +2,7 @@
 // Run: node --test packages/rume/test/server.test.mjs
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -1670,5 +1670,152 @@ test('loopback owner room auto-authenticates with a strict cookie, no token past
     assert.equal(anon.status, 401)
   } finally {
     await cleanup(ctx)
+  }
+})
+
+test('settings and in-room agent connection are owner-only, safe, and keep backups', async () => {
+  const userHome = tempDir('rume-user-')
+  const cursorDir = join(userHome, '.cursor')
+  mkdirSync(cursorDir, { recursive: true })
+  const cursorConfig = join(cursorDir, 'mcp.json')
+  const original = { mcpServers: { keep: { command: 'example' } } }
+  writeFileSync(cursorConfig, JSON.stringify(original, null, 2) + '\n')
+  const geminiDir = join(userHome, '.gemini')
+  mkdirSync(geminiDir, { recursive: true })
+  writeFileSync(join(geminiDir, 'settings.json'), '{}\n')
+  const ctx = await startTestServer({ userHome })
+  try {
+    const { client, dataFile } = ctx
+
+    // Owner-only, like state. Agent keys are rejected.
+    assert.equal((await client.call('GET', '/api/settings')).status, 401)
+    assert.equal((await client.agent('GET', '/api/settings')).status, 403)
+    assert.equal((await client.owner('POST', '/api/settings')).status, 405)
+
+    const settings = await client.owner('GET', '/api/settings')
+    assert.equal(settings.status, 200)
+    assert.equal(settings.json.url, ctx.url)
+    assert.equal(settings.json.ownerUrl, `${ctx.url}/#${OWNER}`)
+    assert.equal(settings.json.agentKey, AGENT_KEY)
+    assert.equal(settings.json.loopback, true)
+    assert.equal(settings.json.dataFile, dataFile)
+    assert.equal(settings.json.configPath, join(ctx.home, 'config.json'))
+    assert.equal(settings.json.setupCommand, 'habiff-rume setup --connect-agents')
+    assert.equal(typeof settings.json.version, 'string')
+    const clients = Object.fromEntries(settings.json.clients.map((c) => [c.id, c]))
+    assert.deepEqual(Object.keys(clients), ['claude', 'codex', 'gemini', 'cursor'])
+    assert.equal(clients.cursor.detected, true)
+    assert.equal(clients.cursor.connected, false)
+    assert.equal(clients.cursor.name, 'cursor-main')
+    assert.equal(clients.cursor.config, cursorConfig)
+    assert.equal(clients.gemini.detected, true)
+    assert.equal(clients.claude.detected, false)
+    assert.equal(clients.codex.detected, false)
+
+    // State and status must still never include credentials.
+    const state = await client.owner('GET', '/api/state')
+    const status = await client.owner('GET', '/api/status')
+    assert.ok(!state.text.includes(OWNER) && !state.text.includes(AGENT_KEY))
+    assert.ok(!status.text.includes(OWNER) && !status.text.includes(AGENT_KEY))
+
+    // Connect endpoint auth and method checks.
+    assert.equal((await client.call('POST', '/api/agents/connect', { body: { id: 'cursor' } })).status, 401)
+    assert.equal((await client.agent('POST', '/api/agents/connect', { id: 'cursor' })).status, 403)
+    assert.equal((await client.owner('GET', '/api/agents/connect')).status, 405)
+
+    // Cookie auth: reads work, mutations need the owner-room header (CSRF guard).
+    const page = await fetch(ctx.url + '/')
+    const cookie = (page.headers.get('set-cookie') || '').split(';')[0]
+    const cookieSettings = await fetch(ctx.url + '/api/settings', { headers: { Cookie: cookie } })
+    assert.equal(cookieSettings.status, 200)
+    const forged = await fetch(ctx.url + '/api/agents/connect', {
+      method: 'POST',
+      headers: { Cookie: cookie, 'Content-Type': 'application/json', Origin: ctx.url },
+      body: JSON.stringify({ id: 'cursor' }),
+    })
+    assert.equal(forged.status, 403)
+    assert.equal(existsSync(`${cursorConfig}.bak-rume`), false)
+
+    // Validation errors.
+    const missing = await client.owner('POST', '/api/agents/connect', { id: 'claude' })
+    assert.equal(missing.status, 400)
+    assert.equal(missing.json.code, 'client-not-detected')
+    const unknown = await client.owner('POST', '/api/agents/connect', { id: 'nope' })
+    assert.equal(unknown.status, 404)
+    assert.equal(unknown.json.code, 'client-not-found')
+    assert.equal((await client.owner('POST', '/api/agents/connect', { id: 42 })).status, 400)
+
+    // Connect Cursor with cookie auth and the owner-room header.
+    const connected = await fetch(ctx.url + '/api/agents/connect', {
+      method: 'POST',
+      headers: { Cookie: cookie, 'Content-Type': 'application/json', Origin: ctx.url, 'X-Rume-Client': 'owner-room' },
+      body: JSON.stringify({ id: 'cursor' }),
+    })
+    assert.equal(connected.status, 200)
+    const connJson = await connected.json()
+    assert.deepEqual(connJson.connected, ['cursor'])
+    assert.deepEqual(connJson.failed, [])
+    assert.equal(Object.fromEntries(connJson.clients.map((c) => [c.id, c])).cursor.connected, true)
+
+    // Config keeps existing entries, adds Rume, stores no tokens, and keeps a backup.
+    const written = JSON.parse(readFileSync(cursorConfig, 'utf8'))
+    assert.deepEqual(written.mcpServers.keep, { command: 'example' })
+    const entry = written.mcpServers['habiff-rume']
+    assert.ok(entry.args[0].endsWith(join('bin', 'habiff-rume.mjs')))
+    assert.deepEqual(entry.args.slice(1), [
+      'mcp',
+      '--name',
+      'cursor-main',
+      '--project',
+      'Habiff',
+      '--task',
+      'General work',
+    ])
+    assert.ok(!JSON.stringify(written).includes(OWNER) && !JSON.stringify(written).includes(AGENT_KEY))
+    assert.deepEqual(JSON.parse(readFileSync(`${cursorConfig}.bak-rume`, 'utf8')), original)
+
+    // Connecting the same client again reports it as already connected.
+    const again = await client.owner('POST', '/api/agents/connect', { id: 'cursor' })
+    assert.equal(again.status, 200)
+    assert.deepEqual(again.json.already, ['cursor'])
+    assert.deepEqual(again.json.connected, [])
+
+    // Connect all remaining detected clients: Gemini JSON config is updated.
+    const all = await client.owner('POST', '/api/agents/connect', {})
+    assert.equal(all.status, 200)
+    assert.deepEqual(all.json.connected, ['gemini'])
+    assert.deepEqual(all.json.already, [])
+    assert.deepEqual(all.json.failed, [])
+    const geminiWritten = JSON.parse(readFileSync(join(geminiDir, 'settings.json'), 'utf8'))
+    assert.ok(geminiWritten.mcpServers['habiff-rume'].args.includes('gemini-main'))
+
+    // Settings reflect the connected state.
+    const settings2 = await client.owner('GET', '/api/settings')
+    const clients2 = Object.fromEntries(settings2.json.clients.map((c) => [c.id, c]))
+    assert.equal(clients2.cursor.connected, true)
+    assert.equal(clients2.gemini.connected, true)
+  } finally {
+    await cleanup(ctx)
+    rmSync(userHome, { recursive: true, force: true })
+  }
+})
+
+test('agent connection reports a failed client and leaves its broken config untouched', async () => {
+  const userHome = tempDir('rume-user-bad-')
+  const cursorDir = join(userHome, '.cursor')
+  mkdirSync(cursorDir, { recursive: true })
+  const cursorConfig = join(cursorDir, 'mcp.json')
+  writeFileSync(cursorConfig, '{broken json\n')
+  const ctx = await startTestServer({ userHome })
+  try {
+    const result = await ctx.client.owner('POST', '/api/agents/connect', { id: 'cursor' })
+    assert.equal(result.status, 200)
+    assert.deepEqual(result.json.connected, [])
+    assert.deepEqual(result.json.failed, [{ id: 'cursor', label: 'Cursor' }])
+    assert.equal(readFileSync(cursorConfig, 'utf8'), '{broken json\n')
+    assert.equal(existsSync(`${cursorConfig}.bak-rume`), false)
+  } finally {
+    await cleanup(ctx)
+    rmSync(userHome, { recursive: true, force: true })
   }
 })

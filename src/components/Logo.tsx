@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type CSSProperties } from 'react'
 
 import { cx } from '../lib/cx'
 import { brand } from '../content'
@@ -7,11 +7,11 @@ import { brand } from '../content'
  * Rume mark: one open doorway with a warm light inside.
  * Two shapes only, so it reads at any size. Part of the Habiff family.
  */
-export function RumeMark({ className }: { className?: string }) {
+export function RumeMark({ className, style }: { className?: string; style?: CSSProperties }) {
   const raw = useId()
   const id = raw.replace(/[^a-zA-Z0-9]/g, '')
   return (
-    <svg viewBox="0 0 64 64" className={cx('shrink-0', className)} aria-hidden="true" fill="none">
+    <svg viewBox="0 0 64 64" className={cx('shrink-0', className)} style={style} aria-hidden="true" fill="none">
       <defs>
         <linearGradient id={`rume-arch-${id}`} x1="32" y1="13" x2="32" y2="56" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#FFF7EF" />
@@ -37,7 +37,7 @@ export function RumeMark({ className }: { className?: string }) {
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <a href="#top" className={cx('group inline-flex items-center gap-2.5', className)} aria-label="Rume — back to top">
+    <a href="#top" className={cx('group inline-flex items-center gap-2.5', className)} aria-label="Rume, back to top">
       <RumeMark className="size-8 transition-transform duration-500 group-hover:-translate-y-0.5" />
       <span className="flex items-baseline gap-2 leading-none">
         <span className="font-display text-[17px] font-semibold tracking-[-0.03em] text-bone">{brand.name}</span>

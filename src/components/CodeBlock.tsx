@@ -75,7 +75,7 @@ export function CodeBlock({
       <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] bg-white/[0.022] px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2 text-steel/80">
           <span className="flex items-center gap-1.5" aria-hidden="true">
-            <span className="size-2 rounded-full bg-[#ff8a3d]/70" />
+            <span className="size-2 rounded-full bg-[var(--accent)]/70" />
             <span className="size-2 rounded-full bg-white/15" />
             <span className="size-2 rounded-full bg-white/10" />
           </span>
@@ -87,10 +87,11 @@ export function CodeBlock({
         <CopyButton text={code} />
       </div>
       <pre className={cx('code-scroll overflow-x-auto px-4 text-left font-mono text-[12.5px] leading-[1.75] text-[#f5e8dc] sm:text-[13px]', compact ? 'py-3' : 'py-4 sm:px-5')}>
-        <code>
-          {code.split('\n').map((line, index) => (
-            <span key={index} className="block whitespace-pre-wrap break-words">
+        <code className="block whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {code.split('\n').map((line, index, lines) => (
+            <span key={index}>
               {line.startsWith('#') ? <span className="text-steel/60">{line}</span> : line}
+              {index < lines.length - 1 ? '\n' : null}
             </span>
           ))}
         </code>

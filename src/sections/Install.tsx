@@ -1,74 +1,77 @@
-import { ArrowUpRight, BookOpen, Check } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
+import { useState } from 'react'
 
-import { Aurora, NoiseLayer } from '../components/Aurora'
-import { Button } from '../components/Button'
 import { CodeBlock } from '../components/CodeBlock'
 import { Container } from '../components/Container'
 import { Reveal } from '../components/Reveal'
-import { REPO_URL, install, repo } from '../content'
+import { SectionHeading } from '../components/SectionHeading'
+import { install } from '../content'
+import { cx } from '../lib/cx'
 
 export function Install() {
+  const [active, setActive] = useState(install.tabs[0].id)
+  const tab = install.tabs.find((item) => item.id === active) ?? install.tabs[0]
+
   return (
-    <section id="install" className="section scroll-mt-24 pb-12 pt-6 sm:pb-16 sm:pt-8">
+    <section id="install" className="section section-rule scroll-mt-24">
       <Container>
-        <Reveal>
-          <div className="glass relative overflow-hidden rounded-[32px] p-5 sm:p-8 lg:p-11">
-            <Aurora intensity={0.55} className="-z-0 opacity-70" />
-            <NoiseLayer />
-            <div className="relative grid gap-9 lg:grid-cols-[1.02fr_0.98fr] lg:gap-12">
-              <div className="flex min-w-0 flex-col">
-                <p className="eyebrow">{install.eyebrow}</p>
-                <h2 className="mt-4 font-display text-[clamp(2.05rem,4.4vw,3.35rem)] font-semibold leading-[1.03] tracking-[-0.035em] text-bone">
-                  Put your agents in <span className="font-serif-em solar-text font-normal">one room.</span>
-                </h2>
-                <p className="mt-4 max-w-[500px] text-[15.5px] leading-relaxed text-steel">{install.description}</p>
-
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                  <Button href={REPO_URL} size="md">
-                    Open the repository
-                    <ArrowUpRight />
-                  </Button>
-                  <Button href={repo('tree/main/docs')} variant="secondary" size="md">
-                    <BookOpen />
-                    Read the docs
-                  </Button>
-                </div>
-
-                <div className="mt-7 flex flex-wrap gap-2">
-                  {install.agents.map((agent) => (
-                    <span
-                      key={agent}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 font-mono text-[10px] text-steel/85"
-                    >
-                      <Check className="size-3 text-solar-2/80" />
-                      {agent}
-                    </span>
-                  ))}
-                </div>
-                <p className="mt-2.5 text-[11.5px] text-steel/55">
-                  If your client can launch an MCP stdio server, it can join. Check the compatibility matrix in the repository for current test coverage.
-                </p>
-              </div>
-
-              <div className="min-w-0">
-                <CodeBlock code={install.command} label="start Rume" />
-                <p className="mt-3 flex items-start gap-2 text-[11.5px] leading-relaxed text-steel/65">
-                  <span className="mt-[6px] size-1.5 shrink-0 rounded-full bg-solar/70" />
-                  {install.globalNote}
-                </p>
-
-                <dl className="mt-6 grid grid-cols-2 gap-3">
-                  {install.facts.map((fact) => (
-                    <div key={fact.label} className="glass-soft rounded-2xl px-4 py-3.5">
-                      <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-steel/50">{fact.label}</dt>
-                      <dd className="mt-1.5 text-[13px] font-medium text-bone/90">{fact.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            </div>
+        <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
+          <div>
+            <SectionHeading inline lead={install.titleLead} accent={install.titleAccent} description={<p>{install.body}</p>} />
+            <Reveal delay={0.06}>
+              <dl className="mt-8 grid max-w-[460px] grid-cols-2 gap-x-6 gap-y-4 border-t border-white/[0.08] pt-6">
+                {install.facts.map((fact) => (
+                  <div key={fact.label}>
+                    <dt className="font-mono text-[11px] text-steel/70">{fact.label}</dt>
+                    <dd className="mt-1 text-[14px] text-bone">{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Reveal>
           </div>
-        </Reveal>
+
+          <Reveal delay={0.08} className="min-w-0">
+            <div className="glass rounded-3xl p-5 sm:p-6">
+              <div role="tablist" aria-label="Your system" className="inline-flex rounded-full border border-white/10 bg-white/[0.03] p-1">
+                {install.tabs.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    id={`install-tab-${item.id}`}
+                    aria-selected={item.id === active}
+                    aria-controls="install-panel"
+                    onClick={() => setActive(item.id)}
+                    className={cx(
+                      'rounded-full px-3.5 py-1.5 text-[13px] transition-colors',
+                      item.id === active ? 'bg-white/12 text-bone ring-1 ring-[rgb(var(--accent-rgb)/0.5)]' : 'text-steel hover:text-bone',
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <div role="tabpanel" id="install-panel" aria-labelledby={`install-tab-${tab.id}`} className="mt-4">
+                <p className="text-[14px] text-steel">Paste this into {tab.shell}:</p>
+                <CodeBlock code={tab.code} label={tab.shell} className="mt-3" />
+              </div>
+
+              <p className="mt-5 text-[14px] leading-relaxed text-steel">{install.after}</p>
+
+              <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 border-t border-white/[0.08] pt-5">
+                {install.more.map((link) => (
+                  <li key={link.label}>
+                    <a href={link.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] text-bone/85 transition-colors hover:text-[var(--accent)]">
+                      {link.label}
+                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Reveal>
+        </div>
       </Container>
     </section>
   )

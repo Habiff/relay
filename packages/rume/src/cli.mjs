@@ -37,6 +37,11 @@ import {
   validateAgentName,
   validateChannelName,
 } from './config.mjs'
+import {
+  connectAgent as sharedConnectAgent,
+  detectAgents as sharedDetectAgents,
+  resolveMcpInvocation,
+} from './clients.mjs'
 import { friendlyError, startMcp } from './mcp.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -354,22 +359,11 @@ function launcherPath() {
 }
 
 function commandInvocation(args) {
-  const launcher = launcherPath()
-  if (!launcher) return { command: process.execPath, args: [BIN_PATH, ...args] }
-  if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(launcher)) {
-    // Native installs use the .exe launcher. This is a compatibility fallback
-    // for older .cmd installs; cmd.exe receives the launcher as one argument.
-    return {
-      command: process.env.ComSpec || 'cmd.exe',
-      args: ['/d', '/c', launcher, ...args],
-    }
-  }
-  return { command: launcher, args: [...args] }
+  return resolveMcpInvocation(args)
 }
 
 function mcpServerEntry(args) {
-  const invocation = commandInvocation(args)
-  return { command: invocation.command, args: invocation.args }
+  return commandInvocation(args)
 }
 
 function windowsShortcutSpec({ launcher, invocation, workingDirectory }) {
@@ -570,52 +564,12 @@ function createShortcut() {
   return target
 }
 
-function fileContains(path, needle) {
-  try {
-    return readFileSync(path, 'utf8').includes(needle)
-  } catch {
-    return false
-  }
-}
-
-function mergeJsonMcp(path, entry) {
-  let data = {}
-  if (existsSync(path)) {
-    data = JSON.parse(readFileSync(path, 'utf8'))
-    writeFileSync(`${path}.bak-rume`, JSON.stringify(data, null, 2) + '\n')
-  }
-  data.mcpServers = { ...(data.mcpServers || {}), 'habiff-rume': entry }
-  mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, JSON.stringify(data, null, 2) + '\n')
-}
-
 function detectAgents() {
-  const home = homedir()
-  return [
-    { id: 'claude', label: 'Claude Code', name: 'claude-main', config: join(home, '.claude.json'), marker: join(home, '.claude'), cli: 'claude' },
-    { id: 'codex', label: 'Codex', name: 'codex-main', config: join(home, '.codex', 'config.toml'), cli: 'codex' },
-    { id: 'gemini', label: 'Gemini CLI', name: 'gemini-main', config: join(home, '.gemini', 'settings.json'), json: true },
-    { id: 'cursor', label: 'Cursor', name: 'cursor-main', config: join(home, '.cursor', 'mcp.json'), json: true },
-  ].map((agent) => ({
-    ...agent,
-    detected: existsSync(agent.marker || dirname(agent.config)) || existsSync(agent.config),
-    connected: fileContains(agent.config, 'habiff-rume'),
-  }))
+  return sharedDetectAgents()
 }
 
 function connectAgent(agent) {
-  const args = ['mcp', '--name', agent.name, '--project', 'Habiff', '--task', 'General work']
-  const entry = mcpServerEntry(args)
-  if (agent.json) {
-    mergeJsonMcp(agent.config, entry)
-    return true
-  }
-  const result = spawnSync(agent.cli, ['mcp', 'add', 'habiff-rume', '--', entry.command, ...entry.args], {
-    encoding: 'utf8',
-    windowsHide: true,
-    timeout: 30000,
-  })
-  return result.status === 0
+  return sharedConnectAgent(agent)
 }
 
 async function cmdSetup(argv, { home, env = process.env } = {}) {

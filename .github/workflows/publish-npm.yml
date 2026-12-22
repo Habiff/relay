@@ -50,4 +50,9 @@ jobs:
       - name: Publish with trusted publishing
         if: ${{ env.NPM_TOKEN == '' }}
         working-directory: packages/rume
-        run: npm publish --access public
+        run: |
+          # setup-node writes a placeholder _authToken line. Remove it so npm uses OIDC.
+          if [ -n "${NPM_CONFIG_USERCONFIG:-}" ] && [ -f "$NPM_CONFIG_USERCONFIG" ]; then
+            sed -i '/_authToken/d' "$NPM_CONFIG_USERCONFIG"
+          fi
+          npm publish --access public
