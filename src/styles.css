@@ -66,6 +66,12 @@
 }
 
 @layer base {
+  /* Product accent, same variable names as the other habiff.si pages. Rume uses solar. */
+  :root {
+    --accent: #ff8a3d;
+    --accent-2: #f96b12;
+    --accent-rgb: 255 138 61;
+  }
   html {
     background-color: #06080d;
     color-scheme: dark;
@@ -214,14 +220,53 @@
 }
 
 .glass {
-  background: linear-gradient(155deg, rgb(16 22 36 / 0.82) 0%, rgb(8 12 21 / 0.74) 100%);
-  border: 1px solid rgb(242 245 250 / 0.11);
+  background: linear-gradient(155deg, #101624c2 0%, #090d16ad 100%);
+  border: 1px solid #f2f5fa1c;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.08),
-    0 22px 55px -28px rgb(0 0 0 / 0.8);
+    inset 0 1px #ffffff1a,
+    0 20px 50px -24px #000000bf;
   backdrop-filter: blur(20px) saturate(135%);
   -webkit-backdrop-filter: blur(20px) saturate(135%);
 }
+
+/* ---------- habiff.si chassis (values copied from the live site CSS) ---------- */
+
+.nav-pill {
+  background: linear-gradient(#0e131fd1 0%, #080b13c2 100%);
+  border: 1px solid #f2f5fa21;
+  box-shadow:
+    inset 0 1px #ffffff24,
+    0 18px 44px -18px #000000d9;
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+}
+.accent-btn {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+  color: #06080d;
+  box-shadow: 0 10px 28px -10px rgb(var(--accent-rgb) / 0.65);
+  font-weight: 600;
+  transition:
+    transform 0.18s,
+    filter 0.18s,
+    box-shadow 0.18s;
+}
+.accent-btn:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+.accent-text {
+  color: var(--accent);
+}
+.scrim-left {
+  background: linear-gradient(90deg, #06080dd1 0%, #06080d7a 54%, #06080d00 100%);
+}
+h1 .font-serif-em,
+h2 .font-serif-em {
+  line-height: 1.18;
+  padding: 0.12em 0.09em 0.16em 0.01em;
+  margin: -0.12em -0.09em -0.16em -0.01em;
+}
+
 .glass-soft {
   background: linear-gradient(160deg, rgb(242 245 250 / 0.045), rgb(242 245 250 / 0.018));
   border: 1px solid rgb(242 245 250 / 0.09);

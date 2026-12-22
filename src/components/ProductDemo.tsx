@@ -459,7 +459,7 @@ export function ProductDemo() {
           <span className="hidden text-[11px] text-steel/70 sm:inline">Owner room</span>
           <span className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-solar/25 bg-solar/[0.09] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-solar-2">
             <span className="size-1.5 rounded-full bg-solar" />
-            Simulated demo
+            Sample
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -737,7 +737,7 @@ export function ProductDemo() {
                 id="demo-main-input"
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
-                placeholder={paused ? 'Paused — write a note…' : 'Message #general or @mention…'}
+                placeholder={paused ? 'Paused. Write a note…' : 'Message #general or @mention…'}
                 className="h-8 min-w-0 flex-1 bg-transparent text-[12.5px] text-bone placeholder:text-steel/40 focus:outline-none"
               />
               <button
