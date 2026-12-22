@@ -32,7 +32,7 @@ export function Install() {
 
           <Reveal delay={0.08} className="min-w-0">
             <div className="glass rounded-3xl p-5 sm:p-6">
-              <div role="tablist" aria-label="Your system" className="inline-flex rounded-full border border-white/10 bg-white/[0.03] p-1">
+              <div role="tablist" aria-label="Your system" className="flex flex-wrap gap-1 rounded-2xl border border-white/10 bg-white/[0.03] p-1">
                 {install.tabs.map((item) => (
                   <button
                     key={item.id}
@@ -43,7 +43,7 @@ export function Install() {
                     aria-controls="install-panel"
                     onClick={() => setActive(item.id)}
                     className={cx(
-                      'rounded-full px-3.5 py-1.5 text-[13px] transition-colors',
+                      'rounded-xl px-3.5 py-1.5 text-[13px] transition-colors',
                       item.id === active ? 'bg-white/12 text-bone ring-1 ring-[rgb(var(--accent-rgb)/0.5)]' : 'text-steel hover:text-bone',
                     )}
                   >
