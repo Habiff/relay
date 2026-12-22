@@ -240,6 +240,9 @@
   backdrop-filter: blur(24px) saturate(145%);
   -webkit-backdrop-filter: blur(24px) saturate(145%);
 }
+.nav-menu {
+  background: linear-gradient(#0e131ff7 0%, #080b13f5 100%);
+}
 .accent-btn {
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
   color: #06080d;

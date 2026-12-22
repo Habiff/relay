@@ -85,7 +85,7 @@ export function HabiffHeader() {
         </nav>
 
         {menu === 'products' && (
-          <div className="nav-pill absolute left-1/2 top-[64px] hidden w-[580px] -translate-x-1/2 rounded-3xl p-5 lg:block">
+          <div className="nav-pill nav-menu absolute left-1/2 top-[64px] hidden w-[580px] -translate-x-1/2 rounded-3xl p-5 lg:block">
             <div className="grid grid-cols-2 gap-6">
               {(['apps', 'platform'] as const).map((group) => (
                 <div key={group}>
@@ -116,7 +116,7 @@ export function HabiffHeader() {
         )}
 
         {menu === 'learn' && (
-          <div className="nav-pill absolute left-1/2 top-[64px] hidden w-[340px] -translate-x-1/2 rounded-3xl p-3 lg:block">
+          <div className="nav-pill nav-menu absolute left-1/2 top-[64px] hidden w-[340px] -translate-x-1/2 rounded-3xl p-3 lg:block">
             <ul className="space-y-1">
               {habiffNav.learn.map((item) => (
                 <li key={item.name}>
@@ -131,7 +131,7 @@ export function HabiffHeader() {
         )}
 
         {mobile && (
-          <div className="nav-pill mt-2 rounded-3xl p-4 lg:hidden">
+          <div className="nav-pill nav-menu mt-2 rounded-3xl p-4 lg:hidden">
             <div className="font-mono text-[11px] text-steel/80">Products</div>
             <ul className="mt-2 grid grid-cols-2 gap-1">
               {[...habiffNav.products.apps, ...habiffNav.products.platform].map((item) => (
