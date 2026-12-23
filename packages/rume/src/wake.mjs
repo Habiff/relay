@@ -46,7 +46,7 @@ function fill(value, vars) {
 export function loadWakeConfig(file) {
   if (!file || !existsSync(file)) return { agents: {} }
   try {
-    const raw = JSON.parse(readFileSync(file, 'utf8'))
+    const raw = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
     if (!raw || typeof raw !== 'object') return { agents: {} }
     return { ...raw, agents: raw.agents && typeof raw.agents === 'object' ? raw.agents : {} }
   } catch {
@@ -220,18 +220,35 @@ export function createWaker({ store, file, config, logger = () => {}, spawnImpl 
     }
   }
 
+  // A slow sweep catches work the event path missed: wake.json added or fixed
+  // after the message arrived, a server restart, or a wake that hit its limit.
+  const sweepMs = Math.max(1000, Number(readConfig().sweepSeconds || 30) * 1000)
+  const sweeper = setInterval(() => sweep(), sweepMs)
+  sweeper.unref?.()
+
+  function sweep() {
+    const { graceMs } = settings()
+    const cutoff = Date.now() - graceMs
+    for (const name of Object.keys(readConfig().agents)) {
+      if (!store.data.agents[name]) continue
+      const queued = store.queuedFor(name)
+      if (queued.length && queued.some((d) => !d.createdAt || Date.parse(d.createdAt) <= cutoff || !Number.isFinite(Date.parse(d.createdAt)))) {
+        schedule(name, 0)
+      } else if (queued.length) {
+        schedule(name, graceMs)
+      }
+    }
+  }
+
   return {
     onDeliveries,
     isWakeable: (name) => !!targetFor(name),
     check,
     /** Re-check every agent with queued work (server start, config change). */
-    sweep() {
-      for (const name of Object.keys(readConfig().agents)) {
-        if (store.data.agents[name] && store.queuedFor(name).length) schedule(name, settings().graceMs)
-      }
-    },
+    sweep,
     close() {
       closed = true
+      clearInterval(sweeper)
       for (const t of timers.values()) clearTimeout(t)
       timers.clear()
     },

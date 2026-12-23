@@ -331,3 +331,28 @@ test('MCP bridge push mode sends Claude channel notifications when a message arr
     await ctx.close()
   }
 })
+
+test('wake.json saved with a BOM (Windows PowerShell) still loads, and a late config is picked up by the sweep', async () => {
+  const { loadWakeConfig, createWaker } = await import('../src/wake.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'rume-wakecfg-'))
+  try {
+    const file = join(dir, 'wake.json')
+    writeFileSync(file, '\uFEFF' + JSON.stringify({ agents: { a: { webhook: 'https://x.example/' } } }))
+    assert.ok(loadWakeConfig(file).agents.a)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  const calls = []
+  const config = { graceSeconds: 0.05, sweepSeconds: 1, agents: {} }
+  const ctx = await start({ wake: config, fetchImpl: async () => (calls.push(1), { status: 200 }) })
+  try {
+    await ctx.register('late-bot')
+    await ctx.owner('POST', '/api/messages', { text: '@late-bot hello' })
+    await sleep(200)
+    assert.equal(calls.length, 0)
+    config.agents['late-bot'] = { webhook: 'https://x.example/' }
+    await waitFor(() => calls.length === 1, 4000, 'sweep wake')
+  } finally {
+    await ctx.close()
+  }
+})
