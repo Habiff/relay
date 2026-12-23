@@ -35,19 +35,22 @@ export async function callOpenAiCompatible(backend, prompt, { fetchImpl = fetch,
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   const started = Date.now()
   try {
+    const body = {
+      model: backend.model,
+      messages: [
+        { role: 'system', content: backend.system || 'Answer in one short paragraph. Use only the supplied context. If the context is insufficient, say exactly what is missing.' },
+        { role: 'user', content: prompt },
+      ],
+      max_tokens: Math.min(Number(backend.maxTokens || MAX_CHEAP_OUTPUT_TOKENS), MAX_CHEAP_OUTPUT_TOKENS),
+      stream: false,
+    }
+    // Some Bedrock models reject temperature entirely; only send it when the
+    // owner explicitly configured it.
+    if (backend.temperature !== undefined) body.temperature = Number(backend.temperature)
     const response = await fetchImpl(openAiEndpoint(backend.url), {
       method: 'POST',
       headers,
-      body: JSON.stringify({
-        model: backend.model,
-        messages: [
-          { role: 'system', content: backend.system || 'Answer in one short paragraph. Use only the supplied context. If the context is insufficient, say exactly what is missing.' },
-          { role: 'user', content: prompt },
-        ],
-        temperature: 0,
-        max_tokens: Math.min(Number(backend.maxTokens || MAX_CHEAP_OUTPUT_TOKENS), MAX_CHEAP_OUTPUT_TOKENS),
-        stream: false,
-      }),
+      body: JSON.stringify(body),
       signal: controller.signal,
     })
     const text = await response.text()

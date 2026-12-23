@@ -383,6 +383,30 @@ test('Rume can answer from a prior agent reply in room history', async () => {
   assert.equal(answerFromRume('@fact-agent what is the capital of France?', { agent: {}, messages, facts: [] }), null)
 })
 
+test('OpenAI-compatible requests omit temperature unless configured', async () => {
+  const { callOpenAiCompatible } = await import('../src/backends.mjs')
+  const bodies = []
+  const fetchImpl = async (url, init) => {
+    bodies.push(JSON.parse(init.body))
+    return {
+      ok: true,
+      text: async () => JSON.stringify({
+        model: 'fu/amazon-ergo-1.0',
+        choices: [{ message: { content: 'AWS_OK' } }],
+        usage: { prompt_tokens: 73, completion_tokens: 21, total_tokens: 94 },
+      }),
+    }
+  }
+  const base = { kind: 'openai-compatible', url: 'http://127.0.0.1:4011/v1', model: 'fu/amazon-ergo-1.0' }
+  const first = await callOpenAiCompatible(base, 'Reply AWS_OK', { fetchImpl })
+  assert.equal(first.ok, true)
+  assert.equal(first.text, 'AWS_OK')
+  assert.equal(first.totalTokens, 94)
+  assert.equal(Object.hasOwn(bodies[0], 'temperature'), false)
+  await callOpenAiCompatible({ ...base, temperature: 0 }, 'Reply AWS_OK', { fetchImpl })
+  assert.equal(bodies[1].temperature, 0)
+})
+
 test('backend parsing: OpenCode JSONL, OpenAI usage, and plain token totals', () => {
   const jsonl = [
     JSON.stringify({ type: 'text', part: { type: 'text', text: '4177' } }),
