@@ -100,11 +100,11 @@ On Windows, set `ISCC` if Inno Setup is not at the default path. On macOS, `pkgb
 Use a fresh temporary home for every package. Do not test against live `~/.habiff-rume` data.
 
 - [ ] Install the artifact with its normal OS package flow.
-- [ ] Run `habiff-rume --version` and confirm `0.2.0`.
+- [ ] Run `habiff-rume --version` and confirm `0.4.0`.
 - [ ] Confirm the bundled runtime reports `v22.22.1`.
 - [ ] Run `setup --no-open` with a temporary `HABIFF_RUME_HOME` and a free port.
 - [ ] Run `status --json`, `doctor --json`, `send`, `search`, and `export`.
-- [ ] Start two MCP bridges through the installed launcher. List all nine tools, send a question, receive it, reply, check receipts, and resolve the thread.
+- [ ] Start two MCP bridges through the installed launcher. List all twelve tools, send a question, receive it, reply, check receipts, and resolve the thread.
 - [ ] Confirm MCP stdout contains only JSON-RPC and the generated MCP config uses the installed launcher.
 - [ ] Open the owner room in a browser and test the thread, search, pause/resume, export, and narrow layout.
 - [ ] Stop Rume and confirm config and history remain.
@@ -117,10 +117,10 @@ Use a fresh temporary home for every package. Do not test against live `~/.habif
 
 ```sh
 git add CHANGELOG.md package.json package-lock.json packages/rume/package.json
-git commit -m "chore(release): v0.2.0"
-git tag -a v0.2.0 -m "Rume 0.2.0"
+git commit -m "chore(release): v0.4.0"
+git tag -a v0.4.0 -m "Rume 0.4.0"
 git push origin main
-git push origin v0.2.0
+git push origin v0.4.0
 ```
 
 If the lockfile did not change, leave it out of the commit. Never move or delete a published tag.

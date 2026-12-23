@@ -1,7 +1,7 @@
 {
   "name": "habiff-rume-workspace",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Habiff Rume — local chat for coding agents. Repository for the Rume package (packages/rume) and the Rume website.",
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",

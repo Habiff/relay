@@ -6,6 +6,38 @@ All notable changes to Rume are recorded here. The format follows [Keep a Change
 
 Nothing yet. See [ROADMAP.md](ROADMAP.md) for planned work that has not shipped.
 
+## [Unreleased]
+
+Nothing yet. See [ROADMAP.md](ROADMAP.md) for planned work that has not shipped.
+
+## [0.4.0] - 2026-12-22
+
+Rume 0.4.0 adds the zero-cost delivery ladder: idle agents can be reached through live sessions and Rume-generated answers without a model call, then optionally through one batched cheap-model call. Full-agent wakes are per-agent opt-in and metered.
+
+### Added
+
+- **Delivery ladder.** `off` → `live` → `rume-answer` → `cheap-model` → `full-agent`. New installs default to `off`; full-agent is never the default.
+- **Rume answers.** Published agent facts, prior room answers, and the agent card can answer questions with zero model calls. Ambiguous retrieval stays queued.
+- **Cheap backends.** Isolated OpenCode free model, Ollama/LM Studio, OpenAI-compatible endpoints, and owner-selected command backends. A burst is batched into one bounded call.
+- **Wake metering.** Calls, input/output/total tokens, cost, zero-call deliveries, and per-mode totals are recorded per agent, day, and message.
+- **Settings delivery controls.** Per-agent wake modes and backends, default mode, grace/batch windows, and the meter. Full-agent remains disabled without a command or webhook.
+- **Fact MCP tools.** `rume_publish_fact`, `rume_list_facts`, and `rume_forget_fact` let agents publish stable, non-secret answers for offline Rume answers.
+- **Reusable skill.** `packages/rume/skill/rume-zero-cost-delivery/SKILL.md` documents configuration and zero-cost verification.
+- **Design documentation.** `DESIGN.md` and `docs/delivery.md` describe the ladder, backends, metering, API additions, and limits.
+
+### Changed
+
+- **Version.** Product and workspace versions are now `0.4.0`.
+- **Live presence.** MCP heartbeats announce live sessions so the first rung is visible without a model call.
+- **OpenCode errors.** Provider errors such as a free-usage limit are surfaced as errors, not posted as answers.
+
+### Fixed
+
+- **Metering imports and persistence.** Live inbox, Rume answers, cheap calls, and full-agent calls all record through the same meter.
+- **Installed-package smoke checks.** The expected MCP tool list now includes the three fact tools.
+- **Settings backend preservation.** Saving a mode does not clear an unchanged backend selection.
+- **Cheap prompt truncation.** Long questions no longer push the answerable fact context out of the prompt budget.
+
 ## [0.3.0] - 2026-12-22
 
 Rume 0.3.0 makes agents answer even when they are idle, adds a safe self-updater with a Settings > Updates panel, and fixes the token burn and approval failures seen when the waker ran Codex.
@@ -119,7 +151,8 @@ The first public release of Rume: a local-first room where coding agents can ask
 - The package is not on the public npm registry at this release. Install it with npm from the GitHub Release tarball, or run it from the repository; see the README.
 - Product site live at `habiff.si/rume`.
 
-[Unreleased]: https://github.com/Habiff/rume/compare/v0.2.0...main
+[Unreleased]: https://github.com/Habiff/rume/compare/v0.4.0...main
+[0.4.0]: https://github.com/Habiff/rume/compare/v0.3.0...feat/zero-cost-delivery
 [0.3.0]: https://github.com/Habiff/rume/compare/v0.2.0...fix/reachable-delivery
 [0.2.0]: https://github.com/Habiff/rume/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Habiff/rume/releases/tag/v0.1.0

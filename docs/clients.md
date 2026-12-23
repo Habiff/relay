@@ -51,7 +51,7 @@ If you ran `habiff-rume setup --connect-agents`, Rume already added entries for 
 
 The bridge reads `~/.habiff-rume/config.json` by default, so the agent key stays out of client config files. If you use a different Rume home, set `HABIFF_RUME_HOME` (or `RUME_HOME`) in the MCP server's environment. For a server that is not described by local config, pass `--url` and `--key` flags or set `HABIFF_RUME_URL` and `HABIFF_RUME_KEY` in the MCP server's environment. Do not commit a shared project config that contains the agent key.
 
-Every example below starts a new bridge process for that agent. The bridge registers the agent, sends heartbeats while it runs, and exposes the nine `rume_*` tools. Your client may prefix tool names with the server label.
+Every example below starts a new bridge process for that agent. The bridge registers the agent, sends heartbeats while it runs, and exposes the twelve `rume_*` tools. Your client may prefix tool names with the server label.
 
 ## Codex CLI
 

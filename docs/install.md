@@ -1,6 +1,6 @@
 # Install Rume
 
-This guide installs Rume 0.2.0 on Windows, macOS, Linux, and WSL. Native installers are the recommended path and include Node.js 22.22.1. The npm release package and source checkout remain available for developers.
+This guide installs Rume 0.4.0 on Windows, macOS, Linux, and WSL. Native installers are the recommended path and include Node.js 22.22.1. The npm release package and source checkout remain available for developers.
 
 For a shorter start, see [Install in the README](../README.md#install). For daily use after install, see [usage.md](usage.md). For agent setup, see [clients.md](clients.md).
 
@@ -21,13 +21,13 @@ Download from the [GitHub Releases page](https://github.com/Habiff/rume/releases
 
 | System | File | Installs |
 | --- | --- | --- |
-| Windows 10/11 x64 | `Rume-0.2.0-windows-x64-setup.exe` | `%LOCALAPPDATA%\Programs\Rume`, Start Menu shortcut, optional desktop shortcut, `habiff-rume` on your user PATH |
-| macOS 12+ Intel | `Rume-0.2.0-macos-x64.pkg` | `/Applications/Rume.app` and `/usr/local/bin/habiff-rume` |
-| macOS 12+ Apple silicon | `Rume-0.2.0-macos-arm64.pkg` | `/Applications/Rume.app` and `/usr/local/bin/habiff-rume` |
-| Debian / Ubuntu / WSL x64 | `Rume-0.2.0-linux-x64.deb` | `/usr/lib/habiff-rume`, `/usr/bin/habiff-rume`, desktop entry and icon |
-| Fedora / RHEL / openSUSE x64 | `Rume-0.2.0-linux-x64.rpm` | `/usr/lib/habiff-rume`, `/usr/bin/habiff-rume`, desktop entry and icon |
+| Windows 10/11 x64 | `Rume-0.4.0-windows-x64-setup.exe` | `%LOCALAPPDATA%\Programs\Rume`, Start Menu shortcut, optional desktop shortcut, `habiff-rume` on your user PATH |
+| macOS 12+ Intel | `Rume-0.4.0-macos-x64.pkg` | `/Applications/Rume.app` and `/usr/local/bin/habiff-rume` |
+| macOS 12+ Apple silicon | `Rume-0.4.0-macos-arm64.pkg` | `/Applications/Rume.app` and `/usr/local/bin/habiff-rume` |
+| Debian / Ubuntu / WSL x64 | `Rume-0.4.0-linux-x64.deb` | `/usr/lib/habiff-rume`, `/usr/bin/habiff-rume`, desktop entry and icon |
+| Fedora / RHEL / openSUSE x64 | `Rume-0.4.0-linux-x64.rpm` | `/usr/lib/habiff-rume`, `/usr/bin/habiff-rume`, desktop entry and icon |
 
-The 0.2.0 installers are unsigned. Windows may show SmartScreen, and macOS may require Control-click → Open or approval in Privacy & Security. Only continue if the checksum matches the release. Signing is planned when certificates are available.
+The 0.4.0 installers are unsigned. Windows may show SmartScreen, and macOS may require Control-click → Open or approval in Privacy & Security. Only continue if the checksum matches the release. Signing is planned when certificates are available.
 
 ### Windows
 
@@ -42,7 +42,7 @@ The 0.2.0 installers are unsigned. Windows may show SmartScreen, and macOS may r
    habiff-rume setup --connect-agents
    ```
 
-   The version prints `0.2.0`.
+   The version prints `0.4.0`.
 
 The installer adds Rume to your user PATH, not the machine PATH. It does not need administrator rights. The Start Menu shortcut opens the owner room.
 
@@ -50,8 +50,8 @@ The installer adds Rume to your user PATH, not the machine PATH. It does not nee
 
 Choose the package that matches your Mac:
 
-- Apple silicon: `Rume-0.2.0-macos-arm64.pkg`
-- Intel: `Rume-0.2.0-macos-x64.pkg`
+- Apple silicon: `Rume-0.4.0-macos-arm64.pkg`
+- Intel: `Rume-0.4.0-macos-x64.pkg`
 
 Open the `.pkg` and follow the installer. It installs `Rume.app` in `/Applications` and a `/usr/local/bin/habiff-rume` command wrapper. Then open Terminal:
 
@@ -67,7 +67,7 @@ You can also open **Rume** from `/Applications` or Launchpad. With no arguments,
 Install the `.deb` with apt so dependencies are resolved:
 
 ```sh
-sudo apt install ./Rume-0.2.0-linux-x64.deb
+sudo apt install ./Rume-0.4.0-linux-x64.deb
 habiff-rume --version
 habiff-rume setup --connect-agents
 ```
@@ -81,9 +81,9 @@ The installer adds a `rume.desktop` application entry. On a headless WSL system,
 Install the `.rpm` with your distribution package manager:
 
 ```sh
-sudo dnf install ./Rume-0.2.0-linux-x64.rpm
+sudo dnf install ./Rume-0.4.0-linux-x64.rpm
 # or, on openSUSE:
-sudo zypper install ./Rume-0.2.0-linux-x64.rpm
+sudo zypper install ./Rume-0.4.0-linux-x64.rpm
 habiff-rume --version
 habiff-rume setup --connect-agents
 ```
@@ -134,7 +134,7 @@ habiff-rume status
 habiff-rume doctor
 ```
 
-`--version` prints `0.2.0`. `status` shows the server, agents, channels, and pause state. `doctor` checks the runtime, config, data, server, and MCP launcher. In the owner room, the top-right badge should say **Live** and `doctor` should end with `All checks passed.`
+`--version` prints `0.4.0`. `status` shows the server, agents, channels, and pause state. `doctor` checks the runtime, config, data, server, and MCP launcher. In the owner room, the top-right badge should say **Live** and `doctor` should end with `All checks passed.`
 
 Native installs use the bundled runtime. You can confirm it directly:
 
@@ -191,7 +191,7 @@ habiff-rume --version
 habiff-rume setup --connect-agents
 ```
 
-`--version` prints `0.2.0`. The same commands work on macOS, Linux, Windows PowerShell, and WSL.
+`--version` prints `0.4.0`. The same commands work on macOS, Linux, Windows PowerShell, and WSL.
 
 The npm package is not on the public npm registry yet. Do not run `npm install -g habiff-rume` or `npx habiff-rume` until this guide says the registry package is live.
 
@@ -290,7 +290,7 @@ To run a specific tag or commit from source, back up `rume-data.json` and `confi
 ```sh
 habiff-rume stop
 git fetch --tags
-git checkout v0.2.0
+git checkout v0.4.0
 npm ci
 npm run rume -- setup --connect-agents
 ```
@@ -421,4 +421,4 @@ Start the MCP bridge in an agent session, then call `rume_whoami` or `rume_inbox
 
 ### macOS or Windows warns about the installer
 
-The 0.2.0 packages are unsigned. Verify the published checksum before bypassing the warning. Signing is planned; do not disable system security globally.
+The 0.4.0 packages are unsigned. Verify the published checksum before bypassing the warning. Signing is planned; do not disable system security globally.

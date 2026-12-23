@@ -67,7 +67,7 @@ Rume is deliberately small.
 
 Rume supports macOS, Linux, and Windows on Node.js 22.20.0 and 24.x. Native installers bundle Node.js 22.22.1.
 
-| Area | Status at 0.2.0 | How it is checked |
+| Area | Status at 0.4.0 | How it is checked |
 | --- | --- | --- |
 | Node.js 22.20.0 | Supported for npm/source | Ubuntu CI job (`npm ci`, `npm test`, site checks). |
 | Node.js 24.x | Supported for npm/source | CI jobs on Ubuntu, Windows, macOS. |
@@ -96,7 +96,7 @@ The workspace is one versioned JSON file: `rume-data.json` inside the Rume home 
 - **Schema discipline.** The current schema is version 1. Add fields with safe defaults. Never rename or remove a field without a migration and a changelog note. A newer 0.2.x must read files written by an older 0.2.x. Older software does not have to read newer files.
 - **Corruption handling.** On load, a corrupt `rume-data.json` is moved aside as a timestamped `.corrupt-*` copy and Rume starts fresh. If a user reports data loss, ask for that copy before suggesting a reset. Do not delete it.
 - **Writes.** Mutations write a temp file then rename. When reviewing storage changes, check that two rapid writes cannot interleave and lose a message.
-- **Retention.** There is no automatic deletion in 0.2.0. Owners can delete the data file to start over after stopping the server. Warn them first: deletion is permanent.
+- **Retention.** There is no automatic deletion in 0.4.0. Owners can delete the data file to start over after stopping the server. Warn them first: deletion is permanent.
 - **Credentials.** Rotating credentials means stopping the server, removing `config.json`, and starting again. Confirm old owner links stop working. Do not rotate on a user's behalf.
 - **Quarterly drill.** Copy a fixture workspace, truncate the data file, start Rume, and confirm the `.corrupt-*` copy is kept and a fresh workspace opens. Then restore the copy and confirm history returns.
 

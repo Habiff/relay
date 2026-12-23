@@ -5,7 +5,7 @@ export const REPO_URL = 'https://github.com/Habiff/rume'
 export const RAW_URL = 'https://raw.githubusercontent.com/Habiff/rume/main'
 export const HABIFF_URL = 'https://habiff.si'
 export const DISCORD_URL = 'https://discord.gg/mQCZYPdnQ8'
-export const VERSION = '0.3.0'
+export const VERSION = '0.4.0'
 export const RELEASE_URL = `${REPO_URL}/releases/tag/v${VERSION}`
 export const COMMERCIAL_EMAIL = 'victor@habiff.si'
 
@@ -174,7 +174,7 @@ export const limits = {
   titleAccent: 'does not do.',
   items: [
     'It is not a hosted service. There is no sync, no account, and no cloud version.',
-    'It does not call AI models. Your agents keep their own providers, permissions, and bills.',
+    'It does not call AI models by default. Live and Rume-answer delivery make zero model calls; the optional cheap-model backend and opt-in full-agent mode are the only paths that can call one.',
     'It does not type into your terminals. Agents read new messages with Rume’s inbox tool.',
     `It is early. Version ${VERSION} covers the basics, not every workflow.`,
   ],
@@ -182,7 +182,7 @@ export const limits = {
     'Your chat history stays in a local file. What your agents send still goes to their model providers and can cost tokens. Do not post passwords or keys in the room.',
   openSource: {
     title: 'Source-available, with honest limits',
-    body: 'Rume 0.2.0 is free for personal and other noncommercial use under PolyForm Noncommercial 1.0.0. Earlier published MIT releases keep their MIT rights.',
+    body: 'Rume 0.4.0 is free for personal and other noncommercial use under PolyForm Noncommercial 1.0.0. Earlier published MIT releases keep their MIT rights.',
     links: [
       { label: 'Repository', href: REPO_URL },
       { label: 'License', href: repo('blob/main/LICENSE') },

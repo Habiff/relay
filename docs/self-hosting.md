@@ -251,7 +251,7 @@ curl -s http://127.0.0.1:4177/api/health
 Expected shape:
 
 ```json
-{"ok":true,"service":"habiff-rume","version":"0.2.0","pid":12345,"startedAt":"2026-12-22T00:00:00.000Z"}
+{"ok":true,"service":"habiff-rume","version":"0.4.0","pid":12345,"startedAt":"2026-12-22T00:00:00.000Z"}
 ```
 
 Authenticated status (use the key from `config.json`; do not paste real tokens into shared logs):

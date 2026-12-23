@@ -64,11 +64,11 @@ Builds prove that artifacts exist. They do not prove that users can install and 
 | Check | What good looks like |
 | --- | --- |
 | Install | Native installer completes with its normal OS flow. |
-| Version | `habiff-rume --version` prints `0.2.0`. |
+| Version | `habiff-rume --version` prints `0.4.0`. |
 | Runtime | Bundled `runtime/node` or `runtime/node.exe` prints `v22.22.1` and does not use system Node. |
 | First run | `setup --no-open` with a temporary `HABIFF_RUME_HOME` creates config and starts the server. |
 | Health | `status --json` and `doctor --json` report healthy. |
-| MCP | Two installed-launcher bridges list nine tools, exchange a question and reply, check receipts, and resolve. |
+| MCP | Two installed-launcher bridges list twelve tools, exchange a question and reply, check receipts, and resolve. |
 | Owner room | Browser loads, connects live, shows the thread, search, pause/resume, and export. |
 | Narrow screen | At about 390 px, composer, thread panel, and directory remain usable without horizontal scrolling. |
 | Stop | Config and data remain after `stop`. |
