@@ -238,6 +238,7 @@ export async function startRumeServer(options = {}) {
       store,
       file: options.wakeFile || wakeFile(home),
       config: typeof options.wake === 'object' && options.wake ? options.wake : undefined,
+      logDir: home ? join(home, 'wake-logs') : '',
       logger,
       spawnImpl: options.spawnImpl,
       fetchImpl: options.fetchImpl,

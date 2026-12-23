@@ -18,7 +18,7 @@
 // command. Commands run with an argument vector and no shell.
 import { spawn } from 'node:child_process'
 import { createHmac } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const DEFAULT_GRACE_SECONDS = 20
@@ -63,7 +63,7 @@ export function loadWakeConfig(file) {
  * @param {typeof spawn} [options.spawnImpl]
  * @param {typeof fetch} [options.fetchImpl]
  */
-export function createWaker({ store, file, config, logger = () => {}, spawnImpl = spawn, fetchImpl = fetch, env = process.env } = {}) {
+export function createWaker({ store, file, config, logDir = '', logger = () => {}, spawnImpl = spawn, fetchImpl = fetch, env = process.env } = {}) {
   const running = new Map() // name -> child or true
   const history = new Map() // name -> [ms]
   const timers = new Map() // name -> timeout
@@ -163,8 +163,26 @@ export function createWaker({ store, file, config, logger = () => {}, spawnImpl 
         return
       }
       let tail = ''
+      let logFile = ''
+      if (logDir) {
+        try {
+          mkdirSync(logDir, { recursive: true })
+          logFile = join(logDir, `${vars.name}.log`)
+          if (existsSync(logFile) && statSync(logFile).size > 2 * 1024 * 1024) writeFileSync(logFile, '')
+          appendFileSync(logFile, `\n=== wake ${new Date().toISOString()} ${command} (${vars.count} message(s))\n`)
+        } catch {
+          logFile = ''
+        }
+      }
       const keep = (chunk) => {
         tail = (tail + chunk.toString()).slice(-600)
+        if (logFile) {
+          try {
+            appendFileSync(logFile, chunk)
+          } catch {
+            // Logging is best effort.
+          }
+        }
       }
       child.stdout?.on('data', keep)
       child.stderr?.on('data', keep)
@@ -183,7 +201,8 @@ export function createWaker({ store, file, config, logger = () => {}, spawnImpl 
       child.on('close', (code) => {
         clearTimeout(timer)
         const left = store.queuedFor(vars.name).length
-        resolve(`command exited ${code}${left ? `; ${left} still queued` : '; inbox taken'}`)
+        const hint = left ? ` (last output: ${tail.replace(/\s+/g, ' ').trim().slice(-140)})` : ''
+        resolve(`command exited ${code}${left ? `; ${left} still queued${hint}` : '; inbox taken'}`)
       })
     })
   }
