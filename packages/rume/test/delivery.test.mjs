@@ -275,6 +275,8 @@ test('legacy command entries keep full-agent behavior; explicit full-agent runs 
         state.messages.some((m) => m.author === 'explicit' && /command answer/.test(m.text))
     }, 10000, 'command answers')
     const state = ctx.server.store.data
+    await waitFor(() => state.meter.agents.legacy?.byMode?.['full-agent']?.calls === 1 &&
+      state.meter.agents.explicit?.byMode?.['full-agent']?.calls === 1, 5000, 'full-agent metering')
     assert.equal(state.meter.agents.legacy.byMode['full-agent'].calls, 1)
     assert.equal(state.meter.agents.explicit.byMode['full-agent'].calls, 1)
   } finally {
