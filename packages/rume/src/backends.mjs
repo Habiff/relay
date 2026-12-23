@@ -142,6 +142,7 @@ export function extractOpenCodeText(stdout) {
       const err = event?.error || payload?.error || event?.data || payload
       const message = err?.message || err?.data?.message || err?.error?.message || event?.message
       if (typeof message === 'string' && message.trim()) lastError = message.trim()
+      else if (typeof err === 'string' && err.trim()) lastError = err.trim()
     }
     if (type === 'step_finish' || type === 'step-finish') {
       const u = payload?.tokens || event?.tokens || payload?.usage || event?.usage || {}
@@ -152,7 +153,7 @@ export function extractOpenCodeText(stdout) {
     if (payload?.modelID || event?.modelID) model = payload.modelID || event.modelID
     if (payload?.model || event?.model) model = payload.model || event.model
   }
-  return { text: lastText, usage, model, error: lastError || undefined }
+  return { text: lastText || lastError || lines.join('\n').trim(), usage, model, error: lastError || undefined }
 }
 
 /**
