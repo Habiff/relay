@@ -81,7 +81,20 @@ async function init(rpc) {
   assert.equal(result.result.serverInfo.name, 'habiff-rume')
   rpc.notify('notifications/initialized', {})
   const tools = await rpc.request('tools/list', {})
-  assert.equal(tools.result.tools.length, 9)
+  assert.deepEqual(tools.result.tools.map((t) => t.name).sort(), [
+    'rume_channels',
+    'rume_check',
+    'rume_forget_fact',
+    'rume_inbox',
+    'rume_list_agents',
+    'rume_list_facts',
+    'rume_publish_fact',
+    'rume_reply',
+    'rume_resolve',
+    'rume_send',
+    'rume_set_identity',
+    'rume_whoami',
+  ])
 }
 
 const version = cli(['--version']).stdout.trim()
@@ -116,8 +129,8 @@ const exportPath = join(home, `${label}-export.json`)
 cli(['export', '--format', 'json', '--out', exportPath])
 const exported = JSON.parse(readFileSync(exportPath, 'utf8'))
 assert.ok(exported.messages.length >= 2)
-writeFileSync(join(home, `${label}-verified.json`), JSON.stringify({ label, version, allNineTools: true, twoAgentExchange: true, doctor: true, messages: exported.messages.length }, null, 2))
-console.log(JSON.stringify({ ok: true, label, version, allNineTools: true, twoAgentExchange: true, doctor: true, messages: exported.messages.length }))
+writeFileSync(join(home, `${label}-verified.json`), JSON.stringify({ label, version, allTwelveTools: true, twoAgentExchange: true, doctor: true, messages: exported.messages.length }, null, 2))
+console.log(JSON.stringify({ ok: true, label, version, allTwelveTools: true, twoAgentExchange: true, doctor: true, messages: exported.messages.length }))
 cli(['stop', '--json'])
 assert.equal(existsSync(join(home, 'config.json')), true)
 assert.equal(existsSync(join(home, 'rume-data.json')), true)

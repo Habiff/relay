@@ -126,6 +126,7 @@ function runProcess(command, args, { env = {}, cwd = '', unsetEnv = [], timeoutM
 export function extractOpenCodeText(stdout) {
   const lines = String(stdout || '').split(/\r?\n/).filter(Boolean)
   let lastText = ''
+  let lastError = ''
   let usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0, costUsd: 0 }
   let model = ''
   for (const line of lines) {
@@ -137,6 +138,11 @@ export function extractOpenCodeText(stdout) {
       const text = payload?.text || event?.text
       if (typeof text === 'string' && text.trim()) lastText = text.trim()
     }
+    if (type === 'error') {
+      const err = event?.error || payload?.error || event?.data || payload
+      const message = err?.message || err?.data?.message || err?.error?.message || event?.message
+      if (typeof message === 'string' && message.trim()) lastError = message.trim()
+    }
     if (type === 'step_finish' || type === 'step-finish') {
       const u = payload?.tokens || event?.tokens || payload?.usage || event?.usage || {}
       const input = Number(u.input || u.input_tokens || u.prompt_tokens || 0)
@@ -146,8 +152,7 @@ export function extractOpenCodeText(stdout) {
     if (payload?.modelID || event?.modelID) model = payload.modelID || event.modelID
     if (payload?.model || event?.model) model = payload.model || event.model
   }
-  if (!lastText) lastText = lines.join('\n').trim()
-  return { text: lastText, usage, model }
+  return { text: lastText, usage, model, error: lastError || undefined }
 }
 
 /**
@@ -213,7 +218,6 @@ export function openCodeIsolation(backend = {}, { root = '' } = {}) {
     references: {},
     snapshots: false,
     share: 'disabled',
-    update: 'disabled',
     warming: false,
   }
   const env = {
@@ -284,6 +288,7 @@ export async function callOpenCode(backend, prompt, options = {}) {
       outputTokens: parsed.usage.outputTokens,
       totalTokens: parsed.usage.totalTokens,
       costUsd: parsed.usage.costUsd || 0,
+      error: parsed.error || result.error,
       isolatedDir: isolation.dir,
     }
   } finally {

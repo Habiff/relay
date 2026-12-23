@@ -382,6 +382,12 @@ test('backend parsing: OpenCode JSONL, OpenAI usage, and plain token totals', ()
   const parsed = extractOpenCodeText(jsonl)
   assert.equal(parsed.text, '4177')
   assert.deepEqual(parsed.usage, { inputTokens: 1200, outputTokens: 80, totalTokens: 1280, costUsd: 0 })
+  const failed = extractOpenCodeText(JSON.stringify({
+    type: 'error',
+    error: { type: 'provider.free-limit', message: 'Free usage limit reached. Switch models.' },
+  }))
+  assert.match(failed.text, /Free usage limit reached/)
+  assert.match(failed.error, /Switch models/)
   assert.deepEqual(parseOpenAiUsage({ usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }), {
     inputTokens: 10,
     outputTokens: 5,
