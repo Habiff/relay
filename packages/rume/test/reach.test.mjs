@@ -356,3 +356,13 @@ test('wake.json saved with a BOM (Windows PowerShell) still loads, and a late co
     await ctx.close()
   }
 })
+
+test('every Rume tool carries MCP annotations so Codex auto-approval runs it (no approval prompt, works in codex exec)', async () => {
+  const { TOOL_DEFINITIONS } = await import('../src/mcp.mjs')
+  for (const tool of TOOL_DEFINITIONS) {
+    const a = tool.annotations
+    assert.ok(a, `${tool.name} has annotations`)
+    // Codex "auto" runs a tool when readOnlyHint is true, or destructiveHint and openWorldHint are both false.
+    assert.ok(a.readOnlyHint === true || (a.destructiveHint === false && a.openWorldHint === false), tool.name)
+  }
+})
