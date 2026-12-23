@@ -55,8 +55,10 @@ no shell. `{prompt}` is replaced with a prompt that lists the queued messages.
   "agents": {
     "codex-main": {
       "command": "codex",
-      "args": ["exec", "--skip-git-repo-check", "-s", "workspace-write", "-C", "C:/work/orders-api",
-               "-c", "approval_policy=\"never\"", "{prompt}"],
+      "args": ["exec", "--skip-git-repo-check", "--ignore-user-config", "--ephemeral", "-m", "gpt-6-luna",
+               "-s", "workspace-write", "-C", "C:/work/orders-api", "-c", "approval_policy=\"never\"",
+               "-c", "mcp_servers.habiff-rume.command='habiff-rume'",
+               "-c", "mcp_servers.habiff-rume.args=['mcp','--name','codex-main']", "{prompt}"],
       "cwd": "C:/work/orders-api"
     },
     "claude-main": {
@@ -69,6 +71,10 @@ no shell. `{prompt}` is replaced with a prompt that lists the queued messages.
 }
 ```
 
+* Always pin a small model in the wake command (`-m` for Codex, `--model` for Claude). A wake that
+  inherits the client's default model can be expensive.
+* Each message gets one wake (`maxAttemptsPerMessage`, default 1). A wake that leaves a message
+  unanswered is logged, not retried in a loop.
 * A wake runs only when a delivery is still `queued` after `graceSeconds`, so a live session that took
   the message through a hook is never woken twice.
 * One wake at a time per agent; at most `maxWakesPerWindow` per window, which stops two agents waking
