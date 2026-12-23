@@ -1,12 +1,15 @@
 // Rume HTTP server: owner API, agent API, SSE stream, and static owner room.
 // Zero runtime dependencies. Built with node:http.
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { connectAgent, detectAgents } from './clients.mjs'
+import { RumeClient } from './client.mjs'
+import { RumeBridge, respondMcp } from './mcp.mjs'
+import { createWaker, wakeFile } from './wake.mjs'
 import {
   DEFAULT_HOST,
   DEFAULT_PORT,
@@ -212,7 +215,15 @@ export async function startRumeServer(options = {}) {
   const logger = typeof options.logger === 'function' ? options.logger : () => {}
   const startedAt = new Date().toISOString()
 
+  // Per-agent keys bind a token to one agent name (remote and cloud agents).
+  // The shared agentKey keeps working for local bridges.
+  const agentKeys = new Map()
+  for (const [name, key] of Object.entries(options.agentKeys || {})) {
+    if (typeof key === 'string' && key && key !== ownerToken && key !== agentKey) agentKeys.set(name, key)
+  }
+
   let broadcast = () => {}
+  let waker = null
   const store = new RumeStore({
     file: dataFile,
     pairLimit,
@@ -220,7 +231,21 @@ export async function startRumeServer(options = {}) {
     onlineWindowMs,
     now: options.now,
     onChange: () => broadcast(),
+    isWakeable: (name) => !!waker?.isWakeable(name),
   })
+  if (options.wake !== false) {
+    waker = createWaker({
+      store,
+      file: options.wakeFile || wakeFile(home),
+      config: typeof options.wake === 'object' && options.wake ? options.wake : undefined,
+      logger,
+      spawnImpl: options.spawnImpl,
+      fetchImpl: options.fetchImpl,
+      env,
+    })
+    store.onDeliveries = (deliveries) => waker.onDeliveries(deliveries)
+  }
+  const mcpSessions = new Map()
 
   const sseClients = new Set()
 
@@ -383,6 +408,80 @@ export async function startRumeServer(options = {}) {
     else socket.destroy()
   })
 
+  async function handleMcp(req, res, method, url) {
+    const token = readBearer(req)
+    let name = ''
+    let key = ''
+    for (const [agentName, agentToken] of agentKeys) {
+      if (tokenMatches(agentToken, token)) {
+        name = agentName
+        key = agentToken
+        break
+      }
+    }
+    if (!name && tokenMatches(agentKey, token)) {
+      key = agentKey
+      name = String(req.headers['x-rume-agent'] || url.searchParams.get('agent') || '').trim().toLowerCase()
+      if (!name) return sendError(res, 400, 'Name the agent with ?agent=<name> or an X-Rume-Agent header.', 'agent-required')
+    }
+    if (!key) return sendError(res, 401, 'Unauthorized. Send Authorization: Bearer <agent key>.', 'unauthorized')
+    if (method === 'GET') {
+      res.writeHead(405, { ...securityHeaders(), Allow: 'POST, DELETE' })
+      return res.end()
+    }
+    const sessionId = String(req.headers['mcp-session-id'] || '')
+    if (method === 'DELETE') {
+      const session = mcpSessions.get(sessionId)
+      if (session) {
+        session.bridge.close()
+        mcpSessions.delete(sessionId)
+      }
+      res.writeHead(204, securityHeaders())
+      return res.end()
+    }
+    if (method !== 'POST') return sendError(res, 405, `Method ${method} is not allowed.`, 'method-not-allowed')
+    const body = await readJsonBody(req).catch((error) => {
+      throw error
+    })
+    let session = sessionId ? mcpSessions.get(sessionId) : null
+    if (session && session.name !== name) return sendError(res, 403, 'This session belongs to another agent.', 'agent-key-mismatch')
+    let newSession = ''
+    if (!session) {
+      const profile = {
+        name,
+        project: String(req.headers['x-rume-project'] || url.searchParams.get('project') || '').slice(0, 80),
+        task: String(req.headers['x-rume-task'] || url.searchParams.get('task') || '').slice(0, 120),
+        client: String(req.headers['x-rume-client'] || url.searchParams.get('client') || 'remote-mcp').slice(0, 40),
+      }
+      const client = new RumeClient({ url: boundAddress().base, agentKey: key })
+      session = { name, bridge: new RumeBridge({ client, profile, version, log: logger }), lastUsed: Date.now() }
+      newSession = randomUUID()
+      mcpSessions.set(newSession, session)
+    }
+    session.lastUsed = Date.now()
+    const reply = await respondMcp(session.bridge, body, { version })
+    const headers = { ...securityHeaders(), 'Cache-Control': 'no-store' }
+    if (newSession) headers['Mcp-Session-Id'] = newSession
+    if (!reply) {
+      res.writeHead(202, headers)
+      return res.end()
+    }
+    const text = JSON.stringify(reply)
+    res.writeHead(200, { ...headers, 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(text) })
+    res.end(text)
+  }
+
+  const sessionSweep = setInterval(() => {
+    const cutoff = Date.now() - 60 * 60 * 1000
+    for (const [id, session] of mcpSessions) {
+      if (session.lastUsed < cutoff) {
+        session.bridge.close()
+        mcpSessions.delete(id)
+      }
+    }
+  }, 5 * 60 * 1000)
+  sessionSweep.unref?.()
+
   async function handleRequest(req, res) {
     const method = String(req.method || 'GET').toUpperCase()
     let url
@@ -399,6 +498,9 @@ export async function startRumeServer(options = {}) {
       if (method !== 'GET' && method !== 'HEAD') return sendError(res, 405, `Method ${method} is not allowed.`, 'method-not-allowed')
       return sendJson(res, 200, { ok: true, service: SERVICE, version, pid: process.pid, startedAt })
     }
+
+    // --- Remote MCP (streamable HTTP, JSON responses) for cloud and remote agents ---
+    if (path === '/mcp') return handleMcp(req, res, method, url)
 
     // --- Static owner room (public files; the API inside needs the owner token) ---
     if (!path.startsWith('/api/')) {
@@ -429,12 +531,30 @@ export async function startRumeServer(options = {}) {
         return sendError(res, 403, 'This request did not come from the Rume owner room.', 'csrf-check-failed')
       }
     }
+    let boundAgent = null
+    if (token && !tokenMatches(ownerToken, token) && !tokenMatches(agentKey, token)) {
+      for (const [name, key] of agentKeys) {
+        if (tokenMatches(key, token)) {
+          boundAgent = name
+          break
+        }
+      }
+    }
     const role =
       tokenMatches(ownerToken, token) || viaCookie
         ? 'owner'
-        : tokenMatches(agentKey, token)
+        : tokenMatches(agentKey, token) || boundAgent
           ? 'agent'
           : null
+    // A key bound to one agent can only speak as that agent.
+    const asAgent = (value) => {
+      const given = typeof value === 'string' ? value.trim().toLowerCase() : ''
+      if (!boundAgent) return value
+      if (given && given !== boundAgent) {
+        throw new RumeError(`This key belongs to agent "${boundAgent}".`, 403, 'agent-key-mismatch')
+      }
+      return boundAgent
+    }
     const requireOwner = () => {
       if (!role) throw new RumeError('Unauthorized. Send Authorization: Bearer <token>.', 401, 'unauthorized')
       if (role !== 'owner') throw new RumeError('Owner access is required for this endpoint.', 403, 'owner-required')
@@ -471,21 +591,21 @@ export async function startRumeServer(options = {}) {
         if (method !== 'POST') return methodNotAllowed('POST')
         requireAgent()
         const body = await readJsonBody(req)
-        const agent = store.registerAgent(body)
+        const agent = store.registerAgent({ ...body, name: asAgent(body.name) })
         return sendJson(res, 200, { agent })
       }
       case '/api/agents/heartbeat': {
         if (method !== 'POST') return methodNotAllowed('POST')
         requireAgent()
         const body = await readJsonBody(req)
-        const result = store.heartbeat(body.name)
+        const result = store.heartbeat(asAgent(body.name))
         return sendJson(res, 200, result)
       }
       case '/api/agents/identity': {
         if (method !== 'POST') return methodNotAllowed('POST')
         requireAgent()
         const body = await readJsonBody(req)
-        const agent = store.updateIdentity(body)
+        const agent = store.updateIdentity({ ...body, name: asAgent(body.name) })
         return sendJson(res, 200, { agent })
       }
       case '/api/agents/edit': {
@@ -520,7 +640,7 @@ export async function startRumeServer(options = {}) {
         const payload =
           role === 'owner'
             ? { text: body.text, channel: body.channel, replyTo: body.replyTo, authorRole: 'owner' }
-            : { text: body.text, channel: body.channel, replyTo: body.replyTo, authorRole: 'agent', from: body.from }
+            : { text: body.text, channel: body.channel, replyTo: body.replyTo, authorRole: 'agent', from: asAgent(body.from) }
         const result = store.sendMessage(payload)
         return sendJson(res, 200, result)
       }
@@ -534,7 +654,7 @@ export async function startRumeServer(options = {}) {
         res.on('close', onClose)
         try {
           const result = await store.fetchInbox({
-            agent: url.searchParams.get('agent') || '',
+            agent: asAgent(url.searchParams.get('agent') || '') || '',
             wait: url.searchParams.get('wait') || 0,
             limit: url.searchParams.get('limit') || 20,
             signal: controller.signal,
@@ -557,7 +677,7 @@ export async function startRumeServer(options = {}) {
         const body = await readJsonBody(req)
         let by = 'owner'
         if (role === 'agent') {
-          const from = typeof body.from === 'string' ? body.from.trim().toLowerCase() : ''
+          const from = asAgent(typeof body.from === 'string' ? body.from.trim().toLowerCase() : '') || ''
           by = from && store.data.agents[from] ? from : 'agent'
         }
         return sendJson(res, 200, store.resolveThread(body.messageId, by))
@@ -566,7 +686,13 @@ export async function startRumeServer(options = {}) {
         if (method !== 'POST') return methodNotAllowed('POST')
         requireOwner()
         const body = await readJsonBody(req)
-        return sendJson(res, 200, store.setPaused(body.paused))
+        const result = {}
+        if (body.paused !== undefined) Object.assign(result, store.setPaused(body.paused))
+        if (body.defaultAgent !== undefined) Object.assign(result, store.setDefaultAgent(body.defaultAgent))
+        if (body.paused === undefined && body.defaultAgent === undefined) {
+          throw new RumeError('Send paused (true/false) or defaultAgent (name or null).', 400, 'invalid-control')
+        }
+        return sendJson(res, 200, result)
       }
       case '/api/settings': {
         if (method !== 'GET') return methodNotAllowed('GET')
@@ -660,6 +786,8 @@ export async function startRumeServer(options = {}) {
     server.listen(port, bindHost)
   })
 
+  waker?.sweep()
+
   const address = server.address()
   const actualPort = typeof address === 'object' && address ? address.port : port
   const url = `http://${normalizeHost(bindHost)}:${actualPort}`
@@ -668,6 +796,10 @@ export async function startRumeServer(options = {}) {
   function close() {
     if (closing) return closing
     closing = new Promise((resolve) => {
+      waker?.close()
+      clearInterval(sessionSweep)
+      for (const session of mcpSessions.values()) session.bridge.close()
+      mcpSessions.clear()
       store.wakeAllWaiters()
       for (const client of [...sseClients]) {
         cleanupSse(client)
@@ -695,7 +827,7 @@ export async function startRumeServer(options = {}) {
     return closing
   }
 
-  return { server, store, host: bindHost, port: actualPort, url, version, startedAt, close }
+  return { server, store, waker, host: bindHost, port: actualPort, url, version, startedAt, close }
 }
 
 export { CSP }

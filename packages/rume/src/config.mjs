@@ -81,6 +81,9 @@ export function saveConfig(config, home = rumeHome()) {
     ownerToken: config.ownerToken || newToken(32),
     agentKey: config.agentKey || newToken(24),
     dataDir: config.dataDir || dir,
+    ...(config.agentKeys && typeof config.agentKeys === 'object' && Object.keys(config.agentKeys).length
+      ? { agentKeys: { ...config.agentKeys } }
+      : {}),
     createdAt: config.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   }
@@ -172,7 +175,7 @@ export function resolveConnection({ home = rumeHome(), env = process.env, flags 
 }
 
 export const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-export const RESERVED_NAMES = new Set(['owner', 'team'])
+export const RESERVED_NAMES = new Set(['owner', 'team', 'all', 'null', 'undefined', 'none', 'nan'])
 
 export function validateAgentName(name) {
   if (typeof name !== 'string' || !name) throw new Error('Agent name is required. Use --name <slug>.')

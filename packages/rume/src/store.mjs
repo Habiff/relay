@@ -67,7 +67,7 @@ export function createEmptyData(nowIso) {
   return {
     version: DATA_VERSION,
     workspace: { id: randomUUID(), name: 'Habiff Rume', createdAt: nowIso },
-    settings: { paused: false },
+    settings: { paused: false, defaultAgent: null },
     agents: {},
     channels: [{ name: 'general', topic: GENERAL_TOPIC, createdAt: nowIso }],
     messages: [],
@@ -91,6 +91,7 @@ function normalizeAgent(raw, nowIso) {
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : nowIso,
     archived: !!raw.archived,
     pinned: !!raw.pinned,
+    lastWake: raw.lastWake && typeof raw.lastWake === 'object' ? { at: String(raw.lastWake.at || ''), outcome: String(raw.lastWake.outcome || '') } : null,
   }
 }
 
@@ -114,6 +115,7 @@ function normalizeMessage(raw) {
     resolvedBy: typeof raw.resolvedBy === 'string' ? raw.resolvedBy : null,
     paused: !!raw.paused,
     loopBlocked: !!raw.loopBlocked,
+    routed: typeof raw.routed === 'string' ? raw.routed : null,
   }
 }
 
@@ -158,6 +160,7 @@ export class RumeStore {
     onlineWindowMs = DEFAULT_ONLINE_WINDOW_MS,
     now = () => Date.now(),
     onChange = () => {},
+    isWakeable = () => false,
   } = {}) {
     if (!file || typeof file !== 'string') throw new Error('RumeStore needs a data file path.')
     this.file = file
@@ -166,6 +169,7 @@ export class RumeStore {
     this.onlineWindowMs = clampInt(onlineWindowMs, 1, 24 * 60 * 60 * 1000, DEFAULT_ONLINE_WINDOW_MS)
     this.now = now
     this.onChange = onChange
+    this.isWakeable = isWakeable
     this.seq = 0
     this.tmpCounter = 0
     this.waiters = new Map()
@@ -228,7 +232,10 @@ export class RumeStore {
         name: typeof raw.workspace?.name === 'string' && raw.workspace.name ? raw.workspace.name : 'Habiff Rume',
         createdAt: typeof raw.workspace?.createdAt === 'string' ? raw.workspace.createdAt : nowIso,
       },
-      settings: { paused: !!raw.settings?.paused },
+      settings: {
+        paused: !!raw.settings?.paused,
+        defaultAgent: typeof raw.settings?.defaultAgent === 'string' && raw.settings.defaultAgent ? raw.settings.defaultAgent : null,
+      },
       agents: {},
       channels: [],
       messages: [],
@@ -332,6 +339,8 @@ export class RumeStore {
       registeredAt: agent.registeredAt || null,
       updatedAt: agent.updatedAt || null,
       pending: this.pendingFor(agent.name),
+      wakeable: !!this.isWakeable(agent.name),
+      lastWake: agent.lastWake || null,
       role: 'agent',
     }
   }
@@ -457,6 +466,29 @@ export class RumeStore {
     return { ...channel }
   }
 
+  setDefaultAgent(name) {
+    if (name === null || name === '' || name === undefined) {
+      this.data.settings.defaultAgent = null
+    } else {
+      const agent = this.requireAgent(name)
+      this.data.settings.defaultAgent = agent.name
+    }
+    this.touch()
+    return { defaultAgent: this.data.settings.defaultAgent }
+  }
+
+  recordWake(name, outcome) {
+    const agent = this.data.agents[name]
+    if (!agent) return
+    agent.lastWake = { at: this.iso(), outcome: String(outcome).slice(0, 200) }
+    this.touch()
+  }
+
+  /** Queued deliveries for one agent, oldest first, without changing them. */
+  queuedFor(name) {
+    return this.data.deliveries.filter((d) => d.recipient === name && d.state === 'queued')
+  }
+
   setPaused(paused) {
     if (typeof paused !== 'boolean') throw new RumeError('paused must be true or false.', 400, 'invalid-paused')
     if (this.data.settings.paused !== paused) {
@@ -545,7 +577,7 @@ export class RumeStore {
       if (name === 'team') {
         for (const agent of Object.values(this.data.agents)) {
           if (agent.archived || agent.name === authorName) continue
-          if (this.isOnline(agent, nowMs)) addRecipient(agent.name)
+          if (this.isOnline(agent, nowMs) || this.isWakeable(agent.name)) addRecipient(agent.name)
         }
         continue
       }
@@ -570,6 +602,45 @@ export class RumeStore {
       }
     }
 
+    // An owner message that names nobody still has to reach someone.
+    // Order: agents already in the thread, then the owner's default agent,
+    // then the room (every online or wakeable agent).
+    let routed = mentions.length ? 'mention' : null
+    const namedSomeone = mentions.length > 0
+    if (authorRole === 'owner' && recipients.length === 0 && !namedSomeone) {
+      if (replyTarget) {
+        const threadIds = new Set(
+          this.data.messages.filter((m) => m.threadId === root.id).map((m) => m.id).concat(root.id),
+        )
+        const participants = new Set()
+        for (const m of this.data.messages) {
+          if (threadIds.has(m.id) && m.authorRole === 'agent') participants.add(m.author)
+        }
+        for (const d of this.data.deliveries) {
+          if (d.threadId === root.id) participants.add(d.recipient)
+        }
+        for (const name of participants) {
+          const agent = this.data.agents[name]
+          if (agent && !agent.archived) addRecipient(name)
+        }
+        if (recipients.length) routed = 'thread'
+      }
+      if (!recipients.length) {
+        const fallback = this.data.settings.defaultAgent ? this.data.agents[this.data.settings.defaultAgent] : null
+        if (fallback && !fallback.archived) {
+          addRecipient(fallback.name)
+          routed = 'default-agent'
+        }
+      }
+      if (!recipients.length) {
+        for (const agent of Object.values(this.data.agents)) {
+          if (agent.archived) continue
+          if (this.isOnline(agent, nowMs) || this.isWakeable(agent.name)) addRecipient(agent.name)
+        }
+        routed = recipients.length ? 'room' : 'nobody'
+      }
+    }
+
     const id = randomUUID()
     const threadId = root ? root.id : id
     const message = {
@@ -589,6 +660,7 @@ export class RumeStore {
       resolvedBy: null,
       paused,
       loopBlocked: false,
+      routed,
     }
     const deliveries = []
     const blocked = []
@@ -626,7 +698,12 @@ export class RumeStore {
     }
     this.touch()
     for (const delivery of deliveries) this.wakeInbox(delivery.recipient)
-    return { message, deliveries, threadId, blocked }
+    try {
+      this.onDeliveries?.(deliveries)
+    } catch {
+      // The waker must never break a send.
+    }
+    return { message, deliveries, threadId, blocked, routed }
   }
 
   messageStatus(id) {
@@ -908,6 +985,7 @@ export class RumeStore {
     return {
       workspace: { ...this.data.workspace },
       paused: !!this.data.settings.paused,
+      defaultAgent: this.data.settings.defaultAgent || null,
       channels: this.data.channels.map((c) => ({ ...c })),
       agents: this.sortedAgents(at).map((agent) => this.publicAgent(agent, { at })),
       messages: this.data.messages,
@@ -931,6 +1009,7 @@ export class RumeStore {
       service: SERVICE,
       version,
       paused: !!this.data.settings.paused,
+      defaultAgent: this.data.settings.defaultAgent || null,
       channels: this.data.channels.length,
       agents: {
         total: active.length,

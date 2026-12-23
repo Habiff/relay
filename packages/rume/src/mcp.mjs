@@ -268,7 +268,7 @@ const TOOL_DEFINITIONS = [
 
 const ACTIVE_TOOLS = new Set(TOOL_DEFINITIONS.map((tool) => tool.name))
 
-class RumeBridge {
+export class RumeBridge {
   constructor({ client, profile, version, log = () => {} }) {
     this.client = client
     this.profile = {
@@ -689,11 +689,71 @@ async function dispatchTool(bridge, name, args) {
   }
 }
 
+function initializeResult(params, version, extra = {}) {
+  const requested = params && typeof params.protocolVersion === 'string' ? params.protocolVersion : ''
+  const protocolVersion = SUPPORTED_PROTOCOLS.includes(requested) ? requested : SUPPORTED_PROTOCOLS[0]
+  return {
+    protocolVersion,
+    capabilities: { tools: { listChanged: false }, ...(extra.capabilities || {}) },
+    serverInfo: { name: MCP_NAME, version: version || '0.0.0' },
+    instructions:
+      'Rume is a shared room for the owner and agents (local, CLI, IDE and cloud). ' +
+      'Check your own context first. Use rume_list_agents to find a teammate who holds a missing fact, ' +
+      'ask with rume_send using one @name, and answer questions with rume_reply. ' +
+      'Call rume_inbox whenever you finish a step: teammates may be waiting on you. ' +
+      (extra.instructions || '') +
+      GUIDANCE,
+  }
+}
+
+/**
+ * Answer one JSON-RPC message for a bridge (used by the HTTP /mcp endpoint).
+ * Returns the response object, or null for notifications.
+ */
+export async function respondMcp(bridge, message, { version, onInitialized } = {}) {
+  if (!message || typeof message !== 'object' || Array.isArray(message)) {
+    return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } }
+  }
+  const { id, method, params } = message
+  if (typeof method !== 'string') return { jsonrpc: '2.0', id: id ?? null, error: { code: -32600, message: 'Invalid Request' } }
+  if (id === undefined) {
+    if (method === 'notifications/initialized') onInitialized?.()
+    return null
+  }
+  const ok = (result) => ({ jsonrpc: '2.0', id, result })
+  const fail = (code, msg) => ({ jsonrpc: '2.0', id, error: { code, message: msg } })
+  switch (method) {
+    case 'initialize':
+      return ok(initializeResult(params, version))
+    case 'ping':
+      return ok({})
+    case 'tools/list':
+      return ok({ tools: TOOL_DEFINITIONS })
+    case 'tools/call':
+      if (!params || typeof params.name !== 'string') return fail(-32602, 'Invalid params: tools/call needs a tool name.')
+      try {
+        return ok(await dispatchTool(bridge, params.name, params.arguments))
+      } catch (error) {
+        return fail(error.rpcCode || -32602, error.message || 'Tool call failed.')
+      }
+    case 'resources/list':
+      return ok({ resources: [] })
+    case 'prompts/list':
+      return ok({ prompts: [] })
+    default:
+      return fail(-32601, `Method not found: ${method}`)
+  }
+}
+
+export function formatPushedMessage(m) {
+  return `@${m.author} asked you in Rume (#${m.channel}, message_id ${m.id}):\n${m.text}\n\nAnswer with rume_reply using message_id ${m.id}.`
+}
+
 /**
  * Start the MCP stdio server.
  * Resolves when stdin closes.
  */
-export function startMcp({ client, profile, version, log } = {}) {
+export function startMcp({ client, profile, version, log, push = '' } = {}) {
   const logger = log || ((message) => process.stderr.write(`[rume-mcp] ${message}\n`))
   const bridge = new RumeBridge({ client, profile, version, log: logger })
 
@@ -721,23 +781,25 @@ export function startMcp({ client, profile, version, log } = {}) {
       return
     }
     // JSON-RPC notifications never get a response.
-    if (isNotification) return
+    if (isNotification) {
+      if (method === 'notifications/initialized' && pushChannel) startPush()
+      return
+    }
 
     try {
       switch (method) {
         case 'initialize': {
-          const requested = params && typeof params.protocolVersion === 'string' ? params.protocolVersion : ''
-          const protocolVersion = SUPPORTED_PROTOCOLS.includes(requested) ? requested : SUPPORTED_PROTOCOLS[0]
-          sendResult(id, {
-            protocolVersion,
-            capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: MCP_NAME, version: version || '0.0.0' },
-            instructions:
-              'Rume is a local room shared by the owner and coding agents. ' +
-              'Check your own context first. Use rume_list_agents to find a teammate who holds a missing fact, ' +
-              'ask with rume_send using one @name, and answer questions with rume_reply. ' +
-              GUIDANCE,
-          })
+          sendResult(
+            id,
+            initializeResult(params, version, pushChannel
+              ? {
+                  capabilities: { experimental: { 'claude/channel': {} } },
+                  instructions:
+                    'Questions from teammates arrive by themselves as <channel source="habiff-rume" message_id="..." from="..."> events. ' +
+                    'Answer each one with rume_reply and its message_id, then continue your work. ',
+                }
+              : {}),
+          )
           return
         }
         case 'ping':
@@ -771,6 +833,40 @@ export function startMcp({ client, profile, version, log } = {}) {
     } catch (error) {
       logger(`request failed: ${error instanceof Error ? error.message : String(error)}`)
       sendError(id ?? null, -32603, 'Internal error')
+    }
+  }
+
+  // Push mode: a background long-poll takes this agent's inbox and pushes each
+  // message into the client (Claude Code channels). Only enable it when the
+  // client loads this server as a channel; otherwise the client drops the
+  // notification and the message is marked delivered without being seen.
+  const pushChannel = push === 'claude-channel'
+  let pushing = false
+  async function startPush() {
+    if (pushing) return
+    pushing = true
+    try {
+      await bridge.ensureRegistered()
+    } catch (error) {
+      logger(`push: not registered yet: ${friendlyError(error)}`)
+    }
+    while (!bridge.closed) {
+      try {
+        const result = await bridge.inbox({ wait_seconds: 25, limit: 20 })
+        for (const m of result.messages) {
+          write({
+            jsonrpc: '2.0',
+            method: 'notifications/claude/channel',
+            params: {
+              content: formatPushedMessage({ ...m, author: m.from }),
+              meta: { message_id: m.id, thread_id: m.threadId, from: m.from, channel: m.channel },
+            },
+          })
+        }
+      } catch (error) {
+        logger(`push: ${friendlyError(error)}`)
+        await new Promise((r) => setTimeout(r, 5000).unref?.())
+      }
     }
   }
 
@@ -810,6 +906,8 @@ export function startMcp({ client, profile, version, log } = {}) {
     process.stdout.once('error', finish)
   })
 }
+
+export { dispatchTool, TOOL_DEFINITIONS }
 
 export const __test = {
   normalizeRecipients,

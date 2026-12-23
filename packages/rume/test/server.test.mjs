@@ -497,16 +497,23 @@ test('owner and agent messages route mentions, channels and thread fallbacks cor
     await register(ctx, 'gemini-docs')
     setOffline(server, 'gemini-docs')
 
-    // Owner message without mentions is history only.
+    // Owner message without mentions reaches the room (online agents) instead of nobody.
     const plain = await client.owner('POST', '/api/messages', { text: 'Morning notes for the room.' })
-    assert.equal(plain.status, 200)
-    assert.equal(plain.json.message.author, 'owner')
-    assert.equal(plain.json.message.authorRole, 'owner')
-    assert.equal(plain.json.message.channel, 'general')
-    assert.equal(plain.json.message.replyTo, null)
-    assert.equal(plain.json.message.threadId, plain.json.message.id)
-    assert.deepEqual(plain.json.deliveries, [])
-    assert.deepEqual(plain.json.blocked, [])
+    assert.equal(plain.json.routed, 'room')
+    assert.deepEqual(plain.json.deliveries.map((d) => d.recipient).sort(), ['claude-orders', 'codex-receipts'])
+    // "@owner" marks a note to self: history only.
+    const note = await client.owner('POST', '/api/messages', { text: '@owner Morning notes for the record.' })
+    assert.equal(note.status, 200)
+    assert.equal(note.json.message.author, 'owner')
+    assert.equal(note.json.message.authorRole, 'owner')
+    assert.equal(note.json.message.channel, 'general')
+    assert.equal(note.json.message.replyTo, null)
+    assert.equal(note.json.message.threadId, note.json.message.id)
+    assert.deepEqual(note.json.deliveries, [])
+    assert.deepEqual(note.json.blocked, [])
+    // Drain the room deliveries so later inbox counts stay as before.
+    await client.agent('GET', '/api/inbox?agent=claude-orders')
+    await client.agent('GET', '/api/inbox?agent=codex-receipts')
 
     // Validation.
     assert.equal((await client.owner('POST', '/api/messages', { text: '' })).status, 400)
@@ -619,12 +626,14 @@ test('owner and agent messages route mentions, channels and thread fallbacks cor
     assert.deepEqual(reply.json.message.mentions, [])
     assert.deepEqual(reply.json.deliveries.map((d) => d.recipient), ['codex-receipts'])
 
-    // Owner reply without mention creates no delivery.
+    // Owner reply without mention goes to the agents already in the thread.
     const ownerReply = await client.owner('POST', '/api/messages', { text: 'Good catch.', replyTo: replyId })
     assert.equal(ownerReply.status, 200)
     assert.equal(ownerReply.json.message.threadId, rootId)
     assert.equal(ownerReply.json.message.replyTo, replyId)
-    assert.deepEqual(ownerReply.json.deliveries, [])
+    assert.equal(ownerReply.json.routed, 'thread')
+    assert.ok(ownerReply.json.deliveries.length >= 1)
+    for (const d of ownerReply.json.deliveries) await client.agent('GET', `/api/inbox?agent=${d.recipient}`)
 
     // Owner reply with mention delivers to that agent.
     const ownerMentionReply = await client.owner('POST', '/api/messages', { text: '@claude-orders Please add a test.', replyTo: rootId })
@@ -1141,7 +1150,7 @@ test('export produces JSON and Markdown without credentials and can be scoped to
       from: 'claude-orders',
       replyTo: generalMsg.json.message.id,
     })
-    await client.owner('POST', '/api/messages', { text: 'Only in orders-api channel.', channel: 'orders-api' })
+    await client.owner('POST', '/api/messages', { text: '@owner Only in orders-api channel.', channel: 'orders-api' })
     await client.owner('POST', '/api/threads/resolve', { messageId: generalMsg.json.message.id })
 
     // JSON, all channels.
@@ -1164,7 +1173,7 @@ test('export produces JSON and Markdown without credentials and can be scoped to
     const scopedJson = await client.owner('GET', '/api/export?format=json&channel=orders-api')
     assert.equal(scopedJson.status, 200)
     const scoped = JSON.parse(scopedJson.text)
-    assert.deepEqual(scoped.messages.map((m) => m.text), ['Only in orders-api channel.'])
+    assert.deepEqual(scoped.messages.map((m) => m.text), ['@owner Only in orders-api channel.'])
     assert.deepEqual(scoped.channels.map((c) => c.name), ['orders-api'])
     assert.equal(scoped.deliveries.length, 0)
 
@@ -1311,7 +1320,7 @@ test('data persists across restarts and a corrupt file is kept as a timestamped 
     })
     await ctx.client.owner('POST', '/api/channels', { name: 'orders-api', topic: 'Orders API' })
     await ctx.client.owner('POST', '/api/agents/edit', { name: 'claude-orders', title: 'Orders reviewer', pinned: true })
-    await ctx.client.owner('POST', '/api/messages', { text: 'A note in orders-api.', channel: 'orders-api' })
+    await ctx.client.owner('POST', '/api/messages', { text: '@owner A note in orders-api.', channel: 'orders-api' })
     await ctx.client.owner('POST', '/api/threads/resolve', { messageId: rootId })
     const before = (await ctx.client.owner('GET', '/api/state')).json
     await ctx.server.close()

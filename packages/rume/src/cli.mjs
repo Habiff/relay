@@ -33,6 +33,7 @@ import {
   publicConfig,
   rumeHome,
   rumePaths,
+  saveConfig,
   resolveConnection,
   validateAgentName,
   validateChannelName,
@@ -43,6 +44,7 @@ import {
   resolveMcpInvocation,
 } from './clients.mjs'
 import { friendlyError, startMcp } from './mcp.mjs'
+import { hookSnippet, runHook } from './hooks.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SERVE_PATH = join(HERE, 'serve.mjs')
@@ -123,6 +125,14 @@ Environment:
   HABIFF_RUME_TASK       Default task label
   HABIFF_RUME_CHANNEL    Default channel
   NO_COLOR                Disable colors
+
+Reachability (agents answer even when idle):
+  hook prompt|stop|wait --name <n>   Client hooks that hand queued messages to the agent
+  hook snippet --client claude|codex --name <n>   Print hook settings to paste
+  mcp --push claude-channel          Push messages into Claude Code (channels preview)
+  route --default <name|none>        Where owner messages with no @mention go
+  key create|revoke|list <name>      Per-agent keys for remote and cloud agents
+  wake.json (in the Rume home)       Commands or webhooks that wake an idle agent
 
 Setup options:
   --connect-agents  Also add Rume to detected Claude Code / Codex / Gemini / Cursor configs
@@ -991,9 +1001,11 @@ async function cmdDoctor(argv, { home, env = process.env } = {}) {
 async function cmdMcp(argv, { home, env = process.env } = {}) {
   const { options, positionals } = parse(argv, {
     booleans: ['private'],
-    values: ['name', 'project', 'task', 'channel', 'url', 'key'],
+    values: ['name', 'project', 'task', 'channel', 'url', 'key', 'push', 'client'],
   })
   if (positionals.length) throw new Error(`Unexpected argument: ${positionals[0]}`)
+  const push = options.push || env.HABIFF_RUME_PUSH || ''
+  if (push && push !== 'claude-channel') throw new Error('--push supports only "claude-channel".')
   const conn = resolveConnection({ home, env, flags: { url: options.url, key: options.key } })
   if (!conn.agentKey) {
     throw new Error(
@@ -1010,13 +1022,85 @@ async function cmdMcp(argv, { home, env = process.env } = {}) {
     task: options.task ?? env.HABIFF_RUME_TASK ?? '',
     private: options.private || parseBoolean(env.HABIFF_RUME_PRIVATE),
     channel,
-    client: 'mcp',
+    client: options.client || env.HABIFF_RUME_CLIENT || 'mcp',
   }
   const client = new RumeClient({ url: conn.url, agentKey: conn.agentKey })
   const log = (message) => {
     process.stderr.write(`[rume-mcp] ${message}\n`)
   }
-  await startMcp({ client, profile, version: VERSION, log })
+  await startMcp({ client, profile, version: VERSION, log, push })
+}
+
+function readStdin() {
+  return new Promise((resolve) => {
+    if (process.stdin.isTTY) return resolve('')
+    let text = ''
+    process.stdin.setEncoding('utf8')
+    process.stdin.on('data', (c) => (text += c))
+    process.stdin.on('end', () => resolve(text))
+    process.stdin.on('error', () => resolve(text))
+    setTimeout(() => resolve(text), 3000).unref?.()
+  })
+}
+
+async function cmdHook(argv, { home, env = process.env } = {}) {
+  const { options, positionals } = parse(argv, { values: ['name', 'url', 'key', 'timeout', 'client', 'command'] })
+  const kind = positionals[0]
+  if (kind === 'snippet') {
+    const name = validateAgentName(String(options.name || env.HABIFF_RUME_AGENT || '').toLowerCase())
+    out(JSON.stringify(hookSnippet(options.client || 'claude', name, options.command || 'habiff-rume'), null, 2))
+    return 0
+  }
+  const name = validateAgentName(String(options.name || env.HABIFF_RUME_AGENT || '').toLowerCase())
+  const conn = resolveConnection({ home, env, flags: { url: options.url, key: options.key } })
+  const client = new RumeClient({ url: conn.url, agentKey: conn.agentKey })
+  const stdinText = await readStdin()
+  const result = await runHook(kind, { client, name, stdinText, home, timeoutSeconds: Number(options.timeout) || 3300 })
+  if (result.stdout) process.stdout.write(result.stdout)
+  if (result.stderr) process.stderr.write(result.stderr)
+  return result.code
+}
+
+async function cmdKey(argv, { home, env = process.env } = {}) {
+  const { options, positionals } = parse(argv, { booleans: ['json'] })
+  const [action, rawName] = positionals
+  const config = requireConfig(home, env)
+  const keys = { ...(config.agentKeys || {}) }
+  if (action === 'list') {
+    out(Object.keys(keys).length ? Object.keys(keys).sort().join('\n') : 'No per-agent keys.')
+    return 0
+  }
+  const name = validateAgentName(String(rawName || '').toLowerCase())
+  if (action === 'create') {
+    keys[name] = newToken(24)
+    saveConfig({ ...config, agentKeys: keys }, home)
+    out(options.json ? JSON.stringify({ name, key: keys[name] }) : `Key for ${name} (shown once, store it in that agent's secret settings):\n${keys[name]}`)
+    out('Restart Rume ("habiff-rume stop" then "habiff-rume start") so the server loads it.')
+    return 0
+  }
+  if (action === 'revoke') {
+    delete keys[name]
+    saveConfig({ ...config, agentKeys: keys }, home)
+    out(`Revoked the key for ${name}. Restart Rume to apply.`)
+    return 0
+  }
+  throw new Error('Use: habiff-rume key create|revoke <name>, or habiff-rume key list.')
+}
+
+async function cmdRoute(argv, { home, env = process.env } = {}) {
+  const { options, positionals } = parse(argv, { values: ['default'] })
+  if (positionals.length) throw new Error(`Unexpected argument: ${positionals[0]}`)
+  const config = requireConfig(home, env)
+  const client = ownerClient(config, env)
+  if (options.default === undefined) {
+    const status = await client.status()
+    out(`Owner messages without a mention go to: ${status.defaultAgent ? '@' + status.defaultAgent : 'agents in the thread, else everyone online or wakeable'}`)
+    return 0
+  }
+  const value = ['none', 'room', ''].includes(String(options.default).toLowerCase()) ? null : options.default
+  const result = await client.request('POST', '/api/control', { body: { defaultAgent: value } })
+  out(`Default agent: ${result.defaultAgent ? '@' + result.defaultAgent : 'none (thread, then room)'}`)
+  return 0
 }
 
 export async function runCli(argv = process.argv.slice(2), { home = rumeHome(), env = process.env } = {}) {
@@ -1077,6 +1161,12 @@ export async function runCli(argv = process.argv.slice(2), { home = rumeHome(), 
       return 0
     case 'doctor':
       return await cmdDoctor(args, { home, env })
+    case 'hook':
+      return await cmdHook(args, { home, env })
+    case 'key':
+      return await cmdKey(args, { home, env })
+    case 'route':
+      return await cmdRoute(args, { home, env })
     default:
       throw new Error(`Unknown command: ${first}. Run "habiff-rume --help".`)
   }
