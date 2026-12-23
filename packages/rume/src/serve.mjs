@@ -72,6 +72,7 @@ async function main() {
       ownerToken: config.ownerToken,
       agentKey: config.agentKey,
       agentKeys: config.agentKeys || {},
+      updateCheck: config.updateCheck !== false,
       version: VERSION,
       logger: (message) => process.stderr.write(`[rume] ${message}\n`),
     })

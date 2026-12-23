@@ -84,6 +84,7 @@ export function saveConfig(config, home = rumeHome()) {
     ...(config.agentKeys && typeof config.agentKeys === 'object' && Object.keys(config.agentKeys).length
       ? { agentKeys: { ...config.agentKeys } }
       : {}),
+    ...(config.updateCheck === false ? { updateCheck: false } : {}),
     createdAt: config.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   }

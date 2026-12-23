@@ -2614,7 +2614,27 @@ function showLockScreen(message = '') {
   setTimeout(() => lockInput.focus(), 20)
 }
 
+let updateChecked = false
+async function checkForUpdate() {
+  if (updateChecked) return
+  updateChecked = true
+  try {
+    const info = await api('/api/update')
+    const banner = document.getElementById('update-banner')
+    const text = document.getElementById('update-text')
+    if (!banner || !text || !info || !info.available) return
+    text.replaceChildren(
+      el('strong', {}, `Update available v${info.latest}.`),
+      ` You have v${info.current}. Run "habiff-rume update" to install it (your data is backed up first).`,
+    )
+    banner.hidden = false
+  } catch {
+    // The notice is optional; offline rooms just skip it.
+  }
+}
+
 function showApp() {
+  checkForUpdate()
   lockedView.hidden = true
   app.hidden = false
   API.locked = false

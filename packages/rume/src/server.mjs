@@ -10,6 +10,7 @@ import { connectAgent, detectAgents } from './clients.mjs'
 import { RumeClient } from './client.mjs'
 import { RumeBridge, respondMcp } from './mcp.mjs'
 import { createWaker, wakeFile } from './wake.mjs'
+import { cachedUpdateCheck } from './update.mjs'
 import {
   DEFAULT_HOST,
   DEFAULT_PORT,
@@ -694,6 +695,16 @@ export async function startRumeServer(options = {}) {
           throw new RumeError('Send paused (true/false) or defaultAgent (name or null).', 400, 'invalid-control')
         }
         return sendJson(res, 200, result)
+      }
+      case '/api/update': {
+        if (method !== 'GET') return methodNotAllowed('GET')
+        requireOwner()
+        const enabled = options.updateCheck !== false && !['1', 'true'].includes(String(env.HABIFF_RUME_NO_UPDATE_CHECK || '').toLowerCase())
+        return sendJson(
+          res,
+          200,
+          await cachedUpdateCheck({ home: home || dirname(dataFile), current: version, fetchImpl: options.fetchImpl || fetch, enabled }),
+        )
       }
       case '/api/settings': {
         if (method !== 'GET') return methodNotAllowed('GET')

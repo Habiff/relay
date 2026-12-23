@@ -45,6 +45,7 @@ import {
 } from './clients.mjs'
 import { friendlyError, startMcp } from './mcp.mjs'
 import { hookSnippet, runHook } from './hooks.mjs'
+import { runUpdate } from './update.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SERVE_PATH = join(HERE, 'serve.mjs')
@@ -132,6 +133,9 @@ Reachability (agents answer even when idle):
   mcp --push claude-channel          Push messages into Claude Code (channels preview)
   route --default <name|none>        Where owner messages with no @mention go
   key create|revoke|list <name>      Per-agent keys for remote and cloud agents
+  update [--check] [--from <tgz|installer|bundle|branch>]
+                                     Back up, install the latest release, restart, roll back if doctor fails
+                                     (owner room shows "Update available"; set "updateCheck": false in config.json to turn it off)
   wake.json (in the Rume home)       Commands or webhooks that wake an idle agent
 
 Setup options:
@@ -1103,6 +1107,44 @@ async function cmdRoute(argv, { home, env = process.env } = {}) {
   return 0
 }
 
+async function cmdUpdate(argv, { home, env = process.env } = {}) {
+  const { options, positionals } = parse(argv, { booleans: ['check', 'json'], values: ['from'] })
+  if (positionals.length) throw new Error(`Unexpected argument: ${positionals[0]}`)
+  const config = loadConfig(home) || {}
+  const paths = rumePaths(home)
+  const port = String(config.port || DEFAULT_PORT)
+  const host = config.host || DEFAULT_HOST
+  const node = (args) => spawnSync(process.execPath, [BIN_PATH, ...args], { encoding: 'utf8', windowsHide: true, timeout: 120000, env: { ...env, HABIFF_RUME_HOME: home } })
+  const result = await runUpdate({
+    home,
+    dataFile: existingPath(config, paths),
+    current: VERSION,
+    binPath: BIN_PATH,
+    from: options.from,
+    check: !!options.check,
+    env,
+    deps: {
+      log: (line) => (options.json ? null : out(line)),
+      stop: async () => {
+        const r = node(['stop'])
+        if (r.status !== 0) throw new Error(`stop failed: ${(r.stderr || r.stdout || '').trim()}`)
+      },
+      // A fresh process, so the newly installed code is what starts.
+      start: async () => {
+        const r = node(['start', '--no-open', '--port', port, '--host', host])
+        if (r.status !== 0) throw new Error((r.stderr || r.stdout || 'start failed').trim())
+      },
+      doctor: async () => node(['doctor']).status ?? 1,
+    },
+  })
+  if (options.json) jsonOut(result)
+  else if (result.check) out(result.available ? `Update available: v${result.latest} (you have v${result.current}, ${result.kind} install). Run "habiff-rume update".` : `Rume v${result.current} is up to date (latest v${result.latest}).`)
+  else if (result.updated) out(`Updated to ${result.to}. Backup: ${result.backup}`)
+  else if (result.rolledBack) out(`Update failed and was rolled back: ${result.reason}. Backup: ${result.backup}`)
+  else out(`Rume v${result.current} is up to date.`)
+  return result.ok ? 0 : 1
+}
+
 export async function runCli(argv = process.argv.slice(2), { home = rumeHome(), env = process.env } = {}) {
   if (!argv.length) {
     process.stdout.write(HELP)
@@ -1167,6 +1209,8 @@ export async function runCli(argv = process.argv.slice(2), { home = rumeHome(), 
       return await cmdKey(args, { home, env })
     case 'route':
       return await cmdRoute(args, { home, env })
+    case 'update':
+      return await cmdUpdate(args, { home, env })
     default:
       throw new Error(`Unknown command: ${first}. Run "habiff-rume --help".`)
   }
