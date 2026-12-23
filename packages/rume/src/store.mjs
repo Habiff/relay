@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { SERVICE, validateAgentName, validateChannelName } from './config.mjs'
-import { splitMoney, splitUsage } from './delivery.mjs'
+import { normalizeMeter, splitMoney, splitUsage } from './delivery.mjs'
 
 export const DATA_VERSION = 1
 export const MAX_TEXT = 8000

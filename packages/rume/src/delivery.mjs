@@ -390,11 +390,23 @@ export function cheapPrompt(name, messages, { agent = {}, facts = [], maxChars =
     `Return exactly one line per question, in this form: message_id: answer. ` +
     `Keep each answer under 80 words. If the context is insufficient, say exactly what is missing. ` +
     `Do not invent facts, run tools, or ask to do work.\n`
+  // Facts come first: a very long question must not push the answerable
+  // context out of the fixed budget. Questions are clipped after facts.
   const head = `${instructions}\nContext:\n`
-  const tail = `\nQuestions:\n${questions.join('\n')}\n`
   let body = context.join('\n')
-  const budget = Math.max(0, maxChars - head.length - tail.length)
-  if (body.length > budget) body = body.slice(0, Math.max(0, budget - 1)).trimEnd() + '…'
+  const tail = `\nQuestions:\n${questions.join('\n')}\n`
+  const fixed = head.length + tail.length
+  if (fixed > maxChars) {
+    const room = Math.max(0, maxChars - head.length - body.length - 32)
+    const shortQuestions = messages.map((m) => {
+      const text = String(m.text || '').trim()
+      return `- message_id ${m.id} from @${m.author}: ${text.slice(0, Math.max(40, Math.floor(room / Math.max(1, messages.length))))}`
+    })
+    body = body.slice(0, Math.max(0, maxChars - head.length - (`\nQuestions:\n${shortQuestions.join('\n')}\n`).length))
+    let prompt = head + body + `\nQuestions:\n${shortQuestions.join('\n')}\n`
+    if (prompt.length > maxChars) prompt = prompt.slice(0, maxChars)
+    return prompt
+  }
   let prompt = head + body + tail
   if (prompt.length > maxChars) prompt = prompt.slice(0, maxChars)
   return prompt
