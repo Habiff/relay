@@ -95,10 +95,11 @@ function deliveryAgentRow(agent, delivery) {
       el('option', { value: id, selected: agent.backend === id }, id),
     ),
   )
+  const storedBackend = agent.backend || ''
   const meter = agent.meter || {}
   const meterText = `${Number(meter.calls || 0)} calls · ${fmtTokens(meter.totalTokens)} tokens · ${fmtUsd(meter.costUsd)}`
   const live = agent.live ? 'Live now' : 'No live session'
-  return el(
+  const row = el(
     'div',
     { class: 'settings-row delivery-agent-row', dataset: { agent: agent.name } },
     el(
@@ -125,6 +126,8 @@ function deliveryAgentRow(agent, delivery) {
       ),
     ),
   )
+  row.dataset.storedBackend = storedBackend
+  return row
 }
 
 async function saveAgentDelivery(name, button) {
@@ -132,6 +135,10 @@ async function saveAgentDelivery(name, button) {
   const mode = row?.querySelector('[data-agent-mode]')?.value
   const backend = row?.querySelector('[data-agent-backend]')?.value
   if (!mode) return
+  // An unchanged backend select must not clear a stored backend.
+  const storedBackend = row?.dataset?.storedBackend || ''
+  const body = { name, mode }
+  if (backend !== undefined && backend !== storedBackend) body.backend = backend
   if (mode === 'full-agent') {
     const entry = API.settings?.delivery?.config?.agents?.[name]
     if (!entry || (!entry.hasCommand && !entry.hasWebhook)) {
@@ -142,7 +149,7 @@ async function saveAgentDelivery(name, button) {
   }
   button.disabled = true
   try {
-    await api('/api/agents/mode', { method: 'POST', body: { name, mode, backend } })
+    await api('/api/agents/mode', { method: 'POST', body })
     toast(`@${name} delivery mode saved: ${WAKE_MODE_INFO[mode].short}.`, 'success')
     await loadSettings(true)
   } catch (error) {

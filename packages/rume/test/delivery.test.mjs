@@ -73,7 +73,8 @@ async function start(options = {}) {
 }
 
 test('new installs default to off: no autonomous wake and no model calls', async () => {
-  const ctx = await start()
+  const calls = []
+  const ctx = await start({ backendImpl: async () => { calls.push(1); return { ok: true, text: 'should not run' } } })
   try {
     const config = normalizeWakeConfig(null)
     assert.equal(config.defaultMode, 'off')
@@ -94,6 +95,7 @@ test('new installs default to off: no autonomous wake and no model calls', async
     assert.equal(delivery.state, 'queued')
     assert.equal(state.meter.agents['new-agent']?.calls || 0, 0)
     assert.equal(state.meter.agents['new-agent']?.totalTokens || 0, 0)
+    assert.equal(calls.length, 0, 'off mode must not invoke a backend')
     // New home gets a v2 wake.json that spends nothing by default.
     const wake = JSON.parse(readFileSync(join(ctx.home, 'wake.json'), 'utf8'))
     assert.equal(wake.defaultMode, 'off')
@@ -104,7 +106,8 @@ test('new installs default to off: no autonomous wake and no model calls', async
 })
 
 test('live inbox delivery is the first rung and records zero model calls', async () => {
-  const ctx = await start()
+  const calls = []
+  const ctx = await start({ backendImpl: async () => { calls.push(1); return { ok: true, text: 'should not run' } } })
   try {
     await ctx.register('live-agent')
     const client = new RumeClient({ url: ctx.url, agentKey: AGENT_KEY })
@@ -121,13 +124,18 @@ test('live inbox delivery is the first rung and records zero model calls', async
     assert.equal(state.meter.agents['live-agent'].calls, 0)
     assert.equal(state.meter.agents['live-agent'].savedCalls, 1)
     assert.equal(state.meter.agents['live-agent'].byMode.live.calls, 0)
+    assert.equal(calls.length, 0, 'live inbox delivery must not invoke a backend')
   } finally {
     await ctx.close()
   }
 })
 
 test('Rume answers from a published fact with zero model calls', async () => {
-  const ctx = await start({ wake: { graceSeconds: 0.05, agents: { 'fact-agent': { mode: 'rume-answer' } } } })
+  const calls = []
+  const ctx = await start({
+    wake: { graceSeconds: 0.05, agents: { 'fact-agent': { mode: 'rume-answer' } } },
+    backendImpl: async () => { calls.push(1); return { ok: true, text: 'should not run' } },
+  })
   try {
     await ctx.register('fact-agent')
     ctx.offline('fact-agent')
@@ -152,6 +160,7 @@ test('Rume answers from a published fact with zero model calls', async () => {
     assert.equal(state.meter.agents['fact-agent'].calls, 0)
     assert.equal(state.meter.agents['fact-agent'].savedCalls, 1)
     assert.equal(state.meter.messages[ask.json.message.id].totals.totalTokens, 0)
+    assert.equal(calls.length, 0, 'Rume answers must not invoke a backend')
   } finally {
     await ctx.close()
   }
