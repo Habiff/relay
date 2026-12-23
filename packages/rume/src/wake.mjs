@@ -67,6 +67,7 @@ export function createWaker({ store, file, config, logDir = '', logger = () => {
   const running = new Map() // name -> child or true
   const history = new Map() // name -> [ms]
   const timers = new Map() // name -> timeout
+  const attempts = new Map() // deliveryId -> wake attempts (never re-wake the same question in a loop)
   let closed = false
 
   const readConfig = () => (config ? { ...config, agents: config.agents || {} } : loadWakeConfig(file))
@@ -82,6 +83,7 @@ export function createWaker({ store, file, config, logDir = '', logger = () => {
       graceMs: num(c.graceSeconds, DEFAULT_GRACE_SECONDS) * 1000,
       timeoutMs: num(c.timeoutSeconds, DEFAULT_WAKE_TIMEOUT_SECONDS) * 1000,
       maxWakes: Math.max(1, num(c.maxWakesPerWindow, DEFAULT_MAX_WAKES)),
+      maxAttempts: Math.max(1, num(c.maxAttemptsPerMessage, 1)),
       windowMs: Math.max(1, num(c.windowMinutes, DEFAULT_WINDOW_MINUTES)) * 60 * 1000,
     }
   }
@@ -107,9 +109,11 @@ export function createWaker({ store, file, config, logDir = '', logger = () => {
     if (closed || running.has(name)) return
     const target = targetFor(name)
     if (!target) return
-    const queued = store.queuedFor(name)
+    const { maxWakes, windowMs, timeoutMs, maxAttempts } = settings()
+    // Only deliveries that have not used up their wake attempts. A wake that
+    // leaves a message queued is not retried in a loop: that burns tokens.
+    const queued = store.queuedFor(name).filter((d) => (attempts.get(d.id) || 0) < maxAttempts)
     if (!queued.length) return
-    const { maxWakes, windowMs, timeoutMs } = settings()
     const now = Date.now()
     const recent = (history.get(name) || []).filter((t) => now - t < windowMs)
     if (recent.length >= maxWakes) {
@@ -119,6 +123,7 @@ export function createWaker({ store, file, config, logDir = '', logger = () => {
     }
     recent.push(now)
     history.set(name, recent)
+    for (const d of queued) attempts.set(d.id, (attempts.get(d.id) || 0) + 1)
 
     const byId = new Map(store.data.messages.map((m) => [m.id, m]))
     const messages = queued.map((d) => byId.get(d.messageId)).filter(Boolean)
@@ -138,7 +143,8 @@ export function createWaker({ store, file, config, logDir = '', logger = () => {
       running.delete(name)
     }
     // Anything that arrived while the wake ran gets its own turn.
-    if (!closed && store.queuedFor(name).length && targetFor(name)) schedule(name, settings().graceMs)
+    const fresh = store.queuedFor(name).filter((d) => (attempts.get(d.id) || 0) < settings().maxAttempts)
+    if (!closed && fresh.length && targetFor(name)) schedule(name, settings().graceMs)
   }
 
   function runCommand(target, vars, timeoutMs) {
@@ -250,7 +256,7 @@ export function createWaker({ store, file, config, logDir = '', logger = () => {
     const cutoff = Date.now() - graceMs
     for (const name of Object.keys(readConfig().agents)) {
       if (!store.data.agents[name]) continue
-      const queued = store.queuedFor(name)
+      const queued = store.queuedFor(name).filter((d) => (attempts.get(d.id) || 0) < settings().maxAttempts)
       if (queued.length && queued.some((d) => !d.createdAt || Date.parse(d.createdAt) <= cutoff || !Number.isFinite(Date.parse(d.createdAt)))) {
         schedule(name, 0)
       } else if (queued.length) {

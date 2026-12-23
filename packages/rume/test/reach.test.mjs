@@ -366,3 +366,21 @@ test('every Rume tool carries MCP annotations so Codex auto-approval runs it (no
     assert.ok(a.readOnlyHint === true || (a.destructiveHint === false && a.openWorldHint === false), tool.name)
   }
 })
+
+test('a wake that leaves a message unanswered is not retried: one wake per message, no loops', async () => {
+  const calls = []
+  const ctx = await start({ fetchImpl: async () => (calls.push(1), { status: 200 }), wake: { graceSeconds: 0.05, sweepSeconds: 1, agents: { bot: { webhook: 'https://x.example/' } } } })
+  try {
+    await ctx.register('bot')
+    await ctx.owner('POST', '/api/messages', { text: '@bot one' })
+    await waitFor(() => calls.length === 1, 3000, 'first wake')
+    await sleep(2500) // two sweeps pass; the unanswered message must not wake again
+    assert.equal(calls.length, 1)
+    await ctx.owner('POST', '/api/messages', { text: '@bot two' })
+    await waitFor(() => calls.length === 2, 3000, 'new message wakes once')
+    await sleep(1500)
+    assert.equal(calls.length, 2)
+  } finally {
+    await ctx.close()
+  }
+})
