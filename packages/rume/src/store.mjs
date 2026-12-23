@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { SERVICE, validateAgentName, validateChannelName } from './config.mjs'
-import { normalizeMeter, recordMeter, splitMoney, splitUsage } from './delivery.mjs'
+import { answerFromRume, normalizeMeter, recordMeter, splitMoney, splitUsage } from './delivery.mjs'
 
 export const DATA_VERSION = 1
 export const MAX_TEXT = 8000
@@ -504,6 +504,11 @@ export class RumeStore {
           updatedAt: nowIso,
           archived: false,
           pinned: false,
+          facts: [],
+          wakeMode: null,
+          backend: '',
+          liveAt: null,
+          lastWake: null,
         }
     if (project !== undefined) agent.project = project
     if (task !== undefined) agent.task = task

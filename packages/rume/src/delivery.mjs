@@ -384,30 +384,26 @@ export function cheapPrompt(name, messages, { agent = {}, facts = [], maxChars =
     const a = typeof fact.a === 'string' ? fact.a.trim() : String(fact).trim()
     if (a) context.push(`${q}A: ${a}`)
   }
-  const questions = messages.map((m) => `- message_id ${m.id} from @${m.author}: ${String(m.text || '').trim()}`)
   const instructions =
     `You answer Rume room questions for agent "${name}". Use only the supplied context. ` +
     `Return exactly one line per question, in this form: message_id: answer. ` +
     `Keep each answer under 80 words. If the context is insufficient, say exactly what is missing. ` +
     `Do not invent facts, run tools, or ask to do work.\n`
-  // Facts come first: a very long question must not push the answerable
-  // context out of the fixed budget. Questions are clipped after facts.
   const head = `${instructions}\nContext:\n`
+  const questionHeader = '\nQuestions:\n'
+  const prefixes = messages.map((m) => `- message_id ${m.id} from @${m.author}: `)
+  const fixed = head.length + questionHeader.length + prefixes.reduce((n, p) => n + p.length, 0) + Math.max(0, messages.length - 1)
   let body = context.join('\n')
-  const tail = `\nQuestions:\n${questions.join('\n')}\n`
-  const fixed = head.length + tail.length
-  if (fixed > maxChars) {
-    const room = Math.max(0, maxChars - head.length - body.length - 32)
-    const shortQuestions = messages.map((m) => {
-      const text = String(m.text || '').trim()
-      return `- message_id ${m.id} from @${m.author}: ${text.slice(0, Math.max(40, Math.floor(room / Math.max(1, messages.length))))}`
-    })
-    body = body.slice(0, Math.max(0, maxChars - head.length - (`\nQuestions:\n${shortQuestions.join('\n')}\n`).length))
-    let prompt = head + body + `\nQuestions:\n${shortQuestions.join('\n')}\n`
-    if (prompt.length > maxChars) prompt = prompt.slice(0, maxChars)
-    return prompt
+  let available = maxChars - fixed - body.length - 1
+  const minPerQuestion = Math.min(80, Math.max(0, Math.floor((maxChars - fixed - body.length) / Math.max(1, messages.length))))
+  if (available < minPerQuestion * messages.length) {
+    const bodyBudget = Math.max(0, maxChars - fixed - minPerQuestion * messages.length - 1)
+    body = body.slice(0, bodyBudget).trimEnd()
+    available = maxChars - fixed - body.length - 1
   }
-  let prompt = head + body + tail
+  const perQuestion = Math.max(0, Math.floor(available / Math.max(1, messages.length)))
+  const questions = messages.map((m, index) => prefixes[index] + String(m.text || '').trim().slice(0, perQuestion))
+  let prompt = head + body + questionHeader + questions.join('\n') + '\n'
   if (prompt.length > maxChars) prompt = prompt.slice(0, maxChars)
   return prompt
 }
