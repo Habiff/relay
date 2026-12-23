@@ -1525,8 +1525,11 @@ test('two MCP bridges run a full question, reply, check and resolve exchange on 
     assert.deepEqual(listed.result.tools.map((t) => t.name).sort(), [
       'rume_channels',
       'rume_check',
+      'rume_forget_fact',
       'rume_inbox',
       'rume_list_agents',
+      'rume_list_facts',
+      'rume_publish_fact',
       'rume_reply',
       'rume_resolve',
       'rume_send',
