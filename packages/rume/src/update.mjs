@@ -103,7 +103,87 @@ export async function cachedUpdateCheck({ home, current, fetchImpl = fetch, now 
   } catch {
     // Cache is best effort.
   }
-  return { enabled: true, current, latest: cache.latest || null, url: cache.url || null, checkedAt: cache.checkedAt, available: !!cache.latest && compareVersions(cache.latest, current) > 0 }
+  return { enabled: true, current, latest: cache.latest || null, url: cache.url || null, checkedAt: cache.checkedAt, error: cache.error || null, available: !!cache.latest && compareVersions(cache.latest, current) > 0 }
+}
+
+/** Last time Rume checked, from the cache, without going to GitHub. */
+export function readUpdateCache(home) {
+  try {
+    return JSON.parse(readFileSync(join(home, 'update-check.json'), 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+// --- Update job (the owner room's Update button) -------------------------
+// The update runs in its own detached "habiff-rume update" process, because
+// it stops and restarts the server. That process writes its progress here and
+// the restarted server reads it back for the Settings panel.
+export const JOB_FILE = 'update-job.json'
+export const JOB_STALE_MS = 20 * 60 * 1000
+
+export function readUpdateJob(home, now = Date.now()) {
+  let job
+  try {
+    job = JSON.parse(readFileSync(join(home, JOB_FILE), 'utf8'))
+  } catch {
+    return null
+  }
+  if (job && job.state === 'running' && now - Date.parse(job.updatedAt || job.startedAt || 0) > JOB_STALE_MS) {
+    job = { ...job, state: 'failed', result: { ok: false, reason: 'The update stopped reporting progress.' } }
+  }
+  return job
+}
+
+/** A small progress log: start(), step(text), finish(result). Never throws. */
+export function jobWriter(file, { now = () => Date.now() } = {}) {
+  let job = null
+  const save = () => {
+    try {
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, JSON.stringify(job, null, 2) + '\n')
+    } catch {
+      // Progress is best effort; the CLI result still prints.
+    }
+  }
+  return {
+    start(extra = {}) {
+      const at = new Date(now()).toISOString()
+      job = { state: 'running', startedAt: at, updatedAt: at, steps: [], result: null, ...extra }
+      save()
+      return job
+    },
+    step(text) {
+      if (!job) this.start()
+      const at = new Date(now()).toISOString()
+      job.steps.push({ at, text: String(text).slice(0, 400) })
+      job.updatedAt = at
+      save()
+    },
+    finish(result) {
+      if (!job) this.start()
+      job.state = result?.ok ? (result.updated ? 'done' : 'up-to-date') : 'failed'
+      job.result = result
+      job.updatedAt = new Date(now()).toISOString()
+      save()
+      return job
+    },
+  }
+}
+
+/** Short git commit of a source checkout, or a commit baked into the package. */
+export function buildCommit({ binPath, env = process.env, run } = {}) {
+  if (env.HABIFF_RUME_COMMIT) return String(env.HABIFF_RUME_COMMIT).slice(0, 12)
+  try {
+    const baked = JSON.parse(readFileSync(resolve(dirname(String(binPath || '')), '..', 'build.json'), 'utf8'))
+    if (baked?.commit) return String(baked.commit).slice(0, 12)
+  } catch {
+    // No baked build info.
+  }
+  const install = detectInstall({ binPath, env })
+  if (install.kind !== 'source') return null
+  const r = (run || defaultRun)('git', ['-C', install.root, 'rev-parse', '--short', 'HEAD'])
+  return r.code === 0 ? r.out.trim().split(/\s+/)[0] || null : null
 }
 
 export function backupFiles({ home, dataFile, now = new Date() }) {

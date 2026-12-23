@@ -85,7 +85,7 @@ async function init(rpc) {
 }
 
 const version = cli(['--version']).stdout.trim()
-assert.equal(version, '0.2.0')
+assert.equal(version, '0.3.0')
 const setup = JSON.parse(cli(['setup', '--no-open', '--no-shortcut', '--json', '--port', port]).stdout)
 assert.equal(setup.ok, true)
 const status = JSON.parse(cli(['status', '--json']).stdout)

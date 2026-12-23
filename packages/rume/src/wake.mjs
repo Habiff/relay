@@ -55,6 +55,24 @@ export function loadWakeConfig(file) {
 }
 
 /**
+ * Remove one agent from wake.json (for example, an agent whose app is not
+ * installed). Returns true when the file changed. Writes UTF-8 without a BOM.
+ */
+export function removeWakeEntry(file, name) {
+  if (!file || !existsSync(file)) return false
+  let raw
+  try {
+    raw = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+  } catch {
+    throw new Error('wake.json is not valid JSON, so Rume left it alone.')
+  }
+  if (!raw?.agents || !Object.prototype.hasOwnProperty.call(raw.agents, name)) return false
+  delete raw.agents[name]
+  writeFileSync(file, JSON.stringify(raw, null, 2) + '\n')
+  return true
+}
+
+/**
  * @param {object} options
  * @param {import('./store.mjs').RumeStore} options.store
  * @param {string} [options.file] Path to wake.json
@@ -72,6 +90,8 @@ export function createWaker({ store, file, config, logDir = '', logger = () => {
 
   const readConfig = () => (config ? { ...config, agents: config.agents || {} } : loadWakeConfig(file))
   const targetFor = (name) => {
+    // An archived agent is never woken, even if wake.json still lists it.
+    if (store?.data?.agents?.[name]?.archived) return null
     const target = readConfig().agents[name]
     return target && typeof target === 'object' && (target.command || target.webhook) ? target : null
   }

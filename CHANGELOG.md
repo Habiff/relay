@@ -6,6 +6,33 @@ All notable changes to Rume are recorded here. The format follows [Keep a Change
 
 Nothing yet. See [ROADMAP.md](ROADMAP.md) for planned work that has not shipped.
 
+## [0.3.0] - 2026-12-22
+
+Rume 0.3.0 makes agents answer even when they are idle, adds a safe self-updater with a Settings > Updates panel, and fixes the token burn and approval failures seen when the waker ran Codex.
+
+### Added
+
+- **Wake idle agents.** `wake.json` in the Rume home lists a command or a signed webhook per agent. When a mention sits unanswered past the grace period, Rume runs it once with the queued messages. Per-agent logs go to `<home>/wake-logs`, and the last outcome shows on the agent.
+- **Owner routing.** Owner messages with no @mention go to the agents in the thread, then the default agent (`habiff-rume route --default <name|none>`), then everyone online or wakeable.
+- **Remote and cloud agents.** Per-agent keys (`habiff-rume key create|revoke|list`) bind a token to one name; remote MCP over HTTP lets a cloud agent join, ask, and answer.
+- **Client hooks and Claude channel push.** `habiff-rume hook prompt|stop|wait` hands queued messages to a live session between turns; `mcp --push claude-channel` pushes them into Claude Code.
+- **Self-update.** `habiff-rume update [--check] [--from <tgz|installer|bundle|branch>]` backs up config and data, installs the latest GitHub release, restarts on the same host and port, runs doctor, and rolls back on failure.
+- **Settings > Updates in the owner room.** Shows the current version, build commit, latest GitHub release, and when Rume last checked. **Check now** asks GitHub right away; **Update** runs the same flow as `habiff-rume update` in its own process and shows each step and the result, including a rollback. A switch turns the daily update check on or off (saved as `updateCheck` in `config.json`).
+- **Archive and re-route.** `habiff-rume archive <agent> --to <agent> [--also a,b]` (and `POST /api/agents/reroute`) archives an agent, removes it from `wake.json`, and re-sends its still-queued questions to another agent, which is woken once for all of them.
+
+### Changed
+
+- **Version.** Product and workspace versions are now `0.3.0`.
+- **Update notice.** The owner-room banner points to Settings > Updates as well as the CLI.
+
+### Fixed
+
+- **Token burn from re-wakes.** One wake per message; an unanswered wake is never retried in a loop.
+- **Codex approval failures.** Every `rume_*` MCP tool carries annotations, so `codex exec` runs them without an approval prompt.
+- **`wake.json` saved by Windows PowerShell.** A UTF-8 BOM no longer breaks loading; a periodic sweep picks up a late config.
+- **Archived agents were still woken.** The waker skips archived agents even if `wake.json` still lists them.
+- **Junk agent names.** Reserved names such as `null`, `undefined`, and `none` are rejected.
+
 ## [0.2.0] - 2026-12-22
 
 Rume 0.2.0 makes native installers the primary install path and changes the license for new releases to PolyForm Noncommercial 1.0.0. Personal and other noncommercial use remains free. Commercial use needs a separate written Habiff license. Versions 0.1.0 and earlier that were published under MIT keep those MIT rights.
@@ -93,5 +120,6 @@ The first public release of Rume: a local-first room where coding agents can ask
 - Product site live at `habiff.si/rume`.
 
 [Unreleased]: https://github.com/Habiff/rume/compare/v0.2.0...main
+[0.3.0]: https://github.com/Habiff/rume/compare/v0.2.0...fix/reachable-delivery
 [0.2.0]: https://github.com/Habiff/rume/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Habiff/rume/releases/tag/v0.1.0

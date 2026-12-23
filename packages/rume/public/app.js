@@ -146,6 +146,7 @@ const API = {
   settingsLoading: false,
   settingsOpen: false,
   settingsTab: 'general',
+  updates: { info: null, loading: false, error: '', busy: '', restarting: false },
   connectOpen: false,
   connectMessage: '',
   revealed: { owner: false, key: false },
@@ -2198,6 +2199,8 @@ function renderSettings() {
       ),
       manualConnectSection(),
     )
+  } else if (API.settingsTab === 'updates') {
+    frag.append(...renderUpdatesTab())
   } else if (API.settingsTab === 'access') {
     frag.append(
       settingsSection('Local sign-in', el('p', {}, s.loopback === false ? 'This server uses the private owner link. Keep it private.' : 'On this computer the room opens by itself from the desktop shortcut or the plain local address. No sign-in and no token to paste.')),
@@ -2252,6 +2255,201 @@ function renderSettings() {
   body.scrollTop = previousScroll
 }
 
+// ---------------------------------------------------------------------------
+// Settings > Updates: version, build, latest release, Check now, Update
+// ---------------------------------------------------------------------------
+
+let updatePollTimer = null
+
+async function loadUpdates({ force = false } = {}) {
+  const u = API.updates
+  if (u.loading) return
+  u.loading = true
+  u.error = ''
+  if (force) u.busy = 'check'
+  if (API.settingsOpen && API.settingsTab === 'updates') renderSettings()
+  try {
+    u.info = force ? await api('/api/update/check', { method: 'POST', body: {} }) : await api('/api/update')
+    u.restarting = false
+  } catch (error) {
+    if (u.info && u.info.job && u.info.job.state === 'running') u.restarting = true
+    else u.error = error.message || 'Could not reach Rume.'
+  }
+  u.loading = false
+  if (u.busy === 'check') u.busy = ''
+  if (API.settingsOpen && API.settingsTab === 'updates') renderSettings()
+  scheduleUpdatePoll()
+}
+
+function scheduleUpdatePoll() {
+  clearTimeout(updatePollTimer)
+  const job = API.updates.info && API.updates.info.job
+  if ((job && job.state === 'running') || API.updates.restarting) {
+    updatePollTimer = setTimeout(() => loadUpdates(), 1500)
+  }
+}
+
+async function setDailyUpdateCheck(on) {
+  API.updates.busy = 'toggle'
+  renderSettings()
+  try {
+    API.updates.info = await api('/api/update/settings', { method: 'POST', body: { dailyCheck: on } })
+    toast(on ? 'Daily update check is on.' : 'Daily update check is off.', 'success')
+  } catch (error) {
+    if (error.status !== 401) toast(error.message || 'Could not change the update check.', 'error')
+  }
+  API.updates.busy = ''
+  renderSettings()
+}
+
+async function startUpdate() {
+  const info = API.updates.info
+  if (!info || !info.available) return
+  if (!window.confirm(`Update Rume from v${info.current} to v${info.latest}? Rume backs up your data, restarts on the same address, runs doctor and rolls back if anything fails.`)) return
+  API.updates.busy = 'update'
+  renderSettings()
+  try {
+    const r = await api('/api/update/run', { method: 'POST', body: {} })
+    API.updates.info = { ...info, job: r.job }
+  } catch (error) {
+    if (error.status !== 401) toast(error.message || 'Could not start the update.', 'error')
+  }
+  API.updates.busy = ''
+  renderSettings()
+  scheduleUpdatePoll()
+}
+
+function updateJobNote(job) {
+  if (!job) return null
+  const running = job.state === 'running'
+  const kind = running ? 'info' : job.state === 'failed' ? '' : 'ok'
+  const r = job.result || {}
+  const headline = running
+    ? API.updates.restarting
+      ? 'Updating… Rume is restarting. This panel reconnects by itself.'
+      : 'Updating…'
+    : job.state === 'done'
+      ? `Updated to ${r.to || 'the new version'}.`
+      : job.state === 'up-to-date'
+        ? 'Already on the latest release.'
+        : r.rolledBack
+          ? `Update failed and was rolled back: ${r.reason || 'unknown error'}.`
+          : `Update failed: ${r.reason || 'unknown error'}.`
+  const when = job.updatedAt ? ` (${fmtTime(job.updatedAt)})` : ''
+  return el(
+    'div',
+    { class: `settings-note${kind ? ' ' + kind : ''}`, role: running ? 'status' : job.state === 'failed' ? 'alert' : 'status' },
+    el('strong', {}, headline),
+    when,
+    (job.steps || []).length
+      ? el('ol', { class: 'steps update-steps' }, ...job.steps.map((st) => el('li', {}, el('span', {}, `${fmtTime(st.at)} — ${st.text}`))))
+      : null,
+    r.backup ? el('div', { class: 'update-backup' }, 'Backup: ', el('code', {}, r.backup)) : null,
+  )
+}
+
+function renderUpdatesTab() {
+  const u = API.updates
+  if (!u.info && !u.loading && !u.error) loadUpdates()
+  const info = u.info
+  const out = []
+  if (u.error) out.push(el('div', { class: 'settings-note', role: 'alert' }, u.error))
+  if (!info) {
+    out.push(el('p', { class: 'settings-loading' }, 'Checking the installed version…'))
+    return out
+  }
+  const job = info.job
+  const running = !!(job && job.state === 'running')
+  const latestValue = info.latest
+    ? el(
+        'span',
+        { class: 'settings-value' },
+        `v${info.latest} `,
+        info.available ? el('span', { class: 'badge badge-warn' }, 'Update available') : el('span', { class: 'badge badge-ok' }, icon('check', 10), 'Up to date'),
+      )
+    : el('span', { class: 'settings-value dim' }, info.error ? 'Could not reach GitHub' : 'Not checked yet')
+  const checkedText = info.checkedAt ? `${fmtTime(info.checkedAt)} · ${fmtRelative(info.checkedAt)}` : 'Never'
+  const installWords = { source: 'Source checkout (git)', npm: 'npm package', native: 'Installer', unknown: 'Unknown' }
+  const daily = !!info.dailyCheck
+  out.push(
+    settingsSection(
+      'Updates',
+      el('p', {}, 'Update backs up your config and data, installs the latest release, restarts Rume on the same address, runs doctor, and rolls back if anything fails. It is the same as "habiff-rume update".'),
+      el(
+        'div',
+        { class: 'settings-list' },
+        el('div', { class: 'settings-row' }, el('div', { class: 'settings-row-main' }, el('span', { class: 'settings-label' }, 'Current version'), el('span', { class: 'settings-value' }, `Rume ${info.current}`))),
+        el('div', { class: 'settings-row' }, el('div', { class: 'settings-row-main' }, el('span', { class: 'settings-label' }, 'Build commit'), el('span', { class: `settings-value mono${info.commit ? '' : ' dim'}` }, info.commit || 'Not recorded'), el('span', { class: 'client-state' }, installWords[info.install] || info.install || ''))),
+        el(
+          'div',
+          { class: 'settings-row' },
+          el('div', { class: 'settings-row-main' }, el('span', { class: 'settings-label' }, 'Latest GitHub release'), latestValue),
+          info.url
+            ? el('div', { class: 'settings-actions' }, el('a', { class: 'btn-small', href: info.url, target: '_blank', rel: 'noopener noreferrer' }, 'Release notes ', icon('external', 11)))
+            : null,
+        ),
+        el(
+          'div',
+          { class: 'settings-row' },
+          el(
+            'div',
+            { class: 'settings-row-main' },
+            el('span', { class: 'settings-label' }, 'Last checked'),
+            el('span', { class: `settings-value${info.checkedAt ? '' : ' dim'}`, title: info.checkedAt ? fmtFull(info.checkedAt) : undefined }, checkedText),
+            info.error ? el('span', { class: 'client-state' }, `Last check failed: ${info.error}`) : null,
+          ),
+        ),
+        el(
+          'div',
+          { class: 'settings-row', dataset: { setting: 'update-check' } },
+          el(
+            'div',
+            { class: 'settings-row-main' },
+            el('span', { class: 'settings-label' }, 'Daily update check'),
+            el('span', { class: 'settings-value' }, daily ? 'On — Rume checks GitHub once a day and shows a notice when a release is out.' : 'Off — Rume only checks when you choose Check now.'),
+            info.dailyCheckLockedByEnv ? el('span', { class: 'client-state' }, 'Turned off by HABIFF_RUME_NO_UPDATE_CHECK.') : null,
+          ),
+          el(
+            'div',
+            { class: 'settings-actions' },
+            el(
+              'button',
+              {
+                type: 'button',
+                class: `btn-small${daily ? ' is-warn' : ' is-ok'}`,
+                role: 'switch',
+                'aria-checked': daily ? 'true' : 'false',
+                disabled: !!u.busy || info.dailyCheckLockedByEnv,
+                onclick: () => setDailyUpdateCheck(!daily),
+              },
+              u.busy === 'toggle' ? 'Saving…' : daily ? 'Turn off' : 'Turn on',
+            ),
+          ),
+        ),
+      ),
+      el(
+        'div',
+        { class: 'settings-inline-actions' },
+        el('button', { type: 'button', class: 'btn-small', disabled: !!u.busy || u.loading || running, onclick: () => loadUpdates({ force: true }) }, icon('refresh', 12), u.busy === 'check' ? 'Checking…' : 'Check now'),
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'btn-small btn-small-primary',
+            disabled: !!u.busy || running || !info.available,
+            title: info.available ? `Install v${info.latest}` : 'You are on the latest release.',
+            onclick: startUpdate,
+          },
+          icon('download', 12),
+          running ? 'Updating…' : u.busy === 'update' ? 'Starting…' : info.available ? `Update to v${info.latest}` : 'Update',
+        ),
+      ),
+      updateJobNote(job),
+    ),
+  )
+  return out
+}
+
 function renderConnectModal() {
   const frag = document.createDocumentFragment()
   if (API.settingsError) frag.append(el('div', { class: 'settings-note', role: 'alert' }, API.settingsError))
@@ -2291,12 +2489,13 @@ function openSettings(tab = API.settingsTab || 'general') {
   if (API.locked) return
   if (API.tour.active) endTour({ silent: true })
   closeConnectModal()
-  API.settingsTab = ['general', 'agents', 'access', 'help'].includes(tab) ? tab : 'general'
+  API.settingsTab = ['general', 'agents', 'access', 'updates', 'help'].includes(tab) ? tab : 'general'
   API.settingsOpen = true
   API.revealed = { owner: false, key: false }
   settingsOverlay.hidden = false
   renderSettings()
   loadSettings(true)
+  if (API.settingsTab === 'updates') loadUpdates()
   setTimeout(() => {
     const btn = settingsTabs.find((t) => t.dataset.settingsTab === API.settingsTab)
     if (btn) btn.focus({ preventScroll: true })
@@ -2625,7 +2824,7 @@ async function checkForUpdate() {
     if (!banner || !text || !info || !info.available) return
     text.replaceChildren(
       el('strong', {}, `Update available v${info.latest}.`),
-      ` You have v${info.current}. Run "habiff-rume update" to install it (your data is backed up first).`,
+      ` You have v${info.current}. Open Settings, then Updates, or run "habiff-rume update" (your data is backed up first).`,
     )
     banner.hidden = false
   } catch {
@@ -2847,6 +3046,7 @@ function bindEvents() {
       API.settingsTab = name
       API.revealed = { owner: false, key: false }
       renderSettings()
+      if (name === 'updates') loadUpdates()
       settingsBody.scrollTop = 0
     })
     tab.addEventListener('keydown', (event) => {

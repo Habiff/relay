@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHmac } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -382,5 +382,64 @@ test('a wake that leaves a message unanswered is not retried: one wake per messa
     assert.equal(calls.length, 2)
   } finally {
     await ctx.close()
+  }
+})
+
+test('archive + reroute: an agent whose app is gone is archived, dropped from wake.json, and its queued questions go to another agent with one wake', async () => {
+  const runs = []
+  const fakeSpawn = (command, args, opts) => {
+    runs.push({ command, args, ids: opts.env.RUME_MESSAGE_IDS })
+    const child = { stdout: null, stderr: null, on(ev, fn) { if (ev === 'close') setTimeout(() => fn(0), 5) }, kill() {} }
+    return child
+  }
+  const wake = { graceSeconds: 0, agents: { 'claude-main': { command: 'claude', args: ['-p', '{prompt}'] }, 'codex-main': { command: 'codex', args: ['exec', '-m', 'gpt-6-luna', '{prompt}'] } } }
+  const dir = mkdtempSync(join(tmpdir(), 'rume-reroute-'))
+  writeFileSync(join(dir, 'wake.json'), '\uFEFF' + JSON.stringify(wake))
+  const server = await startRumeServer({ home: dir, port: 0, host: '127.0.0.1', ownerToken: OWNER, agentKey: AGENT_KEY, spawnImpl: fakeSpawn })
+  const call = async (method, path, token, body) => {
+    const res = await fetch(server.url + path, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined })
+    return { status: res.status, json: await res.json() }
+  }
+  try {
+    for (const name of ['claude-main', 'codex-main', 'old-bot']) {
+      assert.equal((await call('POST', '/api/agents/register', AGENT_KEY, { name, project: 'p', task: 't' })).status, 200)
+    }
+    // claude-main is woken for these and fails (no sign-in), so they stay queued.
+    const q1 = (await call('POST', '/api/messages', OWNER, { text: '@claude-main testing' })).json
+    const q2 = (await call('POST', '/api/messages', OWNER, { text: '@claude-main @old-bot can you read this' })).json
+    const q3 = (await call('POST', '/api/messages', OWNER, { text: '@old-bot hi is this working' })).json
+    await waitFor(() => runs.some((x) => x.command === 'claude'), 5000, 'claude wake')
+    await sleep(100)
+    runs.length = 0
+    const r = await call('POST', '/api/agents/reroute', OWNER, { from: 'claude-main', to: 'codex-main', also: ['old-bot'] })
+    assert.equal(r.status, 200, JSON.stringify(r.json))
+    assert.equal(r.json.archived, true)
+    assert.equal(r.json.wakeRemoved, true)
+    const ids = [q1, q2, q3].map((m) => (m.message || m).id)
+    assert.deepEqual([...r.json.rerouted].sort(), [...ids].sort())
+    assert.equal(r.json.cancelled, 4)
+    // wake.json lost claude-main and kept codex-main.
+    const saved = JSON.parse(readFileSync(join(dir, 'wake.json'), 'utf8'))
+    assert.deepEqual(Object.keys(saved.agents), ['codex-main'])
+    // One fresh delivery per message for codex-main; nothing left for claude-main or old-bot.
+    const d = server.store.data.deliveries
+    assert.equal(d.filter((x) => x.recipient === 'codex-main' && x.state === 'queued' && /rerouted/.test(x.reason || '')).length, 3)
+    assert.equal(d.filter((x) => ['claude-main', 'old-bot'].includes(x.recipient) && x.state === 'queued').length, 0)
+    // codex-main is woken once with all three questions.
+    await waitFor(() => runs.filter((x) => x.command === 'codex').length >= 1, 5000, 'codex wake')
+    await sleep(150)
+    const codexRuns = runs.filter((x) => x.command === 'codex')
+    assert.equal(codexRuns.length, 1)
+    assert.deepEqual(codexRuns[0].ids.split(',').sort(), [...ids].sort())
+    assert.ok(codexRuns[0].args.includes('gpt-6-luna'))
+    assert.equal(runs.filter((x) => x.command === 'claude').length, 0)
+    // The archived agent is not mentionable and is never woken again.
+    const later = (await call('POST', '/api/messages', OWNER, { text: '@claude-main again?' })).json
+    assert.ok(((later.message || later).archived || []).includes('claude-main'))
+    assert.equal((await call('POST', '/api/agents/reroute', OWNER, { from: 'codex-main', to: 'codex-main' })).status, 400)
+    assert.equal((await call('POST', '/api/agents/reroute', AGENT_KEY, { from: 'codex-main', to: 'claude-main' })).status, 403)
+  } finally {
+    await server.close()
+    rmSync(dir, { recursive: true, force: true })
   }
 })

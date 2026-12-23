@@ -484,6 +484,61 @@ export class RumeStore {
     this.touch()
   }
 
+  /**
+   * Hand an agent's open questions to another agent. Every delivery still
+   * queued for `from` (and, with `also`, for other retired names) is cancelled
+   * with reason "rerouted:<to>" and one fresh delivery per message is queued
+   * for `to`, so a waker sees them together and wakes `to` once. With
+   * `archive`, `from` is archived so it can no longer be mentioned.
+   */
+  rerouteAgent(from, to, { archive = true, also = [] } = {}) {
+    const source = this.requireAgent(from)
+    const target = this.requireAgent(to)
+    if (source.name === target.name) throw new RumeError('Choose a different agent to take the questions.', 400, 'reroute-same-agent')
+    if (target.archived) throw new RumeError(`@${target.name} is archived. Restore it first.`, 400, 'agent-archived')
+    const names = new Set([source.name, ...also.map((n) => String(n || '').trim().toLowerCase()).filter((n) => n && n !== target.name)])
+    const nowIso = this.iso()
+    const alreadyQueued = new Set(this.queuedFor(target.name).map((d) => d.messageId))
+    const seen = new Set()
+    const created = []
+    let cancelled = 0
+    for (const delivery of [...this.data.deliveries]) {
+      if (delivery.state !== 'queued' || !names.has(delivery.recipient)) continue
+      delivery.state = 'cancelled'
+      delivery.reason = `rerouted:${target.name}`
+      cancelled += 1
+      if (seen.has(delivery.messageId) || alreadyQueued.has(delivery.messageId)) continue
+      seen.add(delivery.messageId)
+      created.push({
+        id: randomUUID(),
+        messageId: delivery.messageId,
+        threadId: delivery.threadId,
+        from: delivery.from,
+        recipient: target.name,
+        state: 'queued',
+        createdAt: nowIso,
+        deliveredAt: null,
+        reason: `rerouted from @${delivery.recipient}`,
+      })
+    }
+    this.data.deliveries.push(...created)
+    if (archive && !source.archived) {
+      source.archived = true
+      source.updatedAt = nowIso
+    }
+    if (this.data.settings.defaultAgent && names.has(this.data.settings.defaultAgent)) this.data.settings.defaultAgent = null
+    this.touch()
+    if (created.length) {
+      this.wakeInbox(target.name)
+      try {
+        this.onDeliveries?.(created)
+      } catch {
+        // The waker must never break a reroute.
+      }
+    }
+    return { from: source.name, to: target.name, archived: !!source.archived, cancelled, rerouted: created.map((d) => d.messageId) }
+  }
+
   /** Queued deliveries for one agent, oldest first, without changing them. */
   queuedFor(name) {
     return this.data.deliveries.filter((d) => d.recipient === name && d.state === 'queued')

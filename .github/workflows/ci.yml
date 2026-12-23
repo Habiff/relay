@@ -164,7 +164,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ./dist-installers/Rume-*-linux-x64.deb desktop-file-utils
           test "$(/usr/lib/habiff-rume/runtime/node --version)" = "v22.22.1"
-          test "$(/usr/bin/habiff-rume --version)" = "0.2.0"
+          test "$(/usr/bin/habiff-rume --version)" = "0.3.0"
           test "$(stat -c %a /usr/lib/habiff-rume/app/LICENSE)" = "644"
           test "$(stat -c %a /usr/lib/habiff-rume/runtime/node)" = "755"
           test "$(stat -c %a /usr/bin/habiff-rume)" = "755"
@@ -184,7 +184,7 @@ jobs:
           sudo rpm -i --replacepkgs ./dist-installers/Rume-*-linux-x64.rpm
           test -x /usr/lib/habiff-rume/runtime/node
           test "$(/usr/lib/habiff-rume/runtime/node --version)" = "v22.22.1"
-          test "$(/usr/bin/habiff-rume --version)" = "0.2.0"
+          test "$(/usr/bin/habiff-rume --version)" = "0.3.0"
           home="$(mktemp -d)"
           RUME_TEST_BIN=/usr/bin/habiff-rume RUME_TEST_HOME="$home" RUME_TEST_PORT=43892 RUME_TEST_LABEL=rpm node scripts/packaging/smoke-installed.mjs
           sudo rpm -e habiff-rume
@@ -264,7 +264,7 @@ jobs:
           test -x /Applications/Rume.app/Contents/Resources/runtime/node
           test -x /usr/local/bin/habiff-rume
           test "$(/Applications/Rume.app/Contents/Resources/runtime/node --version)" = "v22.22.1"
-          test "$(/usr/local/bin/habiff-rume --version)" = "0.2.0"
+          test "$(/usr/local/bin/habiff-rume --version)" = "0.3.0"
           home="$(mktemp -d)"
           RUME_TEST_BIN=/usr/local/bin/habiff-rume RUME_TEST_HOME="$home" RUME_TEST_PORT=43893 RUME_TEST_LABEL=macos-${{ matrix.arch }} node scripts/packaging/smoke-installed.mjs
 

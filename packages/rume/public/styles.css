@@ -3202,3 +3202,23 @@ code {
   }
 }
 
+
+/* Settings > Updates */
+.update-steps {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+}
+
+.update-steps span {
+  color: inherit;
+}
+
+.update-backup {
+  margin-top: 6px;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.update-backup code {
+  font-family: var(--font-mono);
+}

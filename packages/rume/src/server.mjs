@@ -2,6 +2,7 @@
 // Zero runtime dependencies. Built with node:http.
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -9,14 +10,16 @@ import { fileURLToPath } from 'node:url'
 import { connectAgent, detectAgents } from './clients.mjs'
 import { RumeClient } from './client.mjs'
 import { RumeBridge, respondMcp } from './mcp.mjs'
-import { createWaker, wakeFile } from './wake.mjs'
-import { cachedUpdateCheck } from './update.mjs'
+import { createWaker, removeWakeEntry, wakeFile } from './wake.mjs'
+import { JOB_FILE, REPO, buildCommit, cachedUpdateCheck, compareVersions, detectInstall, jobWriter, readUpdateCache, readUpdateJob } from './update.mjs'
 import {
   DEFAULT_HOST,
   DEFAULT_PORT,
   SERVICE,
+  loadConfig,
   normalizeHost,
   normalizePort,
+  saveConfig,
 } from './config.mjs'
 import {
   DEFAULT_ONLINE_WINDOW_MS,
@@ -28,6 +31,7 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PUBLIC_DIR = join(HERE, '..', 'public')
+const BIN_PATH = join(HERE, '..', 'bin', 'habiff-rume.mjs')
 const PKG = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 export const VERSION = PKG.version
 
@@ -358,6 +362,43 @@ export async function startRumeServer(options = {}) {
     }))
   }
 
+  let updateCheck = options.updateCheck !== false
+  let commit
+  function buildCommitOnce() {
+    if (commit === undefined) commit = options.commit !== undefined ? options.commit : buildCommit({ binPath: BIN_PATH, env })
+    return commit
+  }
+  async function updatePayload({ force = false, cacheOnly = false } = {}) {
+    const rumeHomeDir = home || dirname(dataFile)
+    const envOff = ['1', 'true'].includes(String(env.HABIFF_RUME_NO_UPDATE_CHECK || '').toLowerCase())
+    const dailyCheck = updateCheck && !envOff
+    let check
+    if (force || (dailyCheck && !cacheOnly)) {
+      check = await cachedUpdateCheck({ home: rumeHomeDir, current: version, fetchImpl: options.fetchImpl || fetch, enabled: true, force })
+    } else {
+      const cache = readUpdateCache(rumeHomeDir) || {}
+      check = {
+        current: version,
+        latest: cache.latest || null,
+        url: cache.url || null,
+        checkedAt: cache.checkedAt || null,
+        error: cache.error || null,
+        available: !!cache.latest && compareVersions(cache.latest, version) > 0,
+      }
+    }
+    return {
+      ...check,
+      enabled: dailyCheck,
+      dailyCheck,
+      dailyCheckLockedByEnv: envOff,
+      current: version,
+      commit: buildCommitOnce(),
+      install: detectInstall({ binPath: BIN_PATH, env }).kind,
+      releasesUrl: `https://github.com/${REPO}/releases`,
+      job: readUpdateJob(rumeHomeDir),
+    }
+  }
+
   function settingsPayload() {
     const { port: actualPort, base } = boundAddress()
     const loopback = isLoopbackAddress(bindHost)
@@ -617,6 +658,22 @@ export async function startRumeServer(options = {}) {
         const agent = store.editAgent(body)
         return sendJson(res, 200, { agent })
       }
+      case '/api/agents/reroute': {
+        // Archive an agent and hand its queued questions to another one.
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireOwner()
+        const body = await readJsonBody(req)
+        if (typeof body.from !== 'string' || typeof body.to !== 'string') {
+          throw new RumeError('Send from and to agent names.', 400, 'invalid-reroute')
+        }
+        const also = Array.isArray(body.also) ? body.also.filter((n) => typeof n === 'string') : []
+        const result = store.rerouteAgent(body.from, body.to, { archive: body.archive !== false, also })
+        let wakeRemoved = false
+        if (body.removeWake !== false && !(options.wake && typeof options.wake === 'object')) {
+          wakeRemoved = removeWakeEntry(options.wakeFile || wakeFile(home), result.from)
+        }
+        return sendJson(res, 200, { ...result, wakeRemoved })
+      }
       case '/api/agents': {
         if (method !== 'GET') return methodNotAllowed('GET')
         requireAny()
@@ -699,12 +756,53 @@ export async function startRumeServer(options = {}) {
       case '/api/update': {
         if (method !== 'GET') return methodNotAllowed('GET')
         requireOwner()
-        const enabled = options.updateCheck !== false && !['1', 'true'].includes(String(env.HABIFF_RUME_NO_UPDATE_CHECK || '').toLowerCase())
-        return sendJson(
-          res,
-          200,
-          await cachedUpdateCheck({ home: home || dirname(dataFile), current: version, fetchImpl: options.fetchImpl || fetch, enabled }),
-        )
+        return sendJson(res, 200, await updatePayload())
+      }
+      case '/api/update/check': {
+        // "Check now": always asks GitHub, even when the daily check is off.
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireOwner()
+        return sendJson(res, 200, await updatePayload({ force: true }))
+      }
+      case '/api/update/settings': {
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireOwner()
+        const body = await readJsonBody(req)
+        if (typeof body.dailyCheck !== 'boolean') throw new RumeError('Send dailyCheck: true or false.', 400, 'invalid-update-settings')
+        updateCheck = body.dailyCheck
+        if (home) {
+          const config = loadConfig(home)
+          if (config) saveConfig({ ...config, updateCheck: body.dailyCheck }, home)
+        }
+        return sendJson(res, 200, await updatePayload({ cacheOnly: true }))
+      }
+      case '/api/update/run': {
+        // Runs the same flow as "habiff-rume update" in its own process: it
+        // backs up, installs, restarts on this port, runs doctor and rolls back
+        // on failure. Progress lands in update-job.json for the panel.
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireOwner()
+        const rumeHomeDir = home || dirname(dataFile)
+        const job = readUpdateJob(rumeHomeDir)
+        if (job && job.state === 'running') throw new RumeError('An update is already running.', 409, 'update-running')
+        const writer = jobWriter(join(rumeHomeDir, JOB_FILE))
+        writer.start({ from: version, pid: null })
+        writer.step('Starting the updater')
+        const args = [BIN_PATH, 'update', '--json', '--job-file', join(rumeHomeDir, JOB_FILE)]
+        try {
+          const child = (options.updateSpawn || spawn)(process.execPath, args, {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true,
+            env: { ...env, HABIFF_RUME_HOME: rumeHomeDir },
+          })
+          child.on?.('error', (error) => writer.finish({ ok: false, reason: `Could not start the updater: ${error.message}` }))
+          child.unref?.()
+        } catch (error) {
+          writer.finish({ ok: false, reason: `Could not start the updater: ${error.message}` })
+          throw new RumeError('Rume could not start the updater.', 500, 'update-spawn-failed')
+        }
+        return sendJson(res, 202, { started: true, job: readUpdateJob(rumeHomeDir) })
       }
       case '/api/settings': {
         if (method !== 'GET') return methodNotAllowed('GET')

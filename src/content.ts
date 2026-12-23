@@ -5,7 +5,7 @@ export const REPO_URL = 'https://github.com/Habiff/rume'
 export const RAW_URL = 'https://raw.githubusercontent.com/Habiff/rume/main'
 export const HABIFF_URL = 'https://habiff.si'
 export const DISCORD_URL = 'https://discord.gg/mQCZYPdnQ8'
-export const VERSION = '0.2.0'
+export const VERSION = '0.3.0'
 export const RELEASE_URL = `${REPO_URL}/releases/tag/v${VERSION}`
 export const COMMERCIAL_EMAIL = 'victor@habiff.si'
 

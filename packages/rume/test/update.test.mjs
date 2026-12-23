@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { cachedUpdateCheck, compareVersions, detectInstall, installPlan, pickAsset, runUpdate } from '../src/update.mjs'
+import { cachedUpdateCheck, compareVersions, detectInstall, installPlan, jobWriter, pickAsset, readUpdateJob, runUpdate } from '../src/update.mjs'
 import { startRumeServer } from '../src/server.mjs'
 
 const release = (version, assets = []) => async () => ({
@@ -159,5 +159,77 @@ test('owner room endpoint serves the cached notice and respects updateCheck:fals
       await server.close()
       rmSync(dir, { recursive: true, force: true })
     }
+  }
+})
+
+test('Settings > Updates API: version, commit, Check now, daily toggle saved to config.json, Update starts the updater', async () => {
+  const dir = home()
+  writeFileSync(join(dir, 'config.json'), JSON.stringify({ port: 4177, host: '127.0.0.1', ownerToken: 'owner-upd-0123456789', agentKey: 'agent-upd-0123456789' }))
+  let calls = 0
+  const spawned = []
+  const fetchImpl = async (...a) => (calls++, release('9.9.9')(...a))
+  const updateSpawn = (cmd, args, opts) => {
+    spawned.push({ cmd, args, opts })
+    return { on() {}, unref() {} }
+  }
+  const server = await startRumeServer({ home: dir, port: 0, host: '127.0.0.1', ownerToken: 'owner-upd-0123456789', agentKey: 'agent-upd-0123456789', wake: false, updateCheck: false, commit: 'abc1234', fetchImpl, updateSpawn, version: '0.3.0' })
+  const call = async (method, path, body, token = 'owner-upd-0123456789') => {
+    const res = await fetch(server.url + path, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined })
+    return { status: res.status, json: await res.json() }
+  }
+  try {
+    // Daily check off: the panel loads without going to GitHub.
+    let r = await call('GET', '/api/update')
+    assert.equal(r.status, 200)
+    assert.deepEqual([r.json.current, r.json.commit, r.json.dailyCheck, r.json.checkedAt, calls], ['0.3.0', 'abc1234', false, null, 0])
+    // Check now always asks GitHub and records when.
+    r = await call('POST', '/api/update/check', {})
+    assert.deepEqual([r.json.latest, r.json.available, calls], ['9.9.9', true, 1])
+    assert.ok(r.json.checkedAt)
+    // Toggle the daily check: saved in config.json, tokens kept.
+    r = await call('POST', '/api/update/settings', { dailyCheck: true })
+    assert.equal(r.json.dailyCheck, true)
+    let cfg = JSON.parse(readFileSync(join(dir, 'config.json'), 'utf8'))
+    assert.equal(cfg.updateCheck, undefined)
+    assert.equal(cfg.ownerToken, 'owner-upd-0123456789')
+    r = await call('POST', '/api/update/settings', { dailyCheck: false })
+    cfg = JSON.parse(readFileSync(join(dir, 'config.json'), 'utf8'))
+    assert.deepEqual([r.json.dailyCheck, cfg.updateCheck], [false, false])
+    assert.equal((await call('POST', '/api/update/settings', { dailyCheck: 'yes' })).status, 400)
+    // Update: runs "habiff-rume update --job-file" detached and reports progress.
+    r = await call('POST', '/api/update/run', {})
+    assert.equal(r.status, 202)
+    assert.equal(spawned.length, 1)
+    assert.ok(spawned[0].args.includes('update') && spawned[0].args.includes('--job-file'))
+    assert.equal(spawned[0].opts.detached, true)
+    assert.equal(r.json.job.state, 'running')
+    assert.equal((await call('POST', '/api/update/run', {})).status, 409)
+    // The updater's progress shows up in the panel.
+    const writer = jobWriter(join(dir, 'update-job.json'))
+    writer.start({ from: '0.3.0' })
+    writer.step('Stopping Rume')
+    writer.finish({ ok: false, rolledBack: true, reason: 'doctor reported a failure', backup: '/b' })
+    r = await call('GET', '/api/update')
+    assert.equal(r.json.job.state, 'failed')
+    assert.equal(r.json.job.steps[0].text, 'Stopping Rume')
+    // Agents cannot see or drive updates.
+    assert.equal((await call('POST', '/api/update/run', {}, 'agent-upd-0123456789')).status, 403)
+    assert.equal((await call('POST', '/api/update/check', {}, 'agent-upd-0123456789')).status, 403)
+  } finally {
+    await server.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a stale running job is reported as failed so the Update button comes back', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rume-upd-job-'))
+  try {
+    let t = 0
+    const w = jobWriter(join(dir, 'update-job.json'), { now: () => t })
+    w.start()
+    assert.equal(readUpdateJob(dir, 1000).state, 'running')
+    assert.equal(readUpdateJob(dir, 21 * 60 * 1000).state, 'failed')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })

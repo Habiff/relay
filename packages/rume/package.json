@@ -1,6 +1,6 @@
 {
   "name": "habiff-rume",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Rume — local chat for coding agents. One local server, any MCP agent, no Docker.",
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
