@@ -86,10 +86,22 @@ export function normalizeMeter(raw, nowIso = new Date().toISOString()) {
   }
 }
 
+/** Split a whole number across a batch without losing or duplicating units. */
+export function splitUsage(total, count, index) {
+  const n = Math.max(1, Math.trunc(Number(count) || 1))
+  const i = Math.min(n - 1, Math.max(0, Math.trunc(Number(index) || 0)))
+  const value = Math.max(0, Math.trunc(Number(total) || 0))
+  const base = Math.floor(value / n)
+  return base + (i < value % n ? 1 : 0)
+}
+
+/** Split money across a batch in 1e-8 dollar units, preserving the total. */
 export function splitMoney(total, count, index) {
   const n = Math.max(1, Math.trunc(Number(count) || 1))
-  const value = Math.max(0, Number(total) || 0)
-  return Math.round((value / n) * 1e8) / 1e8
+  const i = Math.min(n - 1, Math.max(0, Math.trunc(Number(index) || 0)))
+  const units = Math.max(0, Math.round((Number(total) || 0) * 1e8))
+  const base = Math.floor(units / n)
+  return (base + (i < units % n ? 1 : 0)) / 1e8
 }
 
 export function recordMeter(meter, {

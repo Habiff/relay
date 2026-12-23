@@ -227,7 +227,7 @@ test('cheap-model batches queued questions into one backend call with token mete
     assert.equal(d1.cost.calls + d2.cost.calls, 1)
     assert.equal(d1.cost.totalTokens + d2.cost.totalTokens, 1280)
     assert.equal(state.meter.messages[first.json.message.id].totals.calls, 1)
-    assert.equal(state.meter.messages[second.json.message.id].totals.calls, 1)
+    assert.equal(state.meter.messages[second.json.message.id].totals.calls, 0)
   } finally {
     await ctx.close()
   }
