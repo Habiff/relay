@@ -1,7 +1,7 @@
 // Rume HTTP server: owner API, agent API, SSE stream, and static owner room.
 // Zero runtime dependencies. Built with node:http.
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { homedir } from 'node:os'
@@ -10,7 +10,14 @@ import { fileURLToPath } from 'node:url'
 import { connectAgent, detectAgents } from './clients.mjs'
 import { RumeClient } from './client.mjs'
 import { RumeBridge, respondMcp } from './mcp.mjs'
-import { createWaker, removeWakeEntry, wakeFile } from './wake.mjs'
+import {
+  createWaker,
+  loadWakeConfig,
+  removeWakeEntry,
+  saveWakeConfig,
+  wakeFile,
+} from './wake.mjs'
+import { normalizeWakeMode, normalizeWakeConfig, sanitizeWakeConfig, wakeModeFor, WAKE_MODES } from './delivery.mjs'
 import { JOB_FILE, REPO, buildCommit, cachedUpdateCheck, compareVersions, detectInstall, jobWriter, readUpdateCache, readUpdateJob } from './update.mjs'
 import {
   DEFAULT_HOST,
@@ -43,6 +50,7 @@ const STATIC_FILES = {
   '/': { file: 'index.html', type: 'text/html; charset=utf-8', csp: true, cache: 'no-store' },
   '/index.html': { file: 'index.html', type: 'text/html; charset=utf-8', csp: true, cache: 'no-store' },
   '/app.js': { file: 'app.js', type: 'text/javascript; charset=utf-8', cache: 'no-cache' },
+  '/delivery.js': { file: 'delivery.js', type: 'text/javascript; charset=utf-8', cache: 'no-cache' },
   '/styles.css': { file: 'styles.css', type: 'text/css; charset=utf-8', cache: 'no-cache' },
   '/favicon.svg': { file: 'favicon.svg', type: 'image/svg+xml', cache: 'public, max-age=3600' },
   '/rume-mark.svg': { file: 'rume-mark.svg', type: 'image/svg+xml', cache: 'public, max-age=3600' },
@@ -229,7 +237,36 @@ export async function startRumeServer(options = {}) {
 
   let broadcast = () => {}
   let waker = null
-  const store = new RumeStore({
+  let store = null
+  const wakePath = options.wakeFile || wakeFile(home)
+  const wakeConfigSnapshot = () => {
+    const saved = home ? loadWakeConfig(wakePath) : { agents: {} }
+    const inline = options.wake && typeof options.wake === 'object' ? options.wake : null
+    if (!inline) return normalizeWakeConfig(saved)
+    const savedAgents = saved.agents || {}
+    const inlineAgents = inline.agents || {}
+    const agents = {}
+    for (const name of new Set([...Object.keys(savedAgents), ...Object.keys(inlineAgents)])) {
+      agents[name] = { ...(savedAgents[name] || {}), ...(inlineAgents[name] || {}) }
+    }
+    return normalizeWakeConfig({
+      ...saved,
+      ...inline,
+      agents,
+      backends: { ...(saved.backends || {}), ...(inline.backends || {}) },
+    })
+  }
+  const ensureWakeFile = () => {
+    if (!home) return
+    try {
+      if (!existsSync(wakePath)) saveWakeConfig(wakePath, wakeConfigSnapshot())
+    } catch (error) {
+      logger(`could not create wake.json: ${error?.message || error}`)
+    }
+  }
+  ensureWakeFile()
+
+  store = new RumeStore({
     file: dataFile,
     pairLimit,
     pairWindowMs,
@@ -237,19 +274,28 @@ export async function startRumeServer(options = {}) {
     now: options.now,
     onChange: () => broadcast(),
     isWakeable: (name) => !!waker?.isWakeable(name),
+    resolveWakeMode: (name) => (store ? wakeModeFor(wakeConfigSnapshot(), name) : null),
+    onThreadResolved: (threadId) => waker?.cancelThread?.(threadId),
   })
   if (options.wake !== false) {
     waker = createWaker({
       store,
-      file: options.wakeFile || wakeFile(home),
+      file: wakePath,
       config: typeof options.wake === 'object' && options.wake ? options.wake : undefined,
       logDir: home ? join(home, 'wake-logs') : '',
       logger,
       spawnImpl: options.spawnImpl,
       fetchImpl: options.fetchImpl,
       env,
+      backendImpl: options.backendImpl,
     })
     store.onDeliveries = (deliveries) => waker.onDeliveries(deliveries)
+  }
+  store.resolveWakeMode = (name) => {
+    const agent = store.data.agents[name]
+    if (agent?.archived) return 'off'
+    if (agent?.wakeMode) return agent.wakeMode
+    return wakeModeFor(wakeConfigSnapshot(), name)
   }
   const mcpSessions = new Map()
 
@@ -419,6 +465,20 @@ export async function startRumeServer(options = {}) {
       dataFile,
       configPath: home ? join(home, 'config.json') : null,
       logPath: home ? join(home, 'rume.log') : null,
+      wakePath,
+      delivery: {
+        config: sanitizeWakeConfig(wakeConfigSnapshot()),
+        agents: store.listAgents().map((a) => ({
+          name: a.name,
+          mode: store.resolveWakeMode(a.name),
+          wakeModeExplicit: !!a.wakeModeExplicit,
+          backend: a.backend || '',
+          live: !!a.live,
+          liveAt: a.liveAt || null,
+          meter: a.meter,
+        })),
+        meter: store.data.meter,
+      },
       startedAt,
       pid: process.pid,
       setupCommand: 'habiff-rume setup --connect-agents',
@@ -644,6 +704,17 @@ export async function startRumeServer(options = {}) {
         const result = store.heartbeat(asAgent(body.name))
         return sendJson(res, 200, result)
       }
+      case '/api/agents/presence': {
+        // Live-session presence: hooks and MCP bridges announce that a live
+        // session is reading the inbox. No model call is made.
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireAgent()
+        const body = await readJsonBody(req)
+        const name = asAgent(body.name)
+        const agent = store.markLive(name)
+        store.heartbeat(name)
+        return sendJson(res, 200, { agent, live: true })
+      }
       case '/api/agents/identity': {
         if (method !== 'POST') return methodNotAllowed('POST')
         requireAgent()
@@ -656,6 +727,73 @@ export async function startRumeServer(options = {}) {
         requireOwner()
         const body = await readJsonBody(req)
         const agent = store.editAgent(body)
+        return sendJson(res, 200, { agent })
+      }
+      case '/api/agents/mode': {
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireOwner()
+        const body = await readJsonBody(req)
+        if (typeof body.name !== 'string' || !body.name.trim()) {
+          throw new RumeError('Agent name is required.', 400, 'agent-required')
+        }
+        const name = body.name.trim().toLowerCase()
+        const mode = body.mode === undefined ? undefined : String(body.mode || '').trim().toLowerCase()
+        if (mode !== undefined && !WAKE_MODES.includes(mode)) {
+          throw new RumeError(`Wake mode must be one of: ${WAKE_MODES.join(', ')}.`, 400, 'invalid-wake-mode')
+        }
+        if (mode === 'full-agent') {
+          const config = wakeConfigSnapshot()
+          const entry = config.agents?.[name]
+          if (!entry || (!entry.command && !entry.webhook)) {
+            throw new RumeError(
+              `@${name} has no command or webhook in wake.json. Add one there before choosing full-agent.`,
+              400,
+              'wake-target-required',
+            )
+          }
+        }
+        const agent = store.editAgent({ name, ...(mode !== undefined ? { wakeMode: mode } : {}), ...(body.backend !== undefined ? { backend: body.backend } : {}) })
+        // Persist the selection beside the command/webhook so it is obvious
+        // which rung a command entry will use after a restart.
+        if (home && (mode !== undefined || body.backend !== undefined)) {
+          const raw = loadWakeConfig(wakePath)
+          if (raw.error) throw new RumeError(raw.error, 400, 'invalid-wake-json')
+          const next = {
+            ...normalizeWakeConfig(raw),
+            agents: {
+              ...(raw.agents || {}),
+              [name]: {
+                ...((raw.agents || {})[name] || {}),
+                ...(mode !== undefined ? { mode } : {}),
+                ...(body.backend !== undefined ? { backend: String(body.backend || '') } : {}),
+              },
+            },
+          }
+          saveWakeConfig(wakePath, next)
+        }
+        waker?.sweep()
+        return sendJson(res, 200, { agent, mode: store.resolveWakeMode(name) })
+      }
+      case '/api/agents/facts': {
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireAgent()
+        const body = await readJsonBody(req)
+        const name = asAgent(body.name)
+        const agent = store.setFacts(name, Array.isArray(body.facts) ? body.facts : [])
+        return sendJson(res, 200, { agent })
+      }
+      case '/api/agents/facts/add': {
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireAgent()
+        const body = await readJsonBody(req)
+        const agent = store.addFact(asAgent(body.name), body.fact || {})
+        return sendJson(res, 200, { agent })
+      }
+      case '/api/agents/facts/remove': {
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireAgent()
+        const body = await readJsonBody(req)
+        const agent = store.removeFact(asAgent(body.name), String(body.id || ''))
         return sendJson(res, 200, { agent })
       }
       case '/api/agents/reroute': {
@@ -673,6 +811,54 @@ export async function startRumeServer(options = {}) {
           wakeRemoved = removeWakeEntry(options.wakeFile || wakeFile(home), result.from)
         }
         return sendJson(res, 200, { ...result, wakeRemoved })
+      }
+      case '/api/delivery/settings': {
+        // Owner-only delivery controls: default mode, batching and backends.
+        if (method !== 'POST') return methodNotAllowed('POST')
+        requireOwner()
+        const body = await readJsonBody(req)
+        const raw = loadWakeConfig(wakePath)
+        if (raw.error) throw new RumeError(raw.error, 400, 'invalid-wake-json')
+        const current = normalizeWakeConfig(raw)
+        const next = { ...current, agents: { ...(current.agents || {}) }, backends: { ...(current.backends || {}) } }
+        if (body.defaultMode !== undefined) {
+          const mode = String(body.defaultMode || '').trim().toLowerCase()
+          if (!WAKE_MODES.includes(mode)) throw new RumeError(`Unknown wake mode: ${mode}`, 400, 'invalid-wake-mode')
+          if (mode === 'full-agent') {
+            throw new RumeError('Full-agent is opt-in per agent. Choose it on the agent row after adding a wake command or webhook.', 400, 'full-agent-per-agent')
+          }
+          next.defaultMode = mode
+        }
+        for (const key of ['graceSeconds', 'timeoutSeconds', 'maxWakesPerWindow', 'windowMinutes', 'maxAttemptsPerMessage', 'batchSeconds', 'sweepSeconds']) {
+          if (body[key] === undefined) continue
+          const value = Number(body[key])
+          if (!Number.isFinite(value) || value < 0) throw new RumeError(`${key} must be a non-negative number.`, 400, 'invalid-delivery-setting')
+          next[key] = value
+        }
+        if (body.defaultBackend !== undefined) next.defaultBackend = String(body.defaultBackend || '')
+        if (body.backend && typeof body.backend === 'object') {
+          const id = String(body.backend.id || '').trim()
+          if (!id) throw new RumeError('Backend id is required.', 400, 'backend-id-required')
+          const previous = next.backends[id] || {}
+          const merged = { ...previous }
+          for (const key of ['kind', 'model', 'url', 'command', 'keyEnv', 'system']) {
+            if (body.backend[key] !== undefined) merged[key] = body.backend[key]
+          }
+          if (body.backend.args !== undefined) {
+            if (!Array.isArray(body.backend.args)) throw new RumeError('Backend args must be an array.', 400, 'invalid-backend-args')
+            merged.args = body.backend.args.map((part) => String(part))
+          }
+          if (body.backend.maxTokens !== undefined) merged.maxTokens = Math.max(1, Math.min(4000, Number(body.backend.maxTokens) || 400))
+          next.backends[id] = merged
+        }
+        if (body.removeBackend) {
+          const id = String(body.removeBackend)
+          if (['opencode', 'local', 'bedrock'].includes(id)) throw new RumeError('Built-in backends cannot be removed.', 400, 'builtin-backend')
+          delete next.backends[id]
+        }
+        saveWakeConfig(wakePath, next)
+        waker?.sweep()
+        return sendJson(res, 200, { delivery: { config: sanitizeWakeConfig(wakeConfigSnapshot()) } })
       }
       case '/api/agents': {
         if (method !== 'GET') return methodNotAllowed('GET')

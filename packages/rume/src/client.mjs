@@ -151,6 +151,26 @@ export class RumeClient {
     return this.request('POST', '/api/agents/heartbeat', { body: { name }, auth: 'agent', timeoutMs: 5000 })
   }
 
+  presence(name) {
+    return this.request('POST', '/api/agents/presence', { body: { name }, auth: 'agent', timeoutMs: 5000 })
+  }
+
+  setFacts(name, facts) {
+    return this.request('POST', '/api/agents/facts', { body: { name, facts }, auth: 'agent' })
+  }
+
+  addFact(name, fact) {
+    return this.request('POST', '/api/agents/facts/add', { body: { name, fact }, auth: 'agent' })
+  }
+
+  removeFact(name, id) {
+    return this.request('POST', '/api/agents/facts/remove', { body: { name, id }, auth: 'agent' })
+  }
+
+  deliverySettings(payload) {
+    return this.request('POST', '/api/delivery/settings', { body: payload })
+  }
+
   updateIdentity(payload) {
     return this.request('POST', '/api/agents/identity', { body: payload, auth: 'agent' })
   }

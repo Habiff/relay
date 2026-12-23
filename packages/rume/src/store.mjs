@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { SERVICE, validateAgentName, validateChannelName } from './config.mjs'
+import { splitMoney, splitUsage } from './delivery.mjs'
 
 export const DATA_VERSION = 1
 export const MAX_TEXT = 8000
@@ -16,6 +17,8 @@ export const DEFAULT_PAIR_LIMIT = 20
 export const DEFAULT_PAIR_WINDOW_MS = 10 * 60 * 1000
 export const DEFAULT_ONLINE_WINDOW_MS = 30 * 1000
 export const GENERAL_TOPIC = 'Team-wide questions and handoffs'
+export const MAX_FACTS = 100
+export const MAX_FACT_TEXT = 1200
 
 /** An expected, user-facing failure. The HTTP layer maps status and message. */
 export class RumeError extends Error {
@@ -73,6 +76,7 @@ export function createEmptyData(nowIso) {
     messages: [],
     deliveries: [],
     pairLog: [],
+    meter: normalizeMeter(null, nowIso),
   }
 }
 
@@ -91,18 +95,41 @@ function normalizeAgent(raw, nowIso) {
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : nowIso,
     archived: !!raw.archived,
     pinned: !!raw.pinned,
+    facts: Array.isArray(raw.facts) ? raw.facts.slice(0, MAX_FACTS).map(normalizeFact).filter(Boolean) : [],
+    wakeMode: typeof raw.wakeMode === 'string' ? raw.wakeMode : null,
+    backend: typeof raw.backend === 'string' ? raw.backend : '',
+    meter: normalizeMeter(raw.meter, nowIso),
+    liveAt: typeof raw.liveAt === 'string' ? raw.liveAt : null,
     lastWake: raw.lastWake && typeof raw.lastWake === 'object' ? { at: String(raw.lastWake.at || ''), outcome: String(raw.lastWake.outcome || '') } : null,
+  }
+}
+
+function normalizeFact(raw) {
+  if (!raw) return null
+  if (typeof raw === 'string') {
+    const text = raw.trim().slice(0, MAX_FACT_TEXT)
+    return text ? { id: randomUUID(), q: '', a: text, source: 'agent fact', updatedAt: new Date().toISOString() } : null
+  }
+  const a = typeof raw.a === 'string' ? raw.a.trim().slice(0, MAX_FACT_TEXT) : ''
+  if (!a) return null
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : randomUUID(),
+    q: typeof raw.q === 'string' ? raw.q.trim().slice(0, 200) : '',
+    a,
+    source: typeof raw.source === 'string' ? raw.source.trim().slice(0, 120) : 'agent fact',
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
   }
 }
 
 function normalizeMessage(raw) {
   if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || typeof raw.threadId !== 'string') return null
   if (typeof raw.text !== 'string') return null
+  const role = raw.authorRole === 'agent' || raw.authorRole === 'rume' ? raw.authorRole : 'owner'
   return {
     id: raw.id,
     channel: typeof raw.channel === 'string' ? raw.channel : 'general',
     author: typeof raw.author === 'string' ? raw.author : 'owner',
-    authorRole: raw.authorRole === 'agent' ? 'agent' : 'owner',
+    authorRole: role,
     text: raw.text,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
     replyTo: typeof raw.replyTo === 'string' && raw.replyTo ? raw.replyTo : null,
@@ -116,6 +143,7 @@ function normalizeMessage(raw) {
     paused: !!raw.paused,
     loopBlocked: !!raw.loopBlocked,
     routed: typeof raw.routed === 'string' ? raw.routed : null,
+    ...(raw.rumeAnswer && typeof raw.rumeAnswer === 'object' ? { rumeAnswer: raw.rumeAnswer } : {}),
   }
 }
 
@@ -132,6 +160,9 @@ function normalizeDelivery(raw) {
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : null,
     deliveredAt: typeof raw.deliveredAt === 'string' ? raw.deliveredAt : null,
     reason: typeof raw.reason === 'string' ? raw.reason : null,
+    mode: typeof raw.mode === 'string' ? raw.mode : null,
+    answeredBy: typeof raw.answeredBy === 'string' ? raw.answeredBy : null,
+    cost: raw.cost && typeof raw.cost === 'object' ? raw.cost : null,
   }
 }
 
@@ -161,6 +192,8 @@ export class RumeStore {
     now = () => Date.now(),
     onChange = () => {},
     isWakeable = () => false,
+    resolveWakeMode = () => null,
+    onThreadResolved = () => {},
   } = {}) {
     if (!file || typeof file !== 'string') throw new Error('RumeStore needs a data file path.')
     this.file = file
@@ -170,6 +203,8 @@ export class RumeStore {
     this.now = now
     this.onChange = onChange
     this.isWakeable = isWakeable
+    this.resolveWakeMode = resolveWakeMode
+    this.onThreadResolved = onThreadResolved
     this.seq = 0
     this.tmpCounter = 0
     this.waiters = new Map()
@@ -241,6 +276,7 @@ export class RumeStore {
       messages: [],
       deliveries: [],
       pairLog: [],
+      meter: normalizeMeter(raw.meter, nowIso),
     }
     if (raw.agents && typeof raw.agents === 'object' && !Array.isArray(raw.agents)) {
       for (const value of Object.values(raw.agents)) {
@@ -340,9 +376,84 @@ export class RumeStore {
       updatedAt: agent.updatedAt || null,
       pending: this.pendingFor(agent.name),
       wakeable: !!this.isWakeable(agent.name),
+      wakeMode: agent.wakeMode || this.resolveWakeMode?.(agent.name) || 'off',
+      wakeModeExplicit: !!agent.wakeMode,
+      backend: agent.backend || '',
+      facts: agent.facts || [],
+      live: this.isLive(agent),
+      liveAt: agent.liveAt || null,
       lastWake: agent.lastWake || null,
+      meter: this.usageFor(agent.name),
       role: 'agent',
     }
+  }
+
+  isLive(agent, at = this.now()) {
+    if (!agent?.liveAt) return false
+    const seen = Date.parse(agent.liveAt)
+    return Number.isFinite(seen) && at - seen <= 5 * 60 * 1000
+  }
+
+  usageFor(name) {
+    return this.data.meter?.agents?.[name] || { calls: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0, costUsd: 0, savedCalls: 0, byMode: {} }
+  }
+
+  markLive(name, at = this.iso()) {
+    const agent = this.requireAgent(name)
+    agent.liveAt = at
+    this.touch()
+    return this.publicAgent(agent, { agentView: true })
+  }
+
+  setFacts(name, facts) {
+    const agent = this.requireAgent(name)
+    const list = Array.isArray(facts) ? facts : []
+    const clean = []
+    for (const raw of list.slice(0, MAX_FACTS)) {
+      const fact = normalizeFact(raw)
+      if (fact) clean.push(fact)
+    }
+    agent.facts = clean
+    agent.updatedAt = this.iso()
+    this.touch()
+    return this.publicAgent(agent, { agentView: true })
+  }
+
+  addFact(name, fact) {
+    const agent = this.requireAgent(name)
+    const clean = normalizeFact(fact)
+    if (!clean) throw new RumeError('Fact needs answer text.', 400, 'fact-required')
+    const existing = Array.isArray(agent.facts) ? agent.facts : []
+    const index = existing.findIndex((f) => f.id === clean.id)
+    if (index >= 0) existing[index] = clean
+    else existing.push(clean)
+    agent.facts = existing.slice(0, MAX_FACTS)
+    agent.updatedAt = this.iso()
+    this.touch()
+    return this.publicAgent(agent, { agentView: true })
+  }
+
+  removeFact(name, id) {
+    const agent = this.requireAgent(name)
+    agent.facts = (agent.facts || []).filter((fact) => fact.id !== id)
+    agent.updatedAt = this.iso()
+    this.touch()
+    return this.publicAgent(agent, { agentView: true })
+  }
+
+  setWakeMode(name, { mode, backend } = {}) {
+    const agent = this.requireAgent(name)
+    if (mode !== undefined) {
+      const next = String(mode || '').trim().toLowerCase()
+      if (!['off', 'live', 'rume-answer', 'cheap-model', 'full-agent'].includes(next)) {
+        throw new RumeError('Wake mode must be off, live, rume-answer, cheap-model, or full-agent.', 400, 'invalid-wake-mode')
+      }
+      agent.wakeMode = next
+    }
+    if (backend !== undefined) agent.backend = String(backend || '').slice(0, 60)
+    agent.updatedAt = this.iso()
+    this.touch()
+    return this.publicAgent(agent, { agentView: false })
   }
 
   sortedAgents(at = this.now()) {
@@ -438,6 +549,14 @@ export class RumeStore {
     if (input.archived !== undefined) agent.archived = toBool(input.archived)
     if (input.project !== undefined) agent.project = clampText(input.project, MAX_PROJECT) ?? ''
     if (input.task !== undefined) agent.task = clampText(input.task, MAX_TASK) ?? ''
+    if (input.wakeMode !== undefined) {
+      const next = String(input.wakeMode || '').trim().toLowerCase()
+      if (!['off', 'live', 'rume-answer', 'cheap-model', 'full-agent'].includes(next)) {
+        throw new RumeError('Invalid wake mode.', 400, 'invalid-wake-mode')
+      }
+      agent.wakeMode = next
+    }
+    if (input.backend !== undefined) agent.backend = String(input.backend || '').slice(0, 60)
     agent.updatedAt = this.iso()
     this.touch()
     return this.publicAgent(agent, { agentView: false })
@@ -797,12 +916,159 @@ export class RumeStore {
       changed = true
     }
     if (changed) this.touch()
+    if (changed) {
+      try {
+        this.onThreadResolved?.(root.id)
+      } catch {
+        // Cancellation is best effort; the waker also checks queued state.
+      }
+    }
     return { threadId: root.id, cancelled, resolved: true }
   }
 
   // -------------------------------------------------------------------------
   // Inbox (with long-poll)
   // -------------------------------------------------------------------------
+
+  /**
+   * Deliver an answer authored by Rume or a cheap backend. Marks the queued
+   * delivery delivered, writes a reply message, records metering, and queues a
+   * return delivery when the question came from another agent. Returns the
+   * stored message, or null when the delivery is no longer answerable.
+   *
+   * `answer` is { text, source, score?, factId?, mode?, backend?, model?, note? }.
+   */
+  deliverAnswer(name, deliveryId, answer) {
+    const agent = this.requireAgent(name)
+    const delivery = this.data.deliveries.find((d) => d.id === deliveryId && d.recipient === name && d.state === 'queued')
+    if (!delivery) return null
+    const text = typeof answer?.text === 'string' ? answer.text.trim() : ''
+    if (!text) return null
+    const root = this.data.messages.find((m) => m.id === delivery.threadId)
+    const nowIso = this.iso()
+    if (root?.resolved) {
+      delivery.state = 'cancelled'
+      delivery.reason = 'thread-resolved'
+      this.touch()
+      return null
+    }
+    const mode = answer?.mode === 'cheap-model' ? 'cheap-model' : 'rume'
+    delivery.state = 'delivered'
+    delivery.deliveredAt = nowIso
+    delivery.mode = mode
+    delivery.answeredBy = mode === 'rume' ? 'rume' : (answer?.backend || 'cheap model')
+    delivery.cost = {
+      calls: Math.max(0, Number(answer?.calls ?? (mode === 'rume' ? 0 : 1))),
+      inputTokens: Math.max(0, Number(answer?.inputTokens || 0)),
+      outputTokens: Math.max(0, Number(answer?.outputTokens || 0)),
+      totalTokens: Math.max(0, Number(answer?.totalTokens || 0)),
+    }
+    const source = String(answer?.source || (mode === 'rume' ? 'local knowledge' : 'cheap model'))
+    const suffix = mode === 'rume' ? `Rume (no model call; ${source})` : `${source} (one model call)`
+    const message = {
+      id: randomUUID(),
+      channel: root?.channel || 'general',
+      author: name,
+      authorRole: 'rume',
+      text: `${text}\n\n— ${suffix}`,
+      createdAt: nowIso,
+      replyTo: delivery.messageId,
+      threadId: delivery.threadId,
+      mentions: [],
+      unknown: [],
+      archived: [],
+      resolved: false,
+      resolvedAt: null,
+      resolvedBy: null,
+      paused: false,
+      loopBlocked: false,
+      routed: mode,
+      rumeAnswer: {
+        source,
+        score: Number(answer?.score || 0),
+        factId: answer?.factId || null,
+        mode,
+        model: answer?.model || null,
+      },
+    }
+    this.data.messages.push(message)
+    if (delivery.from !== 'owner' && delivery.from !== name) {
+      this.data.deliveries.push({
+        id: randomUUID(),
+        messageId: message.id,
+        threadId: message.threadId,
+        from: name,
+        recipient: delivery.from,
+        state: 'queued',
+        createdAt: nowIso,
+        deliveredAt: null,
+        reason: null,
+        mode,
+      })
+      this.wakeInbox(delivery.from)
+    }
+    if (mode === 'rume') {
+      this.data.meter = recordMeter(this.data.meter, {
+        agent: name,
+        messageId: delivery.messageId,
+        mode: 'rume',
+        calls: 0,
+        note: `Rume answered from ${source}`,
+        at: nowIso,
+      })
+    }
+    this.touch()
+    return message
+  }
+
+  /**
+   * Answer one queued delivery without a model. Returns the answer, or null
+   * when no trustworthy answer exists.
+   */
+  answerFromRume(name, deliveryId, question) {
+    const agent = this.requireAgent(name)
+    const delivery = this.data.deliveries.find((d) => d.id === deliveryId && d.recipient === name && d.state === 'queued')
+    if (!delivery) return null
+    // Do not retrieve answers from the question being answered or from any
+    // other question still waiting for this agent: that would let Rume quote
+    // the question back as its own answer.
+    const pending = new Set(
+      this.data.deliveries
+        .filter((d) => d.recipient === name && d.state === 'queued')
+        .map((d) => d.messageId),
+    )
+    pending.add(delivery.messageId)
+    const messages = this.data.messages.filter((m) => !pending.has(m.id))
+    const answer = answerFromRume(question, { agent, messages, facts: agent.facts || [] })
+    if (!answer) return null
+    const message = this.deliverAnswer(name, deliveryId, { ...answer, mode: 'rume' })
+    return message ? answer : null
+  }
+
+  /** Split a batch call's usage over the messages it answered. */
+  recordUsage(name, messageIds, usage = {}) {
+    const ids = Array.isArray(messageIds) ? messageIds.filter(Boolean) : []
+    if (!ids.length) return this.data.meter
+    const nowIso = this.iso()
+    ids.forEach((messageId, index) => {
+      this.data.meter = recordMeter(this.data.meter, {
+        agent: name,
+        messageId,
+        mode: usage.mode || 'cheap-model',
+        backend: usage.backend || '',
+        model: usage.model || '',
+        inputTokens: splitUsage(usage.inputTokens, ids.length, index),
+        outputTokens: splitUsage(usage.outputTokens, ids.length, index),
+        totalTokens: splitUsage(usage.totalTokens, ids.length, index),
+        costUsd: splitMoney(usage.costUsd, ids.length, index),
+        calls: index === 0 ? Math.max(0, Number(usage.calls ?? 1)) : 0,
+        note: usage.note || '',
+        at: nowIso,
+      })
+    })
+    this.touch()
+    return this.data.meter
+  }
 
   /**
    * Take up to `limit` queued deliveries for one agent and mark them delivered.
@@ -831,6 +1097,9 @@ export class RumeStore {
       }
       delivery.state = 'delivered'
       delivery.deliveredAt = nowIso
+      delivery.mode = 'live'
+      delivery.answeredBy = 'live session'
+      delivery.cost = { calls: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0 }
       const parent = message.replyTo ? byId.get(message.replyTo) : null
       const root = byId.get(message.threadId) || message
       messages.push({
@@ -848,8 +1117,21 @@ export class RumeStore {
       })
     }
     agent.lastSeen = nowIso
-    if (queued.length > 0) this.touch()
-    else this.write()
+    if (queued.length > 0) {
+      // An inbox read proves a live session, not just a registered process.
+      agent.liveAt = nowIso
+      for (const item of messages) {
+        this.data.meter = recordMeter(this.data.meter, {
+          agent: name,
+          messageId: item.id,
+          mode: 'live',
+          calls: 0,
+          note: 'Delivered into a live session inbox. No model call by Rume.',
+          at: nowIso,
+        })
+      }
+      this.touch()
+    } else this.write()
     return { messages, count: messages.length }
   }
 
@@ -1045,6 +1327,7 @@ export class RumeStore {
       agents: this.sortedAgents(at).map((agent) => this.publicAgent(agent, { at })),
       messages: this.data.messages,
       deliveries: this.data.deliveries,
+      meter: this.data.meter,
       seq: this.seq,
       server: {
         version: serverInfo.version || '0.0.0',

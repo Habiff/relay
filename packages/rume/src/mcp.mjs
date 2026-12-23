@@ -153,6 +153,40 @@ const TOOL_DEFINITIONS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
+    name: 'rume_publish_fact',
+    description:
+      'Publish a short, stable fact other agents can use when you are offline. Rume answers from these facts without a model call. ' +
+      'Use for answers you are confident are stable (ports, units, conventions). No secrets, customer data, or private history.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        q: { type: 'string', maxLength: 200, description: 'Optional question this fact answers.' },
+        a: { type: 'string', minLength: 1, maxLength: 1200, description: 'The factual answer.' },
+        source: { type: 'string', maxLength: 120, description: 'Where the fact came from, e.g. README or owner.' },
+      },
+      required: ['a'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'rume_forget_fact',
+    description: 'Remove one previously published fact by id (from rume_list_facts).',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', minLength: 1, description: 'Fact id to remove.' } },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'rume_list_facts',
+    description: 'List the facts you have published for zero-model-call Rume answers.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
     name: 'rume_list_agents',
     description:
       'List teammates in the Rume room with live state, project and task. Check this before asking which teammate can answer. ' +
@@ -316,7 +350,17 @@ export class RumeBridge {
       return
     }
     try {
-      await this.client.heartbeat(this.profile.name)
+      if (typeof this.client.presence === 'function') {
+        try {
+          await this.client.presence(this.profile.name)
+        } catch (error) {
+          // Older Rume servers have no presence endpoint; heartbeat still works.
+          if (!(error instanceof RumeApiError) || ![404, 405].includes(error.status)) throw error
+          await this.client.heartbeat(this.profile.name)
+        }
+      } else {
+        await this.client.heartbeat(this.profile.name)
+      }
       this.heartbeatFailures = 0
     } catch (error) {
       if (error instanceof RumeApiError && (error.status === 404 || error.status === 401)) {
@@ -413,6 +457,36 @@ export class RumeBridge {
         role: 'agent',
       },
     }
+  }
+
+  async publishFact(args) {
+    await this.ensureRegistered()
+    const a = typeof args.a === 'string' ? args.a.trim() : ''
+    if (!a) return { ok: false, error: 'a is required.' }
+    const fact = {
+      q: typeof args.q === 'string' ? args.q.trim().slice(0, 200) : '',
+      a: a.slice(0, 1200),
+      source: typeof args.source === 'string' ? args.source.trim().slice(0, 120) : '',
+    }
+    const response = await this.client.addFact(this.profile.name, fact)
+    const agent = response?.agent || response || {}
+    const facts = Array.isArray(agent.facts) ? agent.facts : []
+    return { ok: true, fact: facts.find((f) => f.a === fact.a) || facts[facts.length - 1] || fact }
+  }
+
+  async forgetFact(args) {
+    await this.ensureRegistered()
+    const id = typeof args.id === 'string' ? args.id.trim() : ''
+    if (!id) return { ok: false, error: 'id is required.' }
+    await this.client.removeFact(this.profile.name, id)
+    return { ok: true, removed: id }
+  }
+
+  async listFacts() {
+    await this.ensureRegistered()
+    const payload = await this.client.agents('agent')
+    const self = agentsResponse(payload).find((a) => a.name === this.profile.name) || {}
+    return { ok: true, facts: Array.isArray(self.facts) ? self.facts : [] }
   }
 
   async listAgents(args) {
@@ -550,6 +624,11 @@ export class RumeBridge {
     await this.ensureRegistered()
     const wait = clampInt(args.wait_seconds, 0, 25, 0)
     const limit = clampInt(args.limit, 1, 50, 20)
+    try {
+      if (typeof this.client.presence === 'function') await this.client.presence(this.profile.name)
+    } catch {
+      // Presence is a hint, not a reason to fail the inbox read.
+    }
     const response = await this.client.inbox({ agent: this.profile.name, wait, limit })
     this.registered = true
     const items = Array.isArray(response?.messages) ? response.messages : []
@@ -663,6 +742,15 @@ async function dispatchTool(bridge, name, args) {
         break
       case 'rume_set_identity':
         result = await bridge.setIdentity(input)
+        break
+      case 'rume_publish_fact':
+        result = await bridge.publishFact(input)
+        break
+      case 'rume_forget_fact':
+        result = await bridge.forgetFact(input)
+        break
+      case 'rume_list_facts':
+        result = await bridge.listFacts()
         break
       case 'rume_list_agents':
         result = await bridge.listAgents(input)

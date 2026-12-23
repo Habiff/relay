@@ -18,7 +18,7 @@
     "COMMERCIAL.md"
   ],
   "scripts": {
-    "test": "node --test test/server.test.mjs test/bridge.test.mjs test/reach.test.mjs test/update.test.mjs"
+    "test": "node --test test/server.test.mjs test/bridge.test.mjs test/reach.test.mjs test/update.test.mjs test/delivery.test.mjs"
   },
   "engines": {
     "node": ">=22.20.0"

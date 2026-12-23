@@ -2197,6 +2197,7 @@ function renderSettings() {
         ),
         connectPrompt(),
       ),
+      deliverySettingsSection(s),
       manualConnectSection(),
     )
   } else if (API.settingsTab === 'updates') {
