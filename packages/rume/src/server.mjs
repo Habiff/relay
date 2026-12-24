@@ -300,15 +300,108 @@ export async function startRumeServer(options = {}) {
   const mcpSessions = new Map()
 
   const sseClients = new Set()
+  const maxSseClients = envInt(options.maxSseClients, 20, 1)
+  const maxSseBufferedBytes = envInt(options.maxSseBufferedBytes, 1024 * 1024, 1024)
+  const maxLongPolls = envInt(options.maxLongPolls, 50, 1)
+  const maxLongPollsPerAgent = envInt(options.maxLongPollsPerAgent, 10, 1)
+  let activeLongPolls = 0
+  const longPollsByAgent = new Map()
 
   function writeStateEvent(res, seq) {
     res.write(`event: state\ndata: ${JSON.stringify({ seq })}\n\n`)
+    return res.writableLength || 0
   }
 
   broadcast = () => {
     for (const client of [...sseClients]) {
       try {
-        writeStateEvent(client.res, store.seq)
+        if (writeStateEvent(client.res, store.seq) > maxSseBufferedBytes) {
+          cleanupSse(client)
+          try { client.res.end() } catch {}
+        }
+      } catch {
+        cleanupSse(client)
+      }
+    }
+  }
+
+  // Browser sessions are random, short-lived bearer handles. The actual owner
+  // token never goes into a cookie, so another loopback port cannot replay it.
+  const ownerSessions = new Map()
+  const ownerSessionTtlMs = Math.min(
+    24 * 60 * 60 * 1000,
+    envInt(options.ownerSessionTtlMs, 12 * 60 * 60 * 1000, 60 * 1000),
+  )
+  const maxOwnerSessions = envInt(options.maxOwnerSessions, 64, 1)
+  const ownerSessionSweep = setInterval(() => sweepOwnerSessions(), 5 * 60 * 1000)
+  ownerSessionSweep.unref?.()
+
+  function sweepOwnerSessions(now = Date.now()) {
+    for (const [id, session] of ownerSessions) {
+      if (session.expiresAt <= now) ownerSessions.delete(id)
+    }
+  }
+
+  function trimOwnerSessions() {
+    sweepOwnerSessions()
+    while (ownerSessions.size >= maxOwnerSessions) {
+      let oldestId = ''
+      let oldest = Infinity
+      for (const [id, session] of ownerSessions) {
+        if (session.expiresAt < oldest) {
+          oldest = session.expiresAt
+          oldestId = id
+        }
+      }
+      if (!oldestId) break
+      ownerSessions.delete(oldestId)
+    }
+  }
+
+  function createOwnerSession() {
+    trimOwnerSessions()
+    const id = randomUUID()
+    ownerSessions.set(id, { expiresAt: Date.now() + ownerSessionTtlMs })
+    return id
+  }
+
+  function validOwnerSession(id) {
+    if (!id) return false
+    const session = ownerSessions.get(id)
+    if (!session) return false
+    if (session.expiresAt <= Date.now()) {
+      ownerSessions.delete(id)
+      return false
+    }
+    // Sliding expiry keeps an actively used owner room signed in without
+    // minting a new session on every page load.
+    session.expiresAt = Date.now() + ownerSessionTtlMs
+    return true
+  }
+
+  const ownerCookie = (value) =>
+    `${OWNER_COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${Math.floor(ownerSessionTtlMs / 1000)}`
+  const clearedOwnerCookie = () =>
+    `${OWNER_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`
+
+  function requestOwnerSession(req) {
+    const existing = readCookie(req, OWNER_COOKIE)
+    if (existing && validOwnerSession(existing)) return { id: existing, fresh: false }
+    return { id: createOwnerSession(), fresh: true, rejected: !!existing }
+  }
+
+  function writeStateEvent(res, seq) {
+    res.write(`event: state\ndata: ${JSON.stringify({ seq })}\n\n`)
+    return res.writableLength || 0
+  }
+
+  broadcast = () => {
+    for (const client of [...sseClients]) {
+      try {
+        if (writeStateEvent(client.res, store.seq) > maxSseBufferedBytes) {
+          cleanupSse(client)
+          try { client.res.end() } catch {}
+        }
       } catch {
         cleanupSse(client)
       }
@@ -322,6 +415,10 @@ export async function startRumeServer(options = {}) {
   }
 
   function handleEvents(req, res) {
+    if (sseClients.size >= maxSseClients) {
+      sendError(res, 429, 'Too many owner-room event streams. Close another room tab and retry.', 'sse-limit')
+      return
+    }
     res.writeHead(200, {
       ...securityHeaders(),
       'Content-Type': 'text/event-stream; charset=utf-8',
@@ -383,8 +480,9 @@ export async function startRumeServer(options = {}) {
     }
     if (entry.csp) headers['Content-Security-Policy'] = CSP
     if ((path === '/' || path === '/index.html') && canAutoAuth(req)) {
+      const sessionId = createOwnerSession()
       headers['Set-Cookie'] =
-        `${OWNER_COOKIE}=${encodeURIComponent(ownerToken)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`
+        `${OWNER_COOKIE}=${encodeURIComponent(sessionId)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${Math.floor(ownerSessionTtlMs / 1000)}`
     }
     res.writeHead(200, headers)
     res.end(method === 'HEAD' ? undefined : body)
@@ -535,10 +633,10 @@ export async function startRumeServer(options = {}) {
     const sessionId = String(req.headers['mcp-session-id'] || '')
     if (method === 'DELETE') {
       const session = mcpSessions.get(sessionId)
-      if (session) {
-        session.bridge.close()
-        mcpSessions.delete(sessionId)
-      }
+      if (!session) return sendError(res, 404, 'MCP session not found.', 'session-not-found')
+      if (session.name !== name) return sendError(res, 403, 'This session belongs to another agent.', 'agent-key-mismatch')
+      session.bridge.close()
+      mcpSessions.delete(sessionId)
       res.writeHead(204, securityHeaders())
       return res.end()
     }
@@ -617,7 +715,7 @@ export async function startRumeServer(options = {}) {
     // --- API auth ---
     const token = readBearer(req)
     const cookieToken = token ? '' : readCookie(req, OWNER_COOKIE)
-    const viaCookie = !!cookieToken && tokenMatches(ownerToken, cookieToken)
+    const viaCookie = !!cookieToken && validOwnerSession(cookieToken)
     if (viaCookie && method !== 'GET' && method !== 'HEAD') {
       // CSRF guard for cookie auth: the real owner room sends a custom
       // header (which cross-site forms cannot), and Origin must be same-host.
@@ -857,6 +955,7 @@ export async function startRumeServer(options = {}) {
           delete next.backends[id]
         }
         saveWakeConfig(wakePath, next)
+        waker?.rescheduleSweep?.()
         waker?.sweep()
         return sendJson(res, 200, { delivery: { config: sanitizeWakeConfig(wakeConfigSnapshot()) } })
       }
@@ -892,6 +991,10 @@ export async function startRumeServer(options = {}) {
       case '/api/inbox': {
         if (method !== 'GET') return methodNotAllowed('GET')
         requireAgent()
+        if (activeLongPolls >= maxLongPolls) {
+          return sendError(res, 429, 'Too many waiting inbox requests. Retry shortly.', 'inbox-limit')
+        }
+        activeLongPolls += 1
         const controller = new AbortController()
         const onClose = () => {
           if (!res.writableEnded) controller.abort()
@@ -907,6 +1010,7 @@ export async function startRumeServer(options = {}) {
           if (res.destroyed || res.writableEnded) return
           sendJson(res, 200, result)
         } finally {
+          activeLongPolls = Math.max(0, activeLongPolls - 1)
           res.off('close', onClose)
         }
         return
@@ -922,10 +1026,9 @@ export async function startRumeServer(options = {}) {
         const body = await readJsonBody(req)
         let by = 'owner'
         if (role === 'agent') {
-          const from = asAgent(typeof body.from === 'string' ? body.from.trim().toLowerCase() : '') || ''
-          by = from && store.data.agents[from] ? from : 'agent'
+          by = body.from !== undefined ? asAgent(body.from) : ''
         }
-        return sendJson(res, 200, store.resolveThread(body.messageId, by))
+        return sendJson(res, 200, store.resolveThread(body.messageId, by || (role === 'agent' ? 'agent' : 'owner')))
       }
       case '/api/control': {
         if (method !== 'POST') return methodNotAllowed('POST')

@@ -83,13 +83,8 @@ no shell. `{prompt}` is replaced with a prompt that lists the queued messages.
 * Webhooks get `{"type":"rume.mention","agent":...,"messages":[...]}` signed with
   `X-Rume-Signature: sha256=<hmac>`; the receiver answers with `POST /api/messages`
   (`{"from":"n8n-intake","replyTo":"<id>","text":"..."}`).
-* `@team` includes offline agents that have a wake target.
-
-## 4. Owner messages with no mention
-
-They no longer go nowhere. Rume routes them to the agents already in the thread, then the default
-agent (`habiff-rume route --default codex-main`), then everyone online or wakeable. Start a message
-with `@owner` to keep it as a note to self.
+* `@team` includes offline agents that have a wake target, so it can queue deliveries for more than the currently online set.
+* A mention with no `@` routes owner messages to thread participants, then the configured default agent, then the online/wakeable room. An owner message with no mention is not history-only. Use `@owner` to keep a note to yourself. Routing creates deliveries only when the room is not paused; queued delivery and any subsequent model work can still consume provider tokens.
 
 ## 5. Remote and cloud agents
 

@@ -19,6 +19,7 @@ import { spawn } from 'node:child_process'
 import { createHmac } from 'node:crypto'
 import {
   appendFileSync,
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -37,7 +38,7 @@ import {
   splitUsage,
   wakeModeFor,
 } from './delivery.mjs'
-import { callBackend, parseTokenUsage } from './backends.mjs'
+import { callBackend, childProcessEnv, parseTokenUsage } from './backends.mjs'
 
 export const DEFAULT_GRACE_SECONDS = 20
 export const DEFAULT_WAKE_TIMEOUT_SECONDS = 900
@@ -79,7 +80,7 @@ export function loadWakeConfig(file) {
  */
 export function saveWakeConfig(file, next, { now = () => new Date() } = {}) {
   if (!file) throw new Error('A wake.json path is required.')
-  mkdirSync(dirname(file), { recursive: true })
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   let backup = ''
   if (existsSync(file)) {
     const stamp = now().toISOString().replace(/[:.]/g, '-')
@@ -87,10 +88,13 @@ export function saveWakeConfig(file, next, { now = () => new Date() } = {}) {
     let n = 0
     while (existsSync(backup)) backup = `${file}.bak-${stamp}-${++n}`
     copyFileSync(file, backup)
+    try { chmodSync(backup, 0o600) } catch {}
   }
   const tmp = `${file}.${process.pid}.tmp`
-  writeFileSync(tmp, JSON.stringify(next, null, 2) + '\n')
+  writeFileSync(tmp, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 })
+  try { chmodSync(tmp, 0o600) } catch {}
   renameSync(tmp, file)
+  try { chmodSync(file, 0o600) } catch {}
   return backup
 }
 
@@ -108,7 +112,12 @@ export function removeWakeEntry(file, name) {
   }
   if (!raw?.agents || !Object.prototype.hasOwnProperty.call(raw.agents, name)) return false
   delete raw.agents[name]
-  writeFileSync(file, JSON.stringify(raw, null, 2) + '\n')
+  const tmp = `${file}.${process.pid}.remove.tmp`
+  try { chmodSync(file, 0o600) } catch {}
+  writeFileSync(tmp, JSON.stringify(raw, null, 2) + '\n', { mode: 0o600 })
+  try { chmodSync(tmp, 0o600) } catch {}
+  renameSync(tmp, file)
+  try { chmodSync(file, 0o600) } catch {}
   return true
 }
 
@@ -185,6 +194,14 @@ export function createWaker({
   const timers = new Map() // name -> timeout
   const attempts = new Map() // deliveryId -> model/full wakes
   const rumeTried = new Set() // deliveryId -> Rume already tried
+  for (const delivery of store?.data?.deliveries || []) {
+    if (delivery?.wakeAttempts > 0) attempts.set(delivery.id, delivery.wakeAttempts)
+    if (delivery?.lastWakeAttemptAt) {
+      const recent = history.get(delivery.recipient) || []
+      recent.push(Date.parse(delivery.lastWakeAttemptAt))
+      history.set(delivery.recipient, recent.filter(Number.isFinite))
+    }
+  }
   let closed = false
 
   const readConfig = () => {
@@ -256,8 +273,13 @@ export function createWaker({
   function onDeliveries(deliveries) {
     const { graceMs, batchMs } = settings()
     for (const d of deliveries) {
-      // Answers authored by Rume or a cheap model are for the live session;
-      // never let two agents answer each other automatically.
+      // Answer-origin deliveries are read-only content: live inbox or the
+      // recipient's full-agent target only. Never feed them back into Rume or
+      // a cheap model as a fresh question.
+      if (d.origin === 'answer') {
+        if (modeFor(d.recipient) === 'full-agent') schedule(d.recipient, graceMs)
+        continue
+      }
       if (d.mode === 'rume' || d.mode === 'cheap-model') continue
       const mode = modeFor(d.recipient)
       if (mode === 'off' || mode === 'live') continue
@@ -279,8 +301,9 @@ export function createWaker({
 
   /** Answer each queued delivery Rume can answer. Returns still-queued items. */
   function runRumeAnswers(name) {
-    const pending = store.queuedFor(name).filter((d) => d.mode !== 'rume' && d.mode !== 'cheap-model')
+    const pending = store.queuedFor(name).filter((d) => (d.mode !== 'rume' && d.mode !== 'cheap-model') || d.origin === 'answer')
     for (const delivery of pending) {
+      if (delivery.origin === 'answer') continue
       if (rumeTried.has(delivery.id)) continue
       rumeTried.add(delivery.id)
       const message = store.data.messages.find((m) => m.id === delivery.messageId)
@@ -306,25 +329,29 @@ export function createWaker({
     const queued = queuedFor(name)
     if (!queued.length) return
 
-    // Rume is always the first rung, including for cheap/full modes. Skip
-    // replies already authored by Rume/a cheap model so agents cannot loop.
-    const pending = queued.filter((d) => d.mode !== 'rume' && d.mode !== 'cheap-model')
-    if (!pending.length) return
+    // Rume answers only fresh questions. Answer-origin deliveries are last-mile
+    // content and are handled below only by live/full-agent paths.
+    const pending = queued.filter((d) => d.origin !== 'answer' && d.mode !== 'rume' && d.mode !== 'cheap-model')
+    if (!pending.length && !queued.some((d) => d.origin === 'answer')) return
     const remaining = runRumeAnswers(name).filter(
-      (d) => d.mode !== 'rume' && d.mode !== 'cheap-model',
+      (d) => (d.origin !== 'answer' && d.mode !== 'rume' && d.mode !== 'cheap-model') || d.origin === 'answer',
     )
     if (!remaining.length) return
 
     const target = targetFor(name)
-    const useBackend = canUseBackend(name, mode)
+    // Answer-origin deliveries bypass the cheap/Rume rungs even when the
+    // recipient also has a backend configured.
+    const answerOnly = remaining.every((d) => d.origin === 'answer')
+    const useBackend = !answerOnly && canUseBackend(name, mode)
     if (!useBackend && !target) return
 
-    // One model/full wake per delivery, regardless of how many sweeps run.
-    const wakeable = remaining.filter((d) => (attempts.get(d.id) || 0) < maxAttempts)
+    // One model/full wake per delivery, persisted on the delivery so a restart
+    // cannot repeat a wake that already consumed its attempt.
+    const wakeable = remaining.filter((d) => Math.max(attempts.get(d.id) || 0, d.wakeAttempts || 0) < maxAttempts)
     if (!wakeable.length) return
 
     // Let a burst of mentions accumulate before paying for one batched call.
-    if (mode === 'cheap-model' || (mode === 'full-agent' && useBackend)) {
+    if (!answerOnly && (mode === 'cheap-model' || (mode === 'full-agent' && useBackend))) {
       const oldest = wakeable.reduce((min, d) => Math.min(min, Date.parse(d.createdAt) || Date.now()), Date.now())
       const wait = batchMs - (Date.now() - oldest)
       if (wait > 0) {
@@ -341,7 +368,13 @@ export function createWaker({
     }
     recent.push(now)
     history.set(name, recent)
-    for (const d of wakeable) attempts.set(d.id, (attempts.get(d.id) || 0) + 1)
+    const attemptedAt = new Date(now).toISOString()
+    for (const d of wakeable) {
+      attempts.set(d.id, Math.max(attempts.get(d.id) || 0, d.wakeAttempts || 0) + 1)
+      d.wakeAttempts = attempts.get(d.id)
+      d.lastWakeAttemptAt = attemptedAt
+    }
+    store.touch()
 
     const byId = new Map(store.data.messages.map((m) => [m.id, m]))
     const messages = wakeable.map((d) => byId.get(d.messageId)).filter(Boolean)
@@ -470,7 +503,7 @@ export function createWaker({
       try {
         child = spawnImpl(command, args, {
           cwd: target.cwd && existsSync(target.cwd) ? target.cwd : undefined,
-          env: { ...env, ...(target.env || {}), RUME_AGENT: vars.name, RUME_MESSAGE_IDS: vars.messageIds },
+          env: childProcessEnv(env, { ...(target.env || {}), RUME_AGENT: vars.name, RUME_MESSAGE_IDS: vars.messageIds }, target.inheritEnv),
           stdio: ['ignore', 'pipe', 'pipe'],
           windowsHide: true,
           shell: false,
@@ -484,10 +517,11 @@ export function createWaker({
       let logFile = ''
       if (logDir) {
         try {
-          mkdirSync(logDir, { recursive: true })
+          mkdirSync(logDir, { recursive: true, mode: 0o700 })
           logFile = join(logDir, `${vars.name}.log`)
-          if (existsSync(logFile) && statSync(logFile).size > 2 * 1024 * 1024) writeFileSync(logFile, '')
-          appendFileSync(logFile, `\n=== wake ${new Date().toISOString()} ${command} (${vars.count} message(s))\n`)
+          if (existsSync(logFile) && statSync(logFile).size > 2 * 1024 * 1024) writeFileSync(logFile, '', { mode: 0o600 })
+          appendFileSync(logFile, `\n=== wake ${new Date().toISOString()} ${command} (${vars.count} message(s))\n`, { mode: 0o600 })
+          try { chmodSync(logFile, 0o600) } catch {}
         } catch {
           logFile = ''
         }
@@ -498,7 +532,7 @@ export function createWaker({
         all = (all + text).slice(-20000)
         if (logFile) {
           try {
-            appendFileSync(logFile, chunk)
+            appendFileSync(logFile, chunk, { mode: 0o600 })
           } catch {
             // Logging is best effort.
           }
@@ -524,9 +558,10 @@ export function createWaker({
       child.on('error', (error) => finish({ text: `command failed: ${error?.message || error}`, usage: null }))
       child.on('close', (code) => {
         const left = store.queuedFor(vars.name).length
-        const hint = left ? ` (last output: ${tail.replace(/\s+/g, ' ').trim().slice(-140)})` : ''
         finish({
-          text: `command exited ${code}${left ? `; ${left} still queued${hint}` : '; inbox taken'}`,
+          // Raw output stays in the owner-only log; outcomes are safe to show
+          // in owner UI and are never exposed to other agents.
+          text: `command exited ${code}${left ? `; ${left} still queued` : '; inbox taken'}`,
           usage: parseTokenUsage(all),
         })
       })
@@ -567,9 +602,16 @@ export function createWaker({
 
   // A slow sweep catches work the event path missed: wake.json added or fixed
   // after the message arrived, a server restart, or a wake that hit its limit.
-  const sweepMs = Math.max(1000, Number(readConfig().sweepSeconds || 30) * 1000)
-  const sweeper = setInterval(() => sweep(), sweepMs)
-  sweeper.unref?.()
+  let sweeper = null
+  function sweepDelayMs() {
+    return Math.max(1000, Number(readConfig().sweepSeconds || 30) * 1000)
+  }
+  function scheduleSweep() {
+    clearInterval(sweeper)
+    sweeper = setInterval(() => sweep(), sweepDelayMs())
+    sweeper.unref?.()
+  }
+  scheduleSweep()
 
   function sweep() {
     const { graceMs } = settings()
@@ -580,8 +622,10 @@ export function createWaker({
       if (mode === 'off' || mode === 'live') continue
       if (!store.data.agents[name]) continue
       const queued = store.queuedFor(name).filter((d) => {
+        // Answer-origin deliveries are only wakeable for a full-agent target.
+        if (d.origin === 'answer' && mode !== 'full-agent') return false
         if (d.mode === 'rume' || d.mode === 'cheap-model') return false
-        if ((attempts.get(d.id) || 0) >= settings().maxAttempts) return false
+        if (Math.max(attempts.get(d.id) || 0, d.wakeAttempts || 0) >= settings().maxAttempts) return false
         if (mode === 'rume-answer' && rumeTried.has(d.id)) return false
         return true
       })
@@ -602,6 +646,8 @@ export function createWaker({
     check,
     /** Re-check every agent with queued work (server start, config change). */
     sweep,
+    /** Apply a changed sweepSeconds value without restarting the server. */
+    rescheduleSweep: scheduleSweep,
     /** Drop scheduled work for a resolved/cancelled thread. */
     cancelThread(threadId) {
       for (const delivery of store.data.deliveries) {

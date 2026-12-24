@@ -8,7 +8,7 @@ import { demo } from '../content'
 
 const hints = [
   { icon: MousePointer2, label: 'Send a message or mention an agent' },
-  { icon: Pause, label: 'Pause delivery and watch the receipts change' },
+  { icon: Pause, label: 'Pause delivery; new messages are saved but not delivered' },
   { icon: CheckCircle2, label: 'Open a thread and resolve it' },
 ]
 

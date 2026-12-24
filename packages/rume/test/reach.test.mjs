@@ -4,13 +4,13 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHmac } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { startRumeServer } from '../src/server.mjs'
-import { RumeClient } from '../src/client.mjs'
+import { RumeApiError, RumeClient } from '../src/client.mjs'
 import { runHook } from '../src/hooks.mjs'
 import { validateAgentName } from '../src/config.mjs'
 
@@ -293,6 +293,48 @@ test('client hooks hand queued messages to the agent: prompt context, stop conti
     const quiet = await runHook('stop', { client: down, name: 'claude-main', stdinText: '{}' })
     assert.deepEqual(JSON.parse(quiet.stdout), {})
     assert.equal(quiet.code, 0)
+  } finally {
+    await ctx.close()
+  }
+})
+
+test('hooks fail fast on an invalid key instead of waiting out the wake timeout', async () => {
+  const ctx = await start({ wake: false })
+  try {
+    await ctx.register('claude-main')
+    const badClient = new RumeClient({ url: ctx.url, agentKey: 'not-the-agent-key' })
+
+    const started = Date.now()
+    const waiting = await runHook('wait', {
+      client: badClient,
+      name: 'claude-main',
+      stdinText: '{"session_id":"invalid-key"}',
+      home: ctx.home,
+      timeoutSeconds: 3600,
+    })
+    const elapsed = Date.now() - started
+    assert.deepEqual(waiting, { stdout: '', stderr: '', code: 0 })
+    assert.ok(elapsed < 3000, `invalid key should fail fast, waited ${elapsed}ms`)
+    assert.equal(existsSync(join(ctx.home, 'waiters', 'claude-main-invalid-key.pid')), false)
+
+    // Both auth rejections are terminal for this hook invocation.
+    for (const status of [401, 403]) {
+      const fake = {
+        async inbox() {
+          throw new RumeApiError(`auth ${status}`, { status })
+        },
+      }
+      const failStarted = Date.now()
+      const result = await runHook('wait', {
+        client: fake,
+        name: 'claude-main',
+        stdinText: '{"session_id":"fake"}',
+        home: ctx.home,
+        timeoutSeconds: 3600,
+      })
+      assert.deepEqual(result, { stdout: '', stderr: '', code: 0 })
+      assert.ok(Date.now() - failStarted < 1000, `status ${status} should fail fast`)
+    }
   } finally {
     await ctx.close()
   }

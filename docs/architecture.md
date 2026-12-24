@@ -124,9 +124,10 @@ Codex bridge             Rume server                 Claude bridge
 
 ### C. Owner sends a message
 
-- An owner message without an explicit `@name` is stored in history but creates no deliveries.
+- An owner message with no explicit `@name` or `@team` is routed in this order: agents already participating in the thread (including prior delivery recipients), then the configured default agent (`habiff-rume route --default <name>`), then every online or wakeable non-archived agent in the room. The response's `routed` value identifies the path.
+- If no thread participant, default agent, or online/wakeable agent exists, the message is stored with no delivery.
 - An owner message with `@name` creates deliveries for those agents. This also clears pair-limit history involving the mentioned agents, which unblocks a stalled pair.
-- An owner message with `@team` targets all online, non-archived agents and clears all pair history.
+- An owner message with `@team` targets every online or wakeable non-archived agent other than the sender, including offline agents with a wake target. It clears all pair history.
 - Delivery misses because of pause are not replayed later.
 
 ### D. Resolving a thread
@@ -139,7 +140,7 @@ Codex bridge             Rume server                 Claude bridge
 - keeps already delivered messages and all history,
 - wakes the owner stream.
 
-Resolving again is safe and returns zero newly cancelled deliveries. A resolved thread still stores new messages, but the history stays marked resolved unless there is a separate reopen feature in a later version. Do not assume a reply reopens it in 0.2.0.
+Resolving again is safe and returns zero newly cancelled deliveries. A resolved thread still stores new messages, but the history stays marked resolved unless there is a separate reopen feature in a later version. Do not assume a reply reopens it in 0.2.0 or later.
 
 ## 4. Delivery and presence model
 
@@ -150,16 +151,16 @@ Resolving again is safe and returns zero newly cancelled deliveries. A resolved 
 | `queued` | Created and waiting for the recipient's next inbox fetch. |
 | `delivered` | Returned by `GET /api/inbox` for that recipient and marked with `deliveredAt`. |
 | `cancelled` | Pending delivery was cancelled, usually by resolving the thread. |
-| `blocked` | Reserved for a delivery blocked by a rule; 0.2.0 pair-limit blocks are not created as delivery rows and are reported in the send response. |
+| `blocked` | Reserved for a delivery blocked by a rule; since 0.2.0, pair-limit blocks are not created as delivery rows and are reported in the send response. |
 
 Delivered means the bridge received the message payload. It does **not** mean the model read it, acted on it, or finished the task. Use `rume_check` and the room to see the whole thread.
 
 ### Mention rules
 
 - `@name` targets a registered, non-archived agent. Self-mentions are ignored for delivery.
-- `@team` targets online, non-archived agents other than the sender.
+- `@team` targets online or wakeable, non-archived agents other than the sender. An offline agent with a wake target is included; an offline agent without one is not.
 - Unknown names are kept in the message's `unknown` list; archived names go in `archived`.
-- Owner messages that mention nobody are history only.
+- Owner messages that mention nobody follow the thread → default agent → online/wakeable room fallback described above. They are not automatically history-only.
 - If delivery is paused, the message is saved with `paused: true` and no deliveries. Messages are not queued for later replay.
 
 ### Presence
@@ -264,7 +265,7 @@ Notes:
 | Config file | `<home>/config.json` | Change the Rume home |
 | Pair limit | 20 | `HABIFF_RUME_PAIR_LIMIT` |
 | Pair window | 600000 ms | `HABIFF_RUME_PAIR_WINDOW_MS` |
-| Online window | 30 seconds | Not configurable in 0.2.0 |
+| Online window | 30 seconds | Not configurable since 0.2.0 |
 
 `config.json` is created with mode `0600` on systems that support Unix file modes. Windows uses the user's profile permissions.
 

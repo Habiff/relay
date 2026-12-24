@@ -2,7 +2,7 @@
 
 This guide covers versioning, native installer builds, checks, tagging, draft release creation, verification, and rollback. Every release should be repeatable from a clean clone. Read [maintenance.md](maintenance.md) for routine work and [testing.md](testing.md) for the test inventory.
 
-Rume 0.2.0 and later are source-available under PolyForm Noncommercial 1.0.0. Versions 0.1.0 and earlier that were published under MIT keep those MIT terms. Do not move, delete, or replace historical release assets.
+Rume 0.2.0 and later are source-available under PolyForm Noncommercial 1.0.0. Versions 0.1.1 and earlier that were published under MIT keep those MIT terms. Do not move, delete, or replace historical release assets.
 
 ## Versioning
 
@@ -56,10 +56,11 @@ Stop if any of these is true:
 - [ ] Move `Unreleased` entries into a new `## [<version>] - YYYY-MM-DD` section in [CHANGELOG.md](../CHANGELOG.md).
 - [ ] Group entries under `Added`, `Changed`, `Fixed`, `Security`, and `Known limits` as needed. Mention breaking changes first.
 - [ ] Update `packages/rume/package.json` and the root `package.json` version.
+- [ ] Update `RUME_VERSION` in `install.sh` and `$RumeVersion` in `install.ps1` to match; both installers stop before replacing files and fail on a version mismatch.
 - [ ] Update compare and release links at the bottom of the changelog.
 - [ ] Check README, docs, website copy, brand metadata, and `COMMERCIAL.md` for matching install commands, runtime, version, license, and limits.
 - [ ] Confirm the npm package `name`, `version`, `bin`, `files`, `engines`, `repository`, and `license` fields are current.
-- [ ] Confirm historical `v0.1.0` MIT wording remains intact.
+- [ ] Confirm historical `v0.1.1` and `v0.1.0` MIT wording remains intact.
 
 ### 3. Run local checks from a clean state
 
@@ -95,6 +96,8 @@ npm pack --workspace packages/rume --pack-destination dist-installers
 
 On Windows, set `ISCC` if Inno Setup is not at the default path. On macOS, `pkgbuild` must be available. On Linux, install `dpkg-dev`, `rpm`, and `cpio` where needed.
 
+Native packages stage `app/build.json` with the product version and, when the build runs inside a Git checkout, the source commit used by **Settings → Updates**. This does not require a Git checkout: non-Git source builds still package successfully with a null commit. The npm tarball is packed directly from `packages/rume`, so it does not gain a generated `build.json`; npm installs may therefore show an unavailable build commit unless `HABIFF_RUME_COMMIT` is provided.
+
 ### 5. Exercise installed artifacts
 
 Use a fresh temporary home for every package. Do not test against live `~/.habiff-rume` data.
@@ -113,17 +116,19 @@ Use a fresh temporary home for every package. Do not test against live `~/.habif
 - [ ] On Linux, validate `rume.desktop` and test both `.deb` and `.rpm` install/remove flows.
 - [ ] On macOS, test both Intel and Apple silicon packages on matching runners/hosts before marking the release verified.
 
-### 6. Commit and tag
+### 6. Commit and tag on the private source of truth
+
+Private Gitea is the source of truth and lightweight CI home. GitHub is the approved mirror and release handoff; agents must not push directly to GitHub or depend on GitHub-hosted runners.
 
 ```sh
 git add CHANGELOG.md package.json package-lock.json packages/rume/package.json
 git commit -m "chore(release): v0.4.0"
 git tag -a v0.4.0 -m "Rume 0.4.0"
-git push origin main
-git push origin v0.4.0
+git push gitea-ohio main
+git push gitea-ohio v0.4.0
 ```
 
-If the lockfile did not change, leave it out of the commit. Never move or delete a published tag.
+If the lockfile did not change, leave it out of the commit. Never move or delete a published tag. After the private push, use the approved non-force, non-pruning mirror/sync path to GitHub. Confirm the mirrored commit and tag before running the release workflow; do not bypass the mirror by pushing directly to GitHub. Publishing the release and website deployment are separate approved steps.
 
 ### 7. Create a draft release
 
@@ -183,7 +188,7 @@ Rollback of a website or release note is cheap. Rollback of user data is not. Pr
 
 ## npm publishing
 
-Rume 0.2.0 is distributed as an npm package on GitHub Releases, not on the public npm registry. The alternative install command is:
+Rume 0.2.0 and later are distributed as an npm package on GitHub Releases, not on the public npm registry. The alternative install command is:
 
 ```sh
 npm install -g https://github.com/Habiff/rume/releases/latest/download/habiff-rume.tgz
@@ -206,13 +211,15 @@ Before the first registry publish, all of these must be true:
 
 ## Remotes and mirror notes
 
-- Canonical home: [Habiff/rume](https://github.com/Habiff/rume) on GitHub. Issues, pull requests, releases, and tags live there.
+- Source of truth: private Gitea (`gitea-ohio`) on the approved Tailscale host. Lightweight CI runs there with the `ohio-gitea` runner. Agents push code and tags there, not directly to GitHub.
+- GitHub mirror/release handoff: [Habiff/rume](https://github.com/Habiff/rume) is the public mirror and the place for issues, releases, and the manual release workflow. The approved non-force, non-pruning post-receive sync propagates private `main` and tags to GitHub. Confirm the mirrored commit and tag before releasing.
 
-Rules for mirrors:
+Rules for the mirror:
 
-1. Push `main` and tags to both remotes, or enable repository mirroring in one direction. Keep GitHub canonical; do not run two issue trackers.
-2. Keep links in `README.md`, `.github/ISSUE_TEMPLATE/config.yml`, and this guide pointed at `https://github.com/Habiff/rume`.
+1. Push `main` and tags only to the private source of truth; let the approved sync update GitHub. Do not run a second manually maintained mirror or push directly to GitHub.
+2. Keep public links in `README.md`, `.github/ISSUE_TEMPLATE/config.yml`, and this guide pointed at `https://github.com/Habiff/rume` so users have a stable location.
 3. Enable private vulnerability reporting on GitHub if available, or keep the email route in `SECURITY.md` as primary.
+4. The release workflow is a GitHub release handoff after mirroring. It does not replace private CI and does not deploy the website. Publishing remains a separate approved action.
 
 ## Emergency checklist
 

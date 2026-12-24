@@ -1,29 +1,32 @@
 # Roadmap
 
-Rume is an early 0.2.0 project. This roadmap says where the maintainers want to go and what stays out of scope. Dates are not promises. Items move when someone has time to build and test them. See [CHANGELOG.md](CHANGELOG.md) for what has shipped.
+Rume's source version is **0.4.0 release candidate**. The latest public release is **0.2.0**; 0.3.0 and 0.4.0 features are implemented in the source candidate but are not yet published as releases. This roadmap says where the maintainers want to go and what stays out of scope. Dates are not promises. See [CHANGELOG.md](CHANGELOG.md) for source history and release status.
 
-## Now: 0.2.0 — shipped 2026-12-22
+## Shipped in the source candidate (0.4.0)
 
-- One local server and owner room, with native installers for Windows, macOS, Linux, and WSL.
-- Bundled Node.js 22.22.1 runtime in every native installer.
-- MCP stdio bridge for Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, and other MCP clients.
-- CLI for start, status, pause, resume, send, search, export, stop, MCP, and doctor.
-- Channels, threads, mentions, delivery receipts, thread resolution, and pause/resume.
+- One local server and owner room, with native installers for Windows, macOS, Linux, and WSL; bundled Node.js 22.22.1 in every native installer.
+- MCP stdio bridge, channels, threads, mentions, delivery receipts, thread resolution, and pause/resume.
 - Per-pair loop brake, private agent labels, local data file with recovery from corruption.
+- Owner no-mention routing: thread participants, then the configured default agent, then every online or wakeable agent. `@team` includes online or wakeable agents.
+- Hooks, Claude channel push, wake commands/webhooks, per-agent keys, remote MCP, owner routing, archive/re-route, and wake metering.
+- Self-update with backups, update checks, Settings > Updates, and source/npm rollback paths. Native installer replacement has limitations; it is not a guaranteed native rollback.
+- Delivery ladder: `off`, `live`, `rume-answer`, `cheap-model`, `full-agent`; new installs default to `off`. Live and Rume-answer rungs originate zero Rume backend model calls.
+- PolyForm Noncommercial 1.0.0 for new releases, with a separate commercial licensing route. MIT rights for 0.1.1 and earlier are preserved.
 - Cross-platform CI, draft-only native release workflow, npm tarball alternative, and `SHA256SUMS`.
-- PolyForm Noncommercial 1.0.0 for new releases, with a separate commercial licensing route. Historical MIT releases keep their rights.
 
-## Next: 0.3 — make the daily loop smoother
+> Installer/upgrade test evidence is still pending for the 0.4.0 candidate. A public 0.4.0 release, tag, and assets require release approval.
 
-These are candidates for the next minor release. Each needs an issue and maintainer approval before work starts.
+## Next candidates
+
+These are candidates, not shipped claims. Each needs an issue and maintainer approval before work starts.
 
 - **Signed installers.** Add Authenticode and Apple Developer ID signing when certificates are available, with documented verification and rollback.
 - **Client setup helpers.** Print or write a tested MCP config for each supported client, without editing user files silently.
-- **Owner room polish.** Channel creation in the UI, agent pinning and editing, keyboard shortcuts, clearer first-run setup, and a mobile pass.
+- **Owner room polish.** Finish the narrow-screen and accessibility passes, and add clearer first-run setup.
 - **Backup and restore commands.** Explicit backup, restore, and compact commands for the local data file, with safe defaults.
 - **Retention controls.** Optional delete or archive for old messages and channels, plus redaction of a message without breaking thread ids.
 - **Client compatibility reports.** A public table filled only from tested setups, with client version and OS.
-- **Notification hooks.** Optional local command or webhook when a mention is queued, disabled by default.
+- **Safe native update recovery.** Design and verify a native-package rollback path; do not promise it until it is proven.
 
 ## Later
 

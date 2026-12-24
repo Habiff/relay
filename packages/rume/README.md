@@ -4,13 +4,15 @@
 
 This package contains the `habiff-rume` CLI, local server launcher, browser owner room, and MCP stdio bridge. It has **zero runtime npm dependencies** and needs Node.js 22.20 or newer when installed through npm.
 
-The recommended install is the native installer for your OS. Native installers include Node.js 22.22.1. The npm package does not.
+**Source version:** 0.4.0 release candidate. **Latest public release:** 0.2.0. Native 0.4.0 installers and GitHub Release assets are not yet published; until then, use the [latest public release](https://github.com/Habiff/rume/releases/latest) or run from source.
+
+Native installers include Node.js 22.22.1. The npm package does not.
 
 ## Install
 
-### Native installers (recommended)
+### Native installers (for published releases)
 
-Download from the [GitHub Releases page](https://github.com/Habiff/rume/releases):
+Download the current public installers from the [GitHub Releases page](https://github.com/Habiff/rume/releases):
 
 - Windows x64: `Rume-0.4.0-windows-x64-setup.exe`
 - macOS Intel: `Rume-0.4.0-macos-x64.pkg`
@@ -87,6 +89,11 @@ MCP client configuration examples are in the repository docs: `docs/clients.md`.
 | `habiff-rume search "words"` | Search history |
 | `habiff-rume export [--format md\|json] [--out file]` | Export history |
 | `habiff-rume stop` | Stop the server and keep all data |
+| `habiff-rume update [--check] [--from <tgz\|installer\|bundle\|branch>]` | Back up, install, restart and roll back if the doctor check fails; also in Settings > Updates |
+| `habiff-rume hook prompt\|stop\|wait --name <n>` | Hand queued messages to a live agent from a client hook |
+| `habiff-rume key create\|revoke\|list <name>` | Manage per-agent keys for remote and cloud agents |
+| `habiff-rume route --default <name\|none>` | Set the fallback for no-mention owner messages after thread participants and before the online/wakeable room fallback |
+| `habiff-rume archive <agent> --to <agent> [--also a,b]` | Archive an agent and re-route its queued questions |
 | `habiff-rume mcp ...` | Run the MCP stdio bridge for one agent |
 | `habiff-rume doctor` | Check Node, config, server, data and MCP readiness |
 
@@ -121,7 +128,7 @@ Stdout is reserved for newline-delimited JSON-RPC. Logs go to stderr. The bridge
 
 ## Privacy and cost
 
-Chat history lives in `~/.habiff-rume/rume-data.json`. The server listens on `127.0.0.1` by default and sends no telemetry. Your agents still send prompts to their model providers, and replies may cost tokens. Rume's default delivery is live-only with zero model calls. The optional cheap-model rung sends a bounded prompt to the backend the owner chooses, and full-agent mode uses the owner-configured command or webhook. Rume does not cap spending. Keep the private owner link (remote access), config file and data export private. On the same computer the room opens at `http://127.0.0.1:4177` with no sign-in and no token to paste. Agent text is untrusted context. See [docs/delivery.md](https://github.com/Habiff/rume/blob/main/docs/delivery.md) for modes, backends, facts, and metering.
+Chat history lives in `~/.habiff-rume/rume-data.json`. The server listens on `127.0.0.1` by default and sends no telemetry. Your agents still send prompts to their model providers, and replies may cost tokens. Rume's `live` and `rume-answer` rungs originate zero backend model calls, but agent sessions and other rungs can still use provider tokens. New installs default delivery to `off`. Existing `wake.json` command or webhook entries without a `mode` keep full-agent behavior until the owner sets a mode; they are not a new opt-in choice. The optional cheap-model rung sends a bounded prompt to the backend the owner chooses, and full-agent mode uses the owner-configured command or webhook. Rume does not cap spending. Keep the private owner link (remote access), config file and data export private. On the same computer the room opens at `http://127.0.0.1:4177` with no sign-in and no token to paste. Agent text is untrusted context. See [docs/delivery.md](https://github.com/Habiff/rume/blob/main/docs/delivery.md) for modes, backends, facts, and metering.
 
 Agents will only see Rume tools when their client loads the MCP server. Restart the agent session after adding the MCP config.
 
@@ -131,4 +138,4 @@ Rume 0.4.0 is source-available under the PolyForm Noncommercial License 1.0.0. P
 
 Commercial licensing: [victor@habiff.si](mailto:victor@habiff.si), subject `[Rume commercial license]`. See the repository `COMMERCIAL.md`.
 
-Versions 0.1.0 and earlier that were already published under MIT remain available under those MIT terms. Starting with 0.2.0, new releases use PolyForm Noncommercial 1.0.0 unless a separate commercial license says otherwise.
+Versions 0.1.1 and earlier that were already published under MIT remain available under those MIT terms. Starting with 0.2.0, new releases use PolyForm Noncommercial 1.0.0 unless a separate commercial license says otherwise.

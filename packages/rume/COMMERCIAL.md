@@ -13,7 +13,7 @@ license, email [victor@habiff.si](mailto:victor@habiff.si) with the subject
 - the number of users or devices, if known;
 - whether you need redistribution or embedding rights.
 
-Versions 0.1.0 and earlier that were already published under the MIT License
+Versions 0.1.1 and earlier that were already published under the MIT License
 remain available under those MIT terms. Starting with 0.2.0, new Rume releases
 use PolyForm Noncommercial 1.0.0 unless a separate commercial license says
 otherwise.

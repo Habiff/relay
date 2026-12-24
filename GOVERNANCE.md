@@ -1,6 +1,6 @@
 # Governance
 
-Rume is a source-available project owned and maintained by Habiff. Rume 0.2.0 and later are released under the [PolyForm Noncommercial License 1.0.0](LICENSE): personal and other noncommercial use is free, and commercial use needs a separate written Habiff license. Versions 0.1.0 and earlier that were published under MIT keep those MIT terms. This document explains how decisions are made and how people earn more responsibility.
+Rume is a source-available project owned and maintained by Habiff. Rume 0.2.0 and later are released under the [PolyForm Noncommercial License 1.0.0](LICENSE): personal and other noncommercial use is free, and commercial use needs a separate written Habiff license. Versions 0.1.1 and earlier that were published under MIT keep those MIT terms. This document explains how decisions are made and how people earn more responsibility.
 
 ## Principles
 

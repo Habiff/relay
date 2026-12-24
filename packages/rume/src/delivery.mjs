@@ -9,6 +9,10 @@
 // A wake mode is the highest rung the owner allows for that agent. Every
 // decision and every model call is recorded so the owner can see calls and
 // tokens per agent, day, and message.
+//
+// Answer context and prompts use a public-style agent view: private agents'
+// project/task/client labels are omitted, while deliberately published facts
+// stay available to the answering ladder.
 import { randomUUID } from 'node:crypto'
 
 export const WAKE_MODES = ['off', 'live', 'rume-answer', 'cheap-model', 'full-agent']
@@ -18,6 +22,24 @@ export const CHEAP_BACKENDS = ['opencode', 'openai-compatible', 'ollama', 'lmstu
 // the system prompt and a 400-token answer inside a 3,000-token budget.
 export const MAX_CHEAP_PROMPT_CHARS = 8000
 export const MAX_CHEAP_OUTPUT_TOKENS = 400
+
+/**
+ * Public-style agent view for answer/prompt context. A private agent's
+ * project/task/client are omitted for other agents; published facts are not
+ * affected because the agent explicitly published them.
+ */
+export function agentContextView(agent = {}, { agentView = true } = {}) {
+  const source = agent && typeof agent === 'object' ? agent : {}
+  const hide = !!agentView && !!source.private
+  return {
+    name: typeof source.name === 'string' ? source.name : '',
+    title: typeof source.title === 'string' && source.title ? source.title : source.name || '',
+    project: hide ? '' : typeof source.project === 'string' ? source.project : '',
+    task: hide ? '' : typeof source.task === 'string' ? source.task : '',
+    client: hide ? '' : typeof source.client === 'string' ? source.client : '',
+    private: !!source.private,
+  }
+}
 
 export function normalizeWakeMode(value, fallback = DEFAULT_WAKE_MODE) {
   const mode = String(value || '').trim().toLowerCase()
@@ -212,7 +234,8 @@ export function answerFromRume(question, { agent = {}, messages = [], facts = []
       }
     }
   }
-  const card = [agent.project && `Project: ${agent.project}`, agent.task && `Task: ${agent.task}`, agent.client && `Client: ${agent.client}`].filter(Boolean).join(' · ')
+  const cardAgent = agentContextView(agent)
+  const card = [cardAgent.project && `Project: ${cardAgent.project}`, cardAgent.task && `Task: ${cardAgent.task}`, cardAgent.client && `Client: ${cardAgent.client}`].filter(Boolean).join(' · ')
   if (card) add(card, 'agent card', { kind: 'card' })
   if (!candidates.length) return null
   candidates.sort((a, b) => b.score - a.score)
@@ -373,10 +396,25 @@ export function sanitizeWakeConfig(config) {
   }
 }
 
-/** Build a small, deterministic prompt for the cheap-model rung. */
-export function cheapPrompt(name, messages, { agent = {}, facts = [], maxChars = MAX_CHEAP_PROMPT_CHARS } = {}) {
+function cheapCharLimit(value) {
+  const number = Number(value)
+  return Number.isFinite(number) ? Math.max(0, Math.floor(number)) : MAX_CHEAP_PROMPT_CHARS
+}
+
+function messageText(message) {
+  return String(message?.text || '').trim()
+}
+
+/**
+ * Shared prompt pieces. Prefixes contain the message id and author, so callers
+ * must truncate question text only — never the rendered prompt tail, where an
+ * id could be cut in half.
+ */
+function cheapPromptParts(name, messages, { agent = {}, facts = [] } = {}) {
+  const list = Array.isArray(messages) ? messages : []
   const context = []
-  const card = [agent.project && `Project: ${agent.project}`, agent.task && `Task: ${agent.task}`, agent.client && `Client: ${agent.client}`].filter(Boolean).join(' · ')
+  const cardAgent = agentContextView(agent)
+  const card = [cardAgent.project && `Project: ${cardAgent.project}`, cardAgent.task && `Task: ${cardAgent.task}`, cardAgent.client && `Client: ${cardAgent.client}`].filter(Boolean).join(' · ')
   if (card) context.push(card)
   for (const fact of Array.isArray(facts) ? facts.slice(0, 20) : []) {
     if (!fact) continue
@@ -389,23 +427,130 @@ export function cheapPrompt(name, messages, { agent = {}, facts = [], maxChars =
     `Return exactly one line per question, in this form: message_id: answer. ` +
     `Keep each answer under 80 words. If the context is insufficient, say exactly what is missing. ` +
     `Do not invent facts, run tools, or ask to do work.\n`
-  const head = `${instructions}\nContext:\n`
-  const questionHeader = '\nQuestions:\n'
-  const prefixes = messages.map((m) => `- message_id ${m.id} from @${m.author}: `)
-  const fixed = head.length + questionHeader.length + prefixes.reduce((n, p) => n + p.length, 0) + Math.max(0, messages.length - 1)
-  let body = context.join('\n')
-  let available = maxChars - fixed - body.length - 1
-  const minPerQuestion = Math.min(80, Math.max(0, Math.floor((maxChars - fixed - body.length) / Math.max(1, messages.length))))
-  if (available < minPerQuestion * messages.length) {
-    const bodyBudget = Math.max(0, maxChars - fixed - minPerQuestion * messages.length - 1)
-    body = body.slice(0, bodyBudget).trimEnd()
-    available = maxChars - fixed - body.length - 1
+  return {
+    head: `${instructions}\nContext:\n`,
+    body: context.join('\n'),
+    questionHeader: '\nQuestions:\n',
+    prefixes: list.map((m) => `- message_id ${m?.id} from @${m?.author}: `),
   }
-  const perQuestion = Math.max(0, Math.floor(available / Math.max(1, messages.length)))
-  const questions = messages.map((m, index) => prefixes[index] + String(m.text || '').trim().slice(0, perQuestion))
-  let prompt = head + body + questionHeader + questions.join('\n') + '\n'
-  if (prompt.length > maxChars) prompt = prompt.slice(0, maxChars)
-  return prompt
+}
+
+function renderCheapPrompt(parts, texts) {
+  const questions = parts.prefixes.map((prefix, index) => prefix + texts[index])
+  return parts.head + parts.body + parts.questionHeader + questions.join('\n') + '\n'
+}
+
+function cheapPromptLength(name, messages, options) {
+  const parts = cheapPromptParts(name, messages, options)
+  return renderCheapPrompt(parts, messages.map(messageText)).length
+}
+
+/**
+ * Divide question text without ever cutting a message id. Nonempty questions
+ * get one visible character first, then a useful minimum, then a fair share of
+ * whatever remains.
+ */
+function allocateQuestionChars(texts, available) {
+  const allocations = texts.map(() => 0)
+  let remaining = Math.max(0, Math.floor(Number(available) || 0))
+  const nonEmpty = []
+  for (let index = 0; index < texts.length; index++) if (texts[index].length) nonEmpty.push(index)
+  if (!nonEmpty.length || remaining <= 0) return allocations
+  for (const index of nonEmpty) {
+    if (remaining <= 0) break
+    allocations[index] = 1
+    remaining -= 1
+  }
+  if (remaining <= 0) return allocations
+  const minimums = texts.map((text) => Math.min(80, text.length))
+  for (const index of nonEmpty) {
+    if (remaining <= 0) break
+    const give = Math.min(minimums[index] - allocations[index], remaining)
+    if (give <= 0) continue
+    allocations[index] += give
+    remaining -= give
+  }
+  while (remaining > 0) {
+    const pending = []
+    for (let index = 0; index < texts.length; index++) {
+      if (allocations[index] < texts[index].length) pending.push(index)
+    }
+    if (!pending.length) break
+    const share = Math.max(1, Math.floor(remaining / pending.length))
+    let used = 0
+    for (const index of pending) {
+      if (used >= remaining) break
+      const give = Math.min(texts[index].length - allocations[index], share, remaining - used)
+      allocations[index] += give
+      used += give
+    }
+    if (used <= 0) break
+    remaining -= used
+  }
+  return allocations
+}
+
+function buildCheapPrompt(name, messages, { agent = {}, facts = [], maxChars = MAX_CHEAP_PROMPT_CHARS } = {}) {
+  const list = Array.isArray(messages) ? messages : []
+  const limit = cheapCharLimit(maxChars)
+  const parts = cheapPromptParts(name, list, { agent, facts })
+  const texts = list.map(messageText)
+  const fixed =
+    parts.head.length +
+    parts.questionHeader.length +
+    parts.prefixes.reduce((total, prefix) => total + prefix.length, 0) +
+    Math.max(0, list.length - 1) +
+    1 // final newline
+  const textTotal = texts.reduce((total, text) => total + text.length, 0)
+  const roomForText = Math.max(0, limit - fixed)
+  if (textTotal <= roomForText) {
+    // All question text fits. Only context has to give way.
+    const bodyBudget = Math.max(0, roomForText - textTotal)
+    if (parts.body.length > bodyBudget) parts.body = parts.body.slice(0, bodyBudget).trimEnd()
+    return renderCheapPrompt(parts, texts)
+  }
+  // The questions alone exceed the budget (one huge message, or a caller that
+  // did not split). Keep context, reserve a visible slice per question, then
+  // truncate text only. Slicing the rendered prompt would cut ids.
+  const minTotal = texts.reduce((total, text) => total + Math.min(80, text.length), 0)
+  const bodyBudget = Math.max(0, limit - fixed - minTotal)
+  if (parts.body.length > bodyBudget) parts.body = parts.body.slice(0, bodyBudget).trimEnd()
+  const available = Math.max(0, limit - fixed - parts.body.length)
+  const allocations = allocateQuestionChars(texts, available)
+  return renderCheapPrompt(parts, texts.map((text, index) => text.slice(0, allocations[index])))
+}
+
+/**
+ * Split messages into batches whose cheapPrompt output fits maxChars with the
+ * full question text. A message that is too large on its own gets its own
+ * batch; buildCheapPrompt then truncates only that message's text.
+ */
+export function splitMessageBatches(messages, { agent = {}, facts = [], maxChars = MAX_CHEAP_PROMPT_CHARS } = {}) {
+  const list = (Array.isArray(messages) ? messages : []).filter((message) => message && typeof message === 'object')
+  const limit = cheapCharLimit(maxChars)
+  const name = typeof agent?.name === 'string' ? agent.name : ''
+  const options = { agent, facts, maxChars: limit }
+  const batches = []
+  let current = []
+  for (const message of list) {
+    if (!current.length) {
+      current = [message]
+      continue
+    }
+    const candidate = current.concat([message])
+    if (cheapPromptLength(name, candidate, options) <= limit) current = candidate
+    else {
+      batches.push(current)
+      current = [message]
+    }
+  }
+  if (current.length) batches.push(current)
+  return batches
+}
+
+/** Build a small, deterministic prompt for the cheap-model rung. */
+export function cheapPrompt(name, messages, { agent = {}, facts = [], maxChars = MAX_CHEAP_PROMPT_CHARS } = {}) {
+  return buildCheapPrompt(name, messages, { agent, facts, maxChars })
 }
 
 export function newDeliveryId() {

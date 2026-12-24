@@ -690,7 +690,7 @@ function renderComposerHints() {
       replyHint.textContent = 'Delivery paused — replies are saved without notifying agents.'
     } else {
       // renderThreadPane sets thread-specific text; this is a safe default.
-      if (!API.selectedThreadId) replyHint.textContent = 'Replies without @mention stay in history.'
+      if (!API.selectedThreadId) replyHint.textContent = 'No mention routes to thread agents, then the default agent, then the online/wakeable room.'
     }
     replyHint.title = replyHint.textContent
   }
@@ -913,7 +913,7 @@ function renderMessage(message, { context = 'chat', isRoot = false } = {}) {
     }
   }
   if (message.authorRole === 'owner' && !(message.mentions || []).length && !deliveries.length) {
-    receipts.append(el('span', { class: 'receipt muted' }, 'No @mention — saved to history'))
+    receipts.append(el('span', { class: 'receipt muted' }, 'No @mention — no route; add @name or use @owner for a note'))
   }
   if (receipts.childElementCount) foot.append(receipts)
   for (const name of message.unknown || []) {
@@ -1067,7 +1067,7 @@ function renderChatEmpty(channel) {
         'p',
         {},
         online.length
-          ? 'Type a message below, or mention an online agent with @name. Only mentioned agents are notified; messages without a mention stay in history.'
+          ? 'Type a message below, or mention an online or wakeable agent with @name. No mention routes to thread agents, then the default agent, then the online/wakeable room.'
           : `Registered agents: ${mentionable.map((a) => `@${a.name}`).join(', ')}. Open a new session in that agent's app so its bridge comes online. You can still mention it — the message waits in the queue.`,
       ),
     ),
@@ -1127,7 +1127,7 @@ function renderChat() {
             el('strong', {}, hasAgents ? 'No agent is online right now. ' : 'No agent is connected yet. '),
             hasAgents
               ? `Start a new session in ${activeAgents.slice(0, 2).map((a) => `@${a.name}`).join(' or ')}. Mentions stay queued until then.`
-              : 'Add a coding agent so it can join this room. Messages without a mention stay in history.',
+              : 'Add a coding agent so it can join this room. No mention routes to thread agents, then the default agent, then the online/wakeable room.',
           ),
           el('button', { type: 'button', class: 'btn-small btn-small-primary', onclick: openConnectModal }, hasAgents ? 'Add an agent' : 'Connect an agent'),
           el(
@@ -1179,7 +1179,7 @@ function renderThreadPane(root) {
     ? 'Delivery paused — replies are saved without notifying agents.'
     : root.resolved
       ? 'Resolved. New replies stay in history.'
-      : 'Replies without @mention stay in history.'
+      : 'No mention routes to thread agents, then the default agent, then the online/wakeable room.'
   replyHint.title = replyHint.textContent
 
   const box = threadMessages
@@ -2106,7 +2106,7 @@ function syncSettingsState() {
   if (label) {
     label.textContent = paused
       ? 'Paused — new messages are saved but agents are not notified.'
-      : 'Active — mentioned agents are notified.'
+      : 'Active — mentions route to @name/@team; no mention routes to thread, default, then online/wakeable room.'
   }
   if (btn) {
     btn.textContent = paused ? 'Resume delivery' : 'Pause delivery'
@@ -2231,7 +2231,7 @@ function renderSettings() {
           'ol',
           { class: 'steps' },
           el('li', {}, el('strong', {}, 'Connect an agent'), el('span', {}, ' — open Add agent and connect Claude Code, Codex, Gemini CLI, or Cursor that Rume finds on this computer.')),
-          el('li', {}, el('strong', {}, 'Mention it'), el('span', {}, ' — type @name in the message box, or click a mention chip above it. Only mentioned agents are notified.')),
+          el('li', {}, el('strong', {}, 'Mention it'), el('span', {}, ' — type @name in the message box, or click a mention chip above it. @team reaches online or wakeable agents; no mention routes to thread agents, then the default agent, then the online/wakeable room.')),
           el('li', {}, el('strong', {}, 'Follow the thread'), el('span', {}, ' — replies, delivery receipts, and Resolve controls appear in the details panel.')),
           el('li', {}, el('strong', {}, 'Pause any time'), el('span', {}, ' — paused messages are saved in history but not delivered later.')),
         ),
@@ -2643,7 +2643,7 @@ function tourSteps() {
     },
     {
       title: 'Mention an agent to talk',
-      text: 'Write in the message box and mention an agent with @name, or click a mention chip. Only mentioned agents are notified. Messages without a mention stay in history.',
+      text: 'Write in the message box and mention an agent with @name, or click a mention chip. @team reaches online or wakeable agents. No mention routes to thread agents, then the default agent, then the online/wakeable room.',
       target: '#composer',
       before: () => {
         if (isMobile()) setMobileTab('main')

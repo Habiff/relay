@@ -126,6 +126,6 @@ Rume works with any MCP-capable agent that can launch a stdio MCP server. If you
 
 Code and documentation contributions are accepted under the [PolyForm Noncommercial License 1.0.0](LICENSE). The Habiff name, the Rume mark, and the Habiff family marks belong to Habiff and are not granted for confusing use by the code license. See [brand/BRAND.md](brand/BRAND.md).
 
-Commercial use of Rume requires a separate written license. See [COMMERCIAL.md](COMMERCIAL.md). Versions 0.1.0 and earlier that were published under MIT keep those MIT terms.
+Commercial use of Rume requires a separate written license. See [COMMERCIAL.md](COMMERCIAL.md). Versions 0.1.1 and earlier that were published under MIT keep those MIT terms.
 
 Questions about this guide? Open a docs issue or email [support@habiff.si](mailto:support@habiff.si).

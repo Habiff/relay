@@ -161,10 +161,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          version="$(node -p "require('./packages/rume/package.json').version")"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ./dist-installers/Rume-*-linux-x64.deb desktop-file-utils
           test "$(/usr/lib/habiff-rume/runtime/node --version)" = "v22.22.1"
-          test "$(/usr/bin/habiff-rume --version)" = "0.3.0"
+          test "$(/usr/bin/habiff-rume --version)" = "$version"
           test "$(stat -c %a /usr/lib/habiff-rume/app/LICENSE)" = "644"
           test "$(stat -c %a /usr/lib/habiff-rume/runtime/node)" = "755"
           test "$(stat -c %a /usr/bin/habiff-rume)" = "755"
@@ -179,12 +180,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          version="$(node -p "require('./packages/rume/package.json').version")"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends rpm
           sudo rpm -i --replacepkgs ./dist-installers/Rume-*-linux-x64.rpm
           test -x /usr/lib/habiff-rume/runtime/node
           test "$(/usr/lib/habiff-rume/runtime/node --version)" = "v22.22.1"
-          test "$(/usr/bin/habiff-rume --version)" = "0.3.0"
+          test "$(/usr/bin/habiff-rume --version)" = "$version"
           home="$(mktemp -d)"
           RUME_TEST_BIN=/usr/bin/habiff-rume RUME_TEST_HOME="$home" RUME_TEST_PORT=43892 RUME_TEST_LABEL=rpm node scripts/packaging/smoke-installed.mjs
           sudo rpm -e habiff-rume
@@ -259,12 +261,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          version="$(node -p "require('./packages/rume/package.json').version")"
           pkg="$(ls dist-installers/Rume-*-macos-${{ matrix.arch }}.pkg)"
           sudo installer -pkg "$pkg" -target /
           test -x /Applications/Rume.app/Contents/Resources/runtime/node
           test -x /usr/local/bin/habiff-rume
           test "$(/Applications/Rume.app/Contents/Resources/runtime/node --version)" = "v22.22.1"
-          test "$(/usr/local/bin/habiff-rume --version)" = "0.3.0"
+          test "$(/usr/local/bin/habiff-rume --version)" = "$version"
           home="$(mktemp -d)"
           RUME_TEST_BIN=/usr/local/bin/habiff-rume RUME_TEST_HOME="$home" RUME_TEST_PORT=43893 RUME_TEST_LABEL=macos-${{ matrix.arch }} node scripts/packaging/smoke-installed.mjs
 
@@ -286,6 +289,17 @@ jobs:
           mkdir -p dist-package
           npm pack ./packages/rume --pack-destination dist-package
           cp dist-package/habiff-rume-*.tgz dist-package/habiff-rume.tgz
+
+      - name: Install tarball in a clean prefix and exercise it
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./packages/rume/package.json').version")"
+          prefix="$(mktemp -d)"
+          home="$(mktemp -d)"
+          npm install -g --prefix "$prefix" ./dist-package/habiff-rume.tgz
+          test "$("$prefix/bin/habiff-rume" --version)" = "$version"
+          RUME_TEST_BIN="$prefix/bin/habiff-rume" RUME_TEST_HOME="$home" RUME_TEST_PORT=43895 RUME_TEST_LABEL=npm RUME_TEST_VERSION="$version" RUME_TEST_NPM=1 node scripts/packaging/smoke-installed.mjs
 
       - name: Upload npm tarball
         uses: actions/upload-artifact@v4

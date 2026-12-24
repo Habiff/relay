@@ -15,6 +15,8 @@ export const MAX_TOPIC = 160
 export const MAX_CLIENT = 40
 export const DEFAULT_PAIR_LIMIT = 20
 export const DEFAULT_PAIR_WINDOW_MS = 10 * 60 * 1000
+export const DEFAULT_AGENT_DELIVERY_LIMIT = 200
+export const DEFAULT_AGENT_DELIVERY_WINDOW_MS = 10 * 60 * 1000
 export const DEFAULT_ONLINE_WINDOW_MS = 30 * 1000
 export const GENERAL_TOPIC = 'Team-wide questions and handoffs'
 export const MAX_FACTS = 100
@@ -76,6 +78,7 @@ export function createEmptyData(nowIso) {
     messages: [],
     deliveries: [],
     pairLog: [],
+    agentDeliveryLog: [],
     meter: normalizeMeter(null, nowIso),
   }
 }
@@ -163,7 +166,54 @@ function normalizeDelivery(raw) {
     mode: typeof raw.mode === 'string' ? raw.mode : null,
     answeredBy: typeof raw.answeredBy === 'string' ? raw.answeredBy : null,
     cost: raw.cost && typeof raw.cost === 'object' ? raw.cost : null,
+    // Provenance and last-mile metadata survive a restart without changing the
+    // original author of an answer.
+    origin: typeof raw.origin === 'string' ? raw.origin : null,
+    originDeliveryId: typeof raw.originDeliveryId === 'string' ? raw.originDeliveryId : null,
+    answeredAt: typeof raw.answeredAt === 'string' ? raw.answeredAt : null,
+    readAt: typeof raw.readAt === 'string' ? raw.readAt : null,
+    lastMile: typeof raw.lastMile === 'string' ? raw.lastMile : null,
+    wakeAttempts: Number.isFinite(Number(raw.wakeAttempts)) ? Math.max(0, Math.trunc(Number(raw.wakeAttempts))) : 0,
+    lastWakeAttemptAt: typeof raw.lastWakeAttemptAt === 'string' ? raw.lastWakeAttemptAt : null,
   }
+}
+
+function isPlainObject(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const proto = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
+}
+
+// Known top-level collections. Optional fields may be missing and repaired, but
+// a present field with the wrong collection type means the file is not a Rume
+// workspace and must be preserved rather than normalized into an empty room.
+const DATA_COLLECTIONS = {
+  workspace: 'object',
+  settings: 'object',
+  agents: 'object',
+  channels: 'array',
+  messages: 'array',
+  deliveries: 'array',
+  pairLog: 'array',
+  agentDeliveryLog: 'array',
+  meter: 'object',
+}
+
+function invalidDataShape(raw) {
+  if (!isPlainObject(raw)) return true
+  if (raw.version !== undefined) {
+    if (!Number.isInteger(raw.version) || raw.version < 1 || raw.version > DATA_VERSION) return true
+  }
+  let known = 0
+  for (const [key, type] of Object.entries(DATA_COLLECTIONS)) {
+    if (raw[key] === undefined) continue
+    known += 1
+    if (type === 'array' ? !Array.isArray(raw[key]) : !isPlainObject(raw[key])) return true
+  }
+  // A non-empty object with no Rume fields (e.g. {"unexpected":true}) is not a
+  // repairable partial workspace. An actually empty object remains repairable.
+  if (known === 0 && Object.keys(raw).length > 0) return true
+  return false
 }
 
 function wrapValidation(fn, value) {
@@ -188,6 +238,8 @@ export class RumeStore {
     file,
     pairLimit = DEFAULT_PAIR_LIMIT,
     pairWindowMs = DEFAULT_PAIR_WINDOW_MS,
+    agentDeliveryLimit = DEFAULT_AGENT_DELIVERY_LIMIT,
+    agentDeliveryWindowMs = DEFAULT_AGENT_DELIVERY_WINDOW_MS,
     onlineWindowMs = DEFAULT_ONLINE_WINDOW_MS,
     now = () => Date.now(),
     onChange = () => {},
@@ -199,6 +251,8 @@ export class RumeStore {
     this.file = file
     this.pairLimit = clampInt(pairLimit, 1, 100000, DEFAULT_PAIR_LIMIT)
     this.pairWindowMs = clampInt(pairWindowMs, 1, 31 * 24 * 60 * 60 * 1000, DEFAULT_PAIR_WINDOW_MS)
+    this.agentDeliveryLimit = clampInt(agentDeliveryLimit, 1, 1000000, DEFAULT_AGENT_DELIVERY_LIMIT)
+    this.agentDeliveryWindowMs = clampInt(agentDeliveryWindowMs, 1, 31 * 24 * 60 * 60 * 1000, DEFAULT_AGENT_DELIVERY_WINDOW_MS)
     this.onlineWindowMs = clampInt(onlineWindowMs, 1, 24 * 60 * 60 * 1000, DEFAULT_ONLINE_WINDOW_MS)
     this.now = now
     this.onChange = onChange
@@ -229,9 +283,7 @@ export class RumeStore {
     let raw
     try {
       raw = JSON.parse(readFileSync(this.file, 'utf8'))
-      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-        throw new Error('Data file is not a JSON object.')
-      }
+      if (invalidDataShape(raw)) throw new Error('Data file has an invalid Rume shape.')
     } catch {
       this.backupCorrupt()
       const data = createEmptyData(nowIso)
@@ -276,6 +328,7 @@ export class RumeStore {
       messages: [],
       deliveries: [],
       pairLog: [],
+      agentDeliveryLog: [],
       meter: normalizeMeter(raw.meter, nowIso),
     }
     if (raw.agents && typeof raw.agents === 'object' && !Array.isArray(raw.agents)) {
@@ -315,6 +368,16 @@ export class RumeStore {
       for (const entry of raw.pairLog) {
         if (entry && typeof entry.pair === 'string' && Number.isFinite(entry.at)) {
           data.pairLog.push({ pair: entry.pair, at: entry.at })
+        }
+      }
+    }
+    if (Array.isArray(raw.agentDeliveryLog)) {
+      for (const entry of raw.agentDeliveryLog) {
+        if (entry && Number.isFinite(entry.at)) {
+          data.agentDeliveryLog.push({
+            at: entry.at,
+            agent: typeof entry.agent === 'string' ? entry.agent : '',
+          })
         }
       }
     }
@@ -367,7 +430,7 @@ export class RumeStore {
       project: hide ? 'Private project' : agent.project || '',
       task: hide ? 'Private task' : agent.task || '',
       private: !!agent.private,
-      client: agent.client || '',
+      client: hide ? '' : agent.client || '',
       online: this.isOnline(agent, at),
       archived: !!agent.archived,
       pinned: !!agent.pinned,
@@ -382,7 +445,7 @@ export class RumeStore {
       facts: agent.facts || [],
       live: this.isLive(agent),
       liveAt: agent.liveAt || null,
-      lastWake: agent.lastWake || null,
+      ...(agentView ? {} : { lastWake: agent.lastWake || null }),
       meter: this.usageFor(agent.name),
       role: 'agent',
     }
@@ -622,7 +685,13 @@ export class RumeStore {
     if (target.archived) throw new RumeError(`@${target.name} is archived. Restore it first.`, 400, 'agent-archived')
     const names = new Set([source.name, ...also.map((n) => String(n || '').trim().toLowerCase()).filter((n) => n && n !== target.name)])
     const nowIso = this.iso()
-    const alreadyQueued = new Set(this.queuedFor(target.name).map((d) => d.messageId))
+    // A target that already received this message (queued or delivered) must not
+    // receive a duplicate merely because another agent is rerouted.
+    const alreadyDelivered = new Set(
+      this.data.deliveries
+        .filter((d) => d.recipient === target.name && d.state !== 'cancelled')
+        .map((d) => d.messageId),
+    )
     const seen = new Set()
     const created = []
     let cancelled = 0
@@ -631,7 +700,7 @@ export class RumeStore {
       delivery.state = 'cancelled'
       delivery.reason = `rerouted:${target.name}`
       cancelled += 1
-      if (seen.has(delivery.messageId) || alreadyQueued.has(delivery.messageId)) continue
+      if (seen.has(delivery.messageId) || alreadyDelivered.has(delivery.messageId)) continue
       seen.add(delivery.messageId)
       created.push({
         id: randomUUID(),
@@ -643,6 +712,9 @@ export class RumeStore {
         createdAt: nowIso,
         deliveredAt: null,
         reason: `rerouted from @${delivery.recipient}`,
+        origin: 'reroute',
+        originDeliveryId: delivery.id,
+        wakeAttempts: 0,
       })
     }
     this.data.deliveries.push(...created)
@@ -680,6 +752,18 @@ export class RumeStore {
   // -------------------------------------------------------------------------
   // Messages, mentions, deliveries
   // -------------------------------------------------------------------------
+
+  /**
+   * Sliding window shared by every agent-authored delivery. Pair limits alone
+   * are bypassed by rotating agent names, so the workspace also caps the total
+   * agent-authored delivery rate. Owner messages are exempt.
+   */
+  agentDeliveryBudget(nowMs) {
+    this.data.agentDeliveryLog = this.data.agentDeliveryLog.filter(
+      (entry) => nowMs - entry.at < this.agentDeliveryWindowMs,
+    )
+    return { used: this.data.agentDeliveryLog.length }
+  }
 
   clearPairLogForOwner(mentions) {
     const names = mentions.filter((name) => name !== 'owner' && name !== 'team')
@@ -736,6 +820,7 @@ export class RumeStore {
     const nowMs = this.now()
     const nowIso = isoAt(nowMs)
     const paused = !!this.data.settings.paused
+    const agentBudget = authorRole === 'agent' ? this.agentDeliveryBudget(nowMs) : null
 
     // Owner replies can unblock a stuck pair; clear history before counting.
     if (authorRole === 'owner') this.clearPairLogForOwner(parseMentions(rawText))
@@ -854,6 +939,12 @@ export class RumeStore {
             blocked.push({ recipient, reason: 'pair-limit' })
             continue
           }
+          // Rotating agent names must not create an unbounded delivery stream.
+          if (agentBudget && agentBudget.used >= this.agentDeliveryLimit) {
+            message.loopBlocked = true
+            blocked.push({ recipient, reason: 'agent-rate-limit' })
+            continue
+          }
         }
         deliveries.push({
           id: randomUUID(),
@@ -865,7 +956,10 @@ export class RumeStore {
           createdAt: nowIso,
           deliveredAt: null,
           reason: null,
+          origin: 'agent',
+          wakeAttempts: 0,
         })
+        if (agentBudget) agentBudget.used += 1
       }
     }
     this.data.messages.push(message)
@@ -873,6 +967,7 @@ export class RumeStore {
     if (authorRole === 'agent' && !paused) {
       for (const delivery of deliveries) {
         this.data.pairLog.push({ pair: [authorName, delivery.recipient].sort().join('|'), at: nowMs })
+        this.data.agentDeliveryLog.push({ at: nowMs, agent: authorName })
       }
     }
     this.touch()
@@ -947,6 +1042,9 @@ export class RumeStore {
     const agent = this.requireAgent(name)
     const delivery = this.data.deliveries.find((d) => d.id === deliveryId && d.recipient === name && d.state === 'queued')
     if (!delivery) return null
+    // Answer-origin deliveries are read-only last-mile content. Rume and cheap
+    // models must never answer them, or two agents can ping-pong forever.
+    if (delivery.origin === 'answer') return null
     const text = typeof answer?.text === 'string' ? answer.text.trim() : ''
     if (!text) return null
     const root = this.data.messages.find((m) => m.id === delivery.threadId)
@@ -960,6 +1058,7 @@ export class RumeStore {
     const mode = answer?.mode === 'cheap-model' ? 'cheap-model' : 'rume'
     delivery.state = 'delivered'
     delivery.deliveredAt = nowIso
+    delivery.answeredAt = nowIso
     delivery.mode = mode
     delivery.answeredBy = mode === 'rume' ? 'rume' : (answer?.backend || 'cheap model')
     delivery.cost = {
@@ -997,8 +1096,9 @@ export class RumeStore {
       },
     }
     this.data.messages.push(message)
+    let returnDelivery = null
     if (delivery.from !== 'owner' && delivery.from !== name) {
-      this.data.deliveries.push({
+      returnDelivery = {
         id: randomUUID(),
         messageId: message.id,
         threadId: message.threadId,
@@ -1009,7 +1109,14 @@ export class RumeStore {
         deliveredAt: null,
         reason: null,
         mode,
-      })
+        answeredBy: delivery.answeredBy,
+        cost: delivery.cost,
+        origin: 'answer',
+        originDeliveryId: delivery.id,
+        answeredAt: nowIso,
+        wakeAttempts: 0,
+      }
+      this.data.deliveries.push(returnDelivery)
       this.wakeInbox(delivery.from)
     }
     if (mode === 'rume') {
@@ -1023,6 +1130,13 @@ export class RumeStore {
       })
     }
     this.touch()
+    if (returnDelivery) {
+      try {
+        this.onDeliveries?.([returnDelivery])
+      } catch {
+        // A waker failure must not undo the stored answer.
+      }
+    }
     return message
   }
 
@@ -1102,9 +1216,14 @@ export class RumeStore {
       }
       delivery.state = 'delivered'
       delivery.deliveredAt = nowIso
-      delivery.mode = 'live'
-      delivery.answeredBy = 'live session'
-      delivery.cost = { calls: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0 }
+      delivery.readAt = nowIso
+      delivery.lastMile = 'live'
+      const authoredElsewhere = delivery.origin === 'answer' || delivery.mode === 'rume' || delivery.mode === 'cheap-model'
+      if (!authoredElsewhere) {
+        delivery.mode = 'live'
+        delivery.answeredBy = 'live session'
+        delivery.cost = { calls: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0 }
+      }
       const parent = message.replyTo ? byId.get(message.replyTo) : null
       const root = byId.get(message.threadId) || message
       messages.push({
@@ -1126,6 +1245,11 @@ export class RumeStore {
       // An inbox read proves a live session, not just a registered process.
       agent.liveAt = nowIso
       for (const item of messages) {
+        const delivery = this.data.deliveries.find((d) => d.id === item.deliveryId)
+        // Rume/cheap-authored answers keep their original meter entry. The
+        // last-mile read is recorded separately and must not count as a second
+        // zero-call answer.
+        if (delivery?.origin === 'answer' || delivery?.mode === 'rume' || delivery?.mode === 'cheap-model') continue
         this.data.meter = recordMeter(this.data.meter, {
           agent: name,
           messageId: item.id,

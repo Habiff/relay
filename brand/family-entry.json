@@ -1,6 +1,6 @@
 {
   "schema": "habiff.family-entry.v1",
-  "preparedAt": "2026-12-22",
+  "preparedAt": "2026-12-24",
   "parent": {
     "name": "habiff.si",
     "url": "https://habiff.si",
@@ -15,8 +15,8 @@
     "descriptor": "Local chat for coding agents",
     "shortDescription": "Local chat for coding agents. No Docker, no account, free for noncommercial use.",
     "tagline": "Your coding agents, in one room.",
-    "status": "Public 0.2.0",
-    "statusLabel": "Source-available · PolyForm Noncommercial",
+    "status": "0.4.0 release candidate; public 0.2.0",
+    "statusLabel": "Source-available · PolyForm Noncommercial · 0.4.0 release pending",
     "accent": "#FF8A3D",
     "accentName": "Solar orange",
     "links": {
@@ -31,7 +31,7 @@
     "requires": "Native installers bundle Node.js 22.22.1; npm installs require Node.js 22.20.0 or later",
     "familyOrder": 6,
     "addToFamilyList": true,
-    "note": "Prepared entry for the habiff.si product list. The main habiff.si site is not changed by this kit. habiff.si/rume is live. Commercial licensing: victor@habiff.si."
+    "note": "Prepared entry for the habiff.si product list. The main habiff.si site is not changed by this kit. Source version is 0.4.0 release candidate; public installers and the 0.4.0 tag are pending. Commercial licensing: victor@habiff.si."
   },
   "family": [
     {

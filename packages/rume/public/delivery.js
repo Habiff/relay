@@ -209,7 +209,7 @@ function deliverySettingsSection(s) {
     el(
       'p',
       {},
-      'New agents default to Off. Rume tries live delivery first, then a Rume answer from published facts, then one cheap-model call only if the owner allows it. Full-agent wakes are opt-in per agent. Live and Rume answers use zero model calls.',
+      'New agents default to Off. Rume tries live delivery first, then a Rume answer from published facts, then one cheap-model call only if the owner allows it. New full-agent choices are opt-in per agent. Live and Rume answers originate zero Rume backend model calls; agent sessions can still spend provider tokens. Legacy wake.json command or webhook entries without a mode keep full-agent behavior until the owner sets a mode.',
     ),
     el(
       'div',
@@ -221,7 +221,7 @@ function deliverySettingsSection(s) {
           'div',
           { class: 'settings-row-main' },
           el('span', { class: 'settings-label' }, 'Default for agents without a mode'),
-          el('span', { class: 'settings-value' }, 'Full-agent is never a default. Legacy wake.json command entries keep their old full-agent behavior.'),
+          el('span', { class: 'settings-value' }, 'Full-agent is never a default for new choices. Legacy wake.json command or webhook entries without a mode keep full-agent behavior until the owner sets a mode.'),
         ),
         el('div', { class: 'settings-actions' }, defaultModeSelect),
       ),
@@ -271,7 +271,7 @@ function deliverySettingsSection(s) {
           { class: 'settings-row-main' },
           el('span', { class: 'settings-label' }, 'Backends'),
           el('span', { class: 'settings-value' }, backendIds.length ? backendIds.map((id) => `${id} (${config.backends[id].kind || 'unknown'})`).join(' · ') : 'None configured'),
-          el('span', { class: 'client-state' }, 'Cheap model uses the default backend or the one selected per agent. OpenCode free model: opencode/deepseek-v4.1-flash-free.'),
+          el('span', { class: 'client-state' }, 'Cheap model uses the default backend or the one selected per agent. OpenCode free model: opencode/deepseek-v4.1-flash-free. The bedrock entry is an internal local LiteLLM route, not a generic supported built-in.'),
         ),
       ),
     ),

@@ -1,15 +1,17 @@
 // Zero-cost delivery ladder tests: live -> rume -> cheap-model -> full-agent.
 // Run: node --test packages/rume/test/delivery.test.mjs
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { EventEmitter } from 'node:events'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { startRumeServer } from '../src/server.mjs'
 import { RumeClient } from '../src/client.mjs'
-import { answerFromRume, cheapPrompt, normalizeWakeConfig, wakeModeFor } from '../src/delivery.mjs'
-import { extractOpenCodeText, openCodeIsolation, parseOpenAiUsage, parseTokenUsage } from '../src/backends.mjs'
-import { parseBatchedAnswers } from '../src/wake.mjs'
+import { agentContextView, answerFromRume, cheapPrompt, MAX_CHEAP_PROMPT_CHARS, normalizeWakeConfig, wakeModeFor } from '../src/delivery.mjs'
+import { childProcessEnv, extractOpenCodeText, openCodeIsolation, parseOpenAiUsage, parseTokenUsage, __test } from '../src/backends.mjs'
+import { parseBatchedAnswers, createWaker } from '../src/wake.mjs'
+import { RumeStore } from '../src/store.mjs'
 const OWNER = 'owner-delivery-token-0123456789abcdef'
 const AGENT_KEY = 'agent-delivery-key-0123456789abcdef'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -24,8 +26,21 @@ async function waitFor(check, timeoutMs = 8000, label = 'condition') {
   }
 }
 
+function fakeChild({ stdout = '', code = 0 } = {}) {
+  const child = new EventEmitter()
+  child.stdout = new EventEmitter()
+  child.stderr = new EventEmitter()
+  child.kill = () => {}
+  process.nextTick(() => {
+    if (stdout) child.stdout.emit('data', Buffer.from(stdout))
+    child.emit('close', code)
+  })
+  return child
+}
+
 async function start(options = {}) {
-  const home = mkdtempSync(join(tmpdir(), 'rume-delivery-'))
+  const home = options.home || mkdtempSync(join(tmpdir(), 'rume-delivery-'))
+  const ownsHome = !options.home
   const server = await startRumeServer({
     home,
     port: 0,
@@ -66,7 +81,7 @@ async function start(options = {}) {
     },
     async close() {
       await server.close()
-      rmSync(home, { recursive: true, force: true })
+      if (ownsHome) rmSync(home, { recursive: true, force: true })
     },
   }
   return ctx
@@ -469,4 +484,678 @@ test('batched answer parser accepts JSON and message_id lines', () => {
   const fromLines = parseBatchedAnswers('a-1: first answer\nb-2: second answer', messages)
   assert.equal(fromLines.get('a-1'), 'first answer')
   assert.equal(fromLines.get('b-2'), 'second answer')
+})
+
+test('child process environment drops owner tokens, keeps PATH and explicit env, and inherits only named variables', async () => {
+  const saved = {
+    HABIFF_RUME_OWNER_TOKEN: process.env.HABIFF_RUME_OWNER_TOKEN,
+    PATH: process.env.PATH,
+    RUME_TEST_NAMED: process.env.RUME_TEST_NAMED,
+    RUME_TEST_UNNAMED: process.env.RUME_TEST_UNNAMED,
+  }
+  process.env.HABIFF_RUME_OWNER_TOKEN = 'owner-secret-never-spawn'
+  process.env.RUME_TEST_NAMED = 'named-value'
+  process.env.RUME_TEST_UNNAMED = 'must-not-leak'
+  try {
+    const direct = childProcessEnv(process.env, { EXPLICIT_VALUE: 'explicit' }, ['RUME_TEST_NAMED'])
+    assert.equal(direct.HABIFF_RUME_OWNER_TOKEN, undefined)
+    assert.equal(direct.PATH, saved.PATH)
+    assert.equal(direct.EXPLICIT_VALUE, 'explicit')
+    assert.equal(direct.RUME_TEST_NAMED, 'named-value')
+    assert.equal(direct.RUME_TEST_UNNAMED, undefined)
+    const forbiddenExplicit = childProcessEnv(process.env, { HABIFF_RUME_OWNER_TOKEN: 'still-no' })
+    assert.equal(forbiddenExplicit.HABIFF_RUME_OWNER_TOKEN, undefined)
+
+    let captured
+    const spawnImpl = (command, args, options) => {
+      captured = { command, args, options }
+      return fakeChild({ stdout: 'ok', code: 0 })
+    }
+    const backend = {
+      kind: 'command',
+      command: process.execPath,
+      args: ['-e', 'process.exit(0)'],
+      env: { RUME_EXPLICIT_BACKEND: 'kept' },
+      inheritEnv: ['RUME_TEST_NAMED'],
+    }
+    const result = await __test.runProcess(backend.command, backend.args, {
+      env: backend.env,
+      inheritEnv: backend.inheritEnv,
+      spawnImpl,
+    })
+    assert.equal(result.ok, true)
+    assert.ok(captured, 'injected spawn must be used')
+    assert.equal(captured.options.env.HABIFF_RUME_OWNER_TOKEN, undefined)
+    assert.equal(captured.options.env.PATH, saved.PATH)
+    assert.equal(captured.options.env.RUME_EXPLICIT_BACKEND, 'kept')
+    assert.equal(captured.options.env.RUME_TEST_NAMED, 'named-value')
+    assert.equal(captured.options.env.RUME_TEST_UNNAMED, undefined)
+    assert.equal(captured.options.shell, false)
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
+})
+
+test('private agent labels stay out of answer and cheap-model context while published facts remain available', () => {
+  const secretAgent = {
+    name: 'private-ops',
+    title: 'private-ops',
+    project: 'Confidential Project Falcon',
+    task: 'Rotate client credentials',
+    client: 'secret-client-acme',
+    private: true,
+    facts: [],
+  }
+  const cardAnswer = answerFromRume('which project and task is this agent on?', { agent: secretAgent })
+  assert.equal(cardAnswer, null, 'private card labels must not become an answer')
+  const publicCard = answerFromRume('what is Confidential Project Falcon?', {
+    agent: { ...secretAgent, private: false },
+  })
+  assert.ok(publicCard, 'sanity check: the same card is retrievable when not private')
+  assert.match(publicCard.text, /Confidential Project Falcon/)
+  assert.equal(
+    answerFromRume('what is Confidential Project Falcon?', { agent: secretAgent }),
+    null,
+    'the private label must not be retrievable from the card',
+  )
+
+  const facts = [{ q: 'which port does Rume use?', a: 'Rume uses port 4177 by default.' }]
+  const prompt = cheapPrompt('private-ops', [{ id: 'm1', author: 'owner', text: 'which port does Rume use?' }], {
+    agent: secretAgent,
+    facts,
+  })
+  assert.doesNotMatch(prompt, /Confidential Project Falcon|Rotate client credentials|secret-client-acme/)
+  assert.match(prompt, /4177/, 'deliberately published facts remain available')
+
+  const factAnswer = answerFromRume('@private-ops which port does Rume use?', { agent: secretAgent, facts })
+  assert.ok(factAnswer)
+  assert.match(factAnswer.text, /4177/)
+  assert.doesNotMatch(factAnswer.text, /Confidential Project Falcon|Rotate client credentials|secret-client-acme/)
+})
+
+test('wake attempts persist on the delivery so a restart cannot wake the same message twice', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'rume-wake-restart-'))
+  const runs = []
+  const spawnImpl = (command, args, options) => {
+    runs.push({ command, args, env: options.env })
+    return fakeChild({ stdout: 'wake attempted', code: 1 })
+  }
+  const wake = {
+    graceSeconds: 0.01,
+    sweepSeconds: 1,
+    maxAttemptsPerMessage: 1,
+    agents: { 'restart-agent': { mode: 'full-agent', command: 'fake-agent', args: ['{prompt}'] } },
+  }
+  let first = null
+  let second = null
+  try {
+    first = await start({ home, wake, spawnImpl })
+    await first.register('restart-agent')
+    first.offline('restart-agent')
+    const ask = await first.owner('POST', '/api/messages', { text: '@restart-agent please check this' })
+    const deliveryId = ask.json.deliveries[0].id
+    await waitFor(() => first.server.store.data.deliveries.find((d) => d.id === deliveryId)?.wakeAttempts === 1,
+      5000, 'persisted wake attempt')
+    assert.equal(runs.length, 1)
+    const attempted = first.server.store.data.deliveries.find((d) => d.id === deliveryId)
+    assert.equal(attempted.wakeAttempts, 1)
+    assert.equal(typeof attempted.lastWakeAttemptAt, 'string')
+    await first.server.close()
+    first = null
+
+    second = await start({ home, wake, spawnImpl })
+    second.server.waker.sweep()
+    await sleep(700)
+    const after = second.server.store.data.deliveries.find((d) => d.id === deliveryId)
+    assert.equal(after.wakeAttempts, 1, 'restart reads the stored attempt count')
+    assert.equal(runs.length, 1, 'the same delivery is not woken again after restart')
+  } finally {
+    if (first) await first.server.close()
+    if (second) await second.server.close()
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('offline A asks offline B: B answers with Rume and the return delivery is not a new question', async () => {
+  const ctx = await start({
+    wake: {
+      graceSeconds: 0.02,
+      sweepSeconds: 1,
+      agents: { 'agent-a': { mode: 'rume-answer' }, 'agent-b': { mode: 'rume-answer' } },
+    },
+    backendImpl: async () => {
+      throw new Error('Rume answers must not invoke a backend')
+    },
+  })
+  try {
+    await ctx.register('agent-a')
+    await ctx.register('agent-b')
+    ctx.offline('agent-a')
+    ctx.offline('agent-b')
+    const published = await ctx.agent('POST', '/api/agents/facts/add', {
+      name: 'agent-b',
+      fact: { q: 'which port does Rume use?', a: 'Rume uses port 4177 by default.' },
+    })
+    assert.equal(published.status, 200, published.text)
+    const ask = await ctx.agent('POST', '/api/messages', {
+      from: 'agent-a',
+      text: '@agent-b which port does Rume use?',
+    })
+    const answerMessage = await waitFor(() => ctx.server.store.data.messages.find(
+      (m) => m.author === 'agent-b' && m.authorRole === 'rume' && m.replyTo === ask.json.message.id,
+    ), 5000, 'B Rume answer')
+    const returned = ctx.server.store.data.deliveries.find(
+      (d) => d.messageId === answerMessage.id && d.recipient === 'agent-a',
+    )
+    assert.ok(returned)
+    assert.equal(returned.mode, 'rume')
+    assert.equal(returned.origin, 'answer')
+    assert.equal(returned.originDeliveryId, ask.json.deliveries[0].id)
+    assert.equal(returned.answeredBy, 'rume')
+    assert.equal(returned.state, 'queued')
+
+    const messageCount = ctx.server.store.data.messages.length
+    const meter = JSON.stringify(ctx.server.store.data.meter)
+    await sleep(1200)
+    await ctx.server.waker.check('agent-a')
+    assert.equal(ctx.server.store.data.messages.length, messageCount, 'A must not answer B\'s answer')
+    assert.equal(JSON.stringify(ctx.server.store.data.meter), meter, 'the return delivery does not re-meter')
+    assert.equal(ctx.server.store.data.deliveries.find((d) => d.id === returned.id).state, 'queued')
+
+    const inbox = await ctx.agent('GET', '/api/inbox?agent=agent-a')
+    assert.equal(inbox.json.count, 1)
+    assert.equal(inbox.json.messages[0].id, answerMessage.id)
+    const read = ctx.server.store.data.deliveries.find((d) => d.id === returned.id)
+    assert.equal(read.state, 'delivered')
+    assert.equal(read.mode, 'rume')
+    assert.equal(read.answeredBy, 'rume')
+    assert.equal(typeof read.readAt, 'string')
+    assert.equal(read.lastMile, 'live')
+    assert.equal(ctx.server.store.data.messages.length, messageCount)
+  } finally {
+    await ctx.close()
+  }
+})
+
+test('offline A in full-agent mode receives B\'s Rume answer through A\'s wake target exactly once', async () => {
+  const runs = []
+  const ctx = await start({
+    wake: {
+      graceSeconds: 0.02,
+      sweepSeconds: 1,
+      agents: {
+        'agent-a': { mode: 'full-agent', command: 'fake-a', args: ['{prompt}'] },
+        'agent-b': { mode: 'rume-answer' },
+      },
+    },
+    spawnImpl: (command, args, options) => {
+      runs.push({ command, args, env: options.env })
+      return fakeChild({ stdout: 'taken', code: 0 })
+    },
+    backendImpl: async () => {
+      throw new Error('Rume answers must not invoke a backend')
+    },
+  })
+  try {
+    await ctx.register('agent-a')
+    await ctx.register('agent-b')
+    ctx.offline('agent-a')
+    ctx.offline('agent-b')
+    await ctx.agent('POST', '/api/agents/facts/add', {
+      name: 'agent-b',
+      fact: { q: 'which port does Rume use?', a: 'Rume uses port 4177 by default.' },
+    })
+    const ask = await ctx.agent('POST', '/api/messages', {
+      from: 'agent-a',
+      text: '@agent-b which port does Rume use?',
+    })
+    const answerMessage = await waitFor(() => ctx.server.store.data.messages.find(
+      (m) => m.author === 'agent-b' && m.authorRole === 'rume' && m.replyTo === ask.json.message.id,
+    ), 5000, 'B answer')
+    const returned = await waitFor(() => ctx.server.store.data.deliveries.find(
+      (d) => d.messageId === answerMessage.id && d.recipient === 'agent-a',
+    ), 5000, 'return delivery to A')
+    assert.equal(returned.origin, 'answer')
+    assert.equal(returned.mode, 'rume')
+    assert.equal(returned.answeredBy, 'rume')
+
+    await waitFor(() => runs.length === 1, 5000, 'A full-agent wake')
+    assert.equal(runs[0].command, 'fake-a')
+    assert.equal(runs[0].env.RUME_AGENT, 'agent-a')
+    assert.equal(runs[0].env.RUME_MESSAGE_IDS, answerMessage.id)
+    assert.equal(ctx.server.store.data.deliveries.find((d) => d.id === returned.id).wakeAttempts, 1)
+
+    const messageCount = ctx.server.store.data.messages.length
+    const meter = JSON.stringify(ctx.server.store.data.meter)
+    await sleep(1200)
+    assert.equal(runs.length, 1, 'A does not get the same answer delivered twice')
+    assert.equal(ctx.server.store.data.messages.length, messageCount, 'no automatic answer loop')
+    assert.equal(JSON.stringify(ctx.server.store.data.meter), meter)
+  } finally {
+    await ctx.close()
+  }
+})
+
+test('reroute from another agent does not duplicate a message already delivered to the target', async () => {
+  const ctx = await start({ wake: false })
+  try {
+    await ctx.register('from-agent')
+    await ctx.register('target-agent')
+    const ask = await ctx.owner('POST', '/api/messages', { text: '@from-agent @target-agent same question?' })
+    const messageId = ask.json.message.id
+    const targetDelivery = ctx.server.store.data.deliveries.find(
+      (d) => d.messageId === messageId && d.recipient === 'target-agent',
+    )
+    assert.ok(targetDelivery)
+    const inbox = await ctx.agent('GET', '/api/inbox?agent=target-agent')
+    assert.equal(inbox.json.count, 1)
+    assert.equal(ctx.server.store.data.deliveries.find((d) => d.id === targetDelivery.id).state, 'delivered')
+
+    const result = await ctx.owner('POST', '/api/agents/reroute', {
+      from: 'from-agent',
+      to: 'target-agent',
+      archive: false,
+    })
+    assert.equal(result.status, 200, result.text)
+    assert.deepEqual(result.json.rerouted, [])
+    const forTarget = ctx.server.store.data.deliveries.filter(
+      (d) => d.messageId === messageId && d.recipient === 'target-agent',
+    )
+    assert.equal(forTarget.length, 1)
+    assert.equal(forTarget[0].id, targetDelivery.id)
+    assert.equal(forTarget[0].state, 'delivered')
+    const source = ctx.server.store.data.deliveries.find(
+      (d) => d.messageId === messageId && d.recipient === 'from-agent',
+    )
+    assert.equal(source.state, 'cancelled')
+    assert.equal(source.reason, 'rerouted:target-agent')
+    assert.equal((await ctx.agent('GET', '/api/inbox?agent=target-agent')).json.count, 0)
+  } finally {
+    await ctx.close()
+  }
+})
+
+function mcpHeaders(agent) {
+  return {
+    Authorization: `Bearer ${AGENT_KEY}`,
+    'Content-Type': 'application/json',
+    Accept: 'application/json, text/event-stream',
+    'X-Rume-Agent': agent,
+  }
+}
+
+async function initializeMcp(ctx, name) {
+  const res = await fetch(ctx.url + '/mcp', {
+    method: 'POST',
+    headers: mcpHeaders(name),
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'waker-test', version: '1' } },
+    }),
+  })
+  assert.equal(res.status, 200)
+  const sessionId = res.headers.get('mcp-session-id')
+  assert.ok(sessionId)
+  return sessionId
+}
+
+function deleteMcpSession(ctx, sessionId, name) {
+  return fetch(ctx.url + '/mcp', {
+    method: 'DELETE',
+    headers: { ...mcpHeaders(name), 'Mcp-Session-Id': sessionId },
+  })
+}
+
+test('MCP DELETE requires the same agent name and returns 204 for the owner session', async () => {
+  const ctx = await start({ wake: false })
+  try {
+    const sessionId = await initializeMcp(ctx, 'agent-a')
+    const unknown = await deleteMcpSession(ctx, '00000000-0000-4000-8000-000000000000', 'agent-a')
+    assert.equal(unknown.status, 404)
+    const other = await deleteMcpSession(ctx, sessionId, 'agent-b')
+    assert.equal(other.status, 403)
+
+    const stillAlive = await fetch(ctx.url + '/mcp', {
+      method: 'POST',
+      headers: { ...mcpHeaders('agent-a'), 'Mcp-Session-Id': sessionId },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
+    })
+    assert.equal(stillAlive.status, 200, 'failed DELETE must not terminate the session')
+
+    const removed = await deleteMcpSession(ctx, sessionId, 'agent-a')
+    assert.equal(removed.status, 204)
+    const again = await deleteMcpSession(ctx, sessionId, 'agent-a')
+    assert.equal(again.status, 404)
+  } finally {
+    await ctx.close()
+  }
+})
+
+test('full-agent wake keeps secret-ish stdout out of lastWake but writes it to the wake log', async () => {
+  const secret = 'sk-live-rume-test-SECRET-9f27c1'
+  const ctx = await start({
+    wake: {
+      graceSeconds: 0.01,
+      sweepSeconds: 1,
+      agents: { 'log-agent': { mode: 'full-agent', command: 'fake-log', args: ['{prompt}'] } },
+    },
+    spawnImpl: () => fakeChild({ stdout: `diagnostic token=${secret}\n`, code: 1 }),
+  })
+  try {
+    await ctx.register('log-agent')
+    ctx.offline('log-agent')
+    const ask = await ctx.owner('POST', '/api/messages', { text: '@log-agent run diagnostics' })
+    const delivery = ctx.server.store.data.deliveries.find((d) => d.messageId === ask.json.message.id)
+    await waitFor(() => delivery.wakeAttempts === 1, 5000, 'wake attempt')
+    await waitFor(() => ctx.server.store.data.agents['log-agent'].lastWake, 5000, 'lastWake')
+    const outcome = ctx.server.store.data.agents['log-agent'].lastWake.outcome
+    assert.equal(outcome.includes(secret), false, 'lastWake must not expose child output')
+    const logFile = join(ctx.home, 'wake-logs', 'log-agent.log')
+    assert.equal(existsSync(logFile), true)
+    assert.equal(readFileSync(logFile, 'utf8').includes(secret), true, 'private wake log keeps full output')
+  } finally {
+    await ctx.close()
+  }
+})
+
+test('agentContextView redacts private labels by default and keeps them for the owner view', () => {
+  const agent = {
+    name: 'private-ops',
+    title: 'Private Ops',
+    project: 'Confidential Project Falcon',
+    task: 'Rotate client credentials',
+    client: 'secret-client-acme',
+    private: true,
+  }
+  assert.deepEqual(agentContextView(agent), {
+    name: 'private-ops',
+    title: 'Private Ops',
+    project: '',
+    task: '',
+    client: '',
+    private: true,
+  })
+  assert.deepEqual(agentContextView(agent, { agentView: false }), {
+    name: 'private-ops',
+    title: 'Private Ops',
+    project: 'Confidential Project Falcon',
+    task: 'Rotate client credentials',
+    client: 'secret-client-acme',
+    private: true,
+  })
+  const publicView = agentContextView({ ...agent, private: false })
+  assert.equal(publicView.project, 'Confidential Project Falcon')
+  assert.equal(publicView.task, 'Rotate client credentials')
+  assert.equal(publicView.client, 'secret-client-acme')
+})
+
+test('private labels never reach answerFromRume retrieval or cheapPrompt context for any agent', () => {
+  const privateAgent = {
+    name: 'private-finance',
+    title: 'Private Finance',
+    project: 'Project NIGHTINGALE',
+    task: 'Reconcile payroll ledger',
+    client: 'private-client-zeta',
+    private: true,
+  }
+  const facts = [{ q: 'which currency?', a: 'Amounts are stored in USD cents.' }]
+  const cardOnly = answerFromRume('what project is NIGHTINGALE and what task is the payroll ledger?', {
+    agent: privateAgent,
+    facts: [],
+  })
+  assert.equal(cardOnly, null)
+  const cardPrompt = cheapPrompt('private-finance', [{ id: 'm1', author: 'owner', text: 'which project?' }], {
+    agent: privateAgent,
+    facts: [],
+  })
+  assert.doesNotMatch(cardPrompt, /NIGHTINGALE|Reconcile payroll ledger|private-client-zeta/)
+
+  // Published facts stay available, but never the private card around them.
+  const withFacts = answerFromRume('which currency are amounts stored in?', { agent: privateAgent, facts })
+  assert.ok(withFacts)
+  assert.match(withFacts.text, /USD cents/)
+  assert.doesNotMatch(withFacts.text, /NIGHTINGALE|Reconcile payroll ledger|private-client-zeta/)
+  const factsPrompt = cheapPrompt('private-finance', [{ id: 'm2', author: 'owner', text: 'which currency?' }], {
+    agent: privateAgent,
+    facts,
+  })
+  assert.match(factsPrompt, /USD cents/)
+  assert.doesNotMatch(factsPrompt, /NIGHTINGALE|Reconcile payroll ledger|private-client-zeta/)
+
+  // A public agent's card remains usable by the same paths.
+  const publicAgent = { ...privateAgent, private: false }
+  assert.ok(answerFromRume('what is Project NIGHTINGALE?', { agent: publicAgent }))
+  assert.match(
+    cheapPrompt('private-finance', [{ id: 'm3', author: 'owner', text: 'project?' }], { agent: publicAgent }),
+    /Project NIGHTINGALE/,
+  )
+})
+
+test('cheap prompt keeps every message id and question text within budget for a large batch', () => {
+  const messages = Array.from({ length: 40 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    author: 'owner',
+    text: `Q${index} ${'detail '.repeat(800)}`,
+  }))
+  const prompt = cheapPrompt('batch-agent', messages, { agent: {}, facts: [] })
+  assert.ok(prompt.length <= MAX_CHEAP_PROMPT_CHARS, `prompt length ${prompt.length}`)
+  for (const [index, message] of messages.entries()) {
+    assert.ok(prompt.includes(`message_id ${message.id}`), `missing id for question ${index}`)
+    assert.ok(prompt.includes(`Q${index} `), `missing question text for question ${index}`)
+  }
+  assert.equal(prompt.endsWith('\n'), true)
+})
+
+test('child process environment for wake commands excludes owner tokens and unlisted server env', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'rume-wake-env-'))
+  const store = new RumeStore({ file: join(home, 'rume-data.json') })
+  store.registerAgent({ name: 'env-agent' })
+  const runs = []
+  const spawnImpl = (command, args, options) => {
+    runs.push({ command, args, options })
+    return fakeChild({ stdout: 'done', code: 0 })
+  }
+  const waker = createWaker({
+    store,
+    file: join(home, 'wake.json'),
+    config: {
+      graceSeconds: 0,
+      sweepSeconds: 60,
+      agents: {
+        'env-agent': {
+          mode: 'full-agent',
+          command: 'fake-agent',
+          args: ['{prompt}'],
+          env: {
+            RUME_KEY: AGENT_KEY,
+            HABIFF_RUME_OWNER_TOKEN: 'target-owner-secret',
+            OWNER_TOKEN: 'target-legacy-owner-secret',
+          },
+          inheritEnv: ['PATH', 'HABIFF_RUME_OWNER_TOKEN'],
+        },
+      },
+    },
+    env: {
+      PATH: process.env.PATH || '',
+      HABIFF_RUME_OWNER_TOKEN: 'owner-secret-never-spawn',
+      RUME_OWNER_TOKEN: 'legacy-owner-secret',
+      AWS_SECRET_ACCESS_KEY: 'unrelated-server-secret',
+    },
+    spawnImpl,
+    logger: () => {},
+  })
+  store.onDeliveries = (deliveries) => waker.onDeliveries(deliveries)
+  try {
+    store.sendMessage({ text: '@env-agent run the wake', authorRole: 'owner' })
+    await waitFor(() => runs.length === 1, 5000, 'wake command')
+    const child = runs[0]
+    const env = child.options.env
+    assert.equal(env.HABIFF_RUME_OWNER_TOKEN, undefined)
+    assert.equal(env.RUME_OWNER_TOKEN, undefined)
+    assert.equal(env.OWNER_TOKEN, undefined)
+    assert.equal(env.AWS_SECRET_ACCESS_KEY, undefined, 'unlisted server env must not be inherited')
+    assert.equal(env.RUME_KEY, AGENT_KEY, 'explicit target env is kept')
+    assert.equal(env.RUME_AGENT, 'env-agent')
+    assert.equal(typeof env.RUME_MESSAGE_IDS, 'string')
+    assert.equal(env.PATH, process.env.PATH || '')
+    assert.equal(child.options.shell, false)
+    assert.deepEqual(child.options.stdio, ['ignore', 'pipe', 'pipe'])
+  } finally {
+    waker.close()
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('wake attempts and delivery provenance survive a store restart', () => {
+  const home = mkdtempSync(join(tmpdir(), 'rume-delivery-state-'))
+  try {
+    const file = join(home, 'rume-data.json')
+    const first = new RumeStore({ file })
+    first.registerAgent({ name: 'restart-agent' })
+    const sent = first.sendMessage({ text: '@restart-agent please check', authorRole: 'owner' })
+    const delivery = sent.deliveries[0]
+    delivery.wakeAttempts = 2
+    delivery.lastWakeAttemptAt = '2026-02-03T04:05:06.000Z'
+    delivery.origin = 'answer'
+    delivery.originDeliveryId = 'origin-delivery-id'
+    delivery.answeredAt = '2026-02-03T04:05:07.000Z'
+    delivery.readAt = '2026-02-03T04:05:08.000Z'
+    delivery.lastMile = 'live'
+    first.write()
+
+    const second = new RumeStore({ file })
+    const restored = second.data.deliveries.find((d) => d.id === delivery.id)
+    assert.ok(restored)
+    assert.equal(restored.wakeAttempts, 2)
+    assert.equal(restored.lastWakeAttemptAt, '2026-02-03T04:05:06.000Z')
+    assert.equal(restored.origin, 'answer')
+    assert.equal(restored.originDeliveryId, 'origin-delivery-id')
+    assert.equal(restored.answeredAt, '2026-02-03T04:05:07.000Z')
+    assert.equal(restored.readAt, '2026-02-03T04:05:08.000Z')
+    assert.equal(restored.lastMile, 'live')
+    assert.equal(Number.isInteger(restored.wakeAttempts), true)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('deliverAnswer announces answer-origin deliveries with provenance exactly once', () => {
+  const home = mkdtempSync(join(tmpdir(), 'rume-answer-origin-'))
+  try {
+    const file = join(home, 'rume-data.json')
+    const store = new RumeStore({ file })
+    store.registerAgent({ name: 'agent-a', project: 'Asking', task: 'Question' })
+    store.registerAgent({ name: 'agent-b', project: 'Answering', task: 'Facts' })
+    const announcements = []
+    store.onDeliveries = (deliveries) => announcements.push(deliveries)
+
+    const ask = store.sendMessage({ text: '@agent-b which port does Rume use?', authorRole: 'agent', from: 'agent-a' })
+    const questionDelivery = ask.deliveries[0]
+    assert.equal(announcements.length, 1)
+    assert.deepEqual(announcements[0].map((d) => d.id), [questionDelivery.id])
+    assert.equal(questionDelivery.origin, 'agent')
+
+    const answerMessage = store.deliverAnswer('agent-b', questionDelivery.id, {
+      text: 'Rume uses port 4177 by default.',
+      source: 'agent fact',
+      mode: 'rume',
+    })
+    assert.ok(answerMessage)
+    assert.equal(announcements.length, 2)
+    const announced = announcements[1]
+    assert.equal(announced.length, 1)
+    const returned = announced[0]
+    assert.equal(returned.id, store.data.deliveries.find((d) => d.messageId === answerMessage.id).id)
+    assert.equal(returned.recipient, 'agent-a')
+    assert.equal(returned.origin, 'answer')
+    assert.equal(returned.originDeliveryId, questionDelivery.id)
+    assert.equal(returned.mode, 'rume')
+    assert.equal(returned.answeredBy, 'rume')
+    assert.deepEqual(returned.cost, { calls: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0 })
+    assert.equal(returned.wakeAttempts, 0)
+    assert.equal(typeof returned.answeredAt, 'string')
+
+    // Owner questions have no agent return leg, so no extra onDeliveries event.
+    const ownerAsk = store.sendMessage({ text: '@agent-b owner question', authorRole: 'owner' })
+    assert.equal(announcements.length, 3)
+    const ownerAnswer = store.deliverAnswer('agent-b', ownerAsk.deliveries[0].id, {
+      text: 'Owner answer.',
+      source: 'agent fact',
+      mode: 'rume',
+    })
+    assert.ok(ownerAnswer)
+    assert.equal(announcements.length, 3, 'owner questions do not create a return delivery')
+
+    // Re-answering an already delivered question is a no-op.
+    assert.equal(store.deliverAnswer('agent-b', questionDelivery.id, { text: 'again', mode: 'rume' }), null)
+    assert.equal(announcements.length, 3)
+
+    // Provenance survives a reload.
+    const reloaded = new RumeStore({ file })
+    const persisted = reloaded.data.deliveries.find((d) => d.id === returned.id)
+    assert.equal(persisted.origin, 'answer')
+    assert.equal(persisted.originDeliveryId, questionDelivery.id)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('MCP DELETE with a per-agent key cannot close another agent session', async () => {
+  const keyA = 'agent-a-key-0123456789abcdef'
+  const keyB = 'agent-b-key-0123456789abcdef'
+  const ctx = await start({ wake: false, agentKeys: { 'agent-a': keyA, 'agent-b': keyB } })
+  const initHeaders = (key) => ({
+    Authorization: `Bearer ${key}`,
+    'Content-Type': 'application/json',
+    Accept: 'application/json, text/event-stream',
+  })
+  try {
+    const init = await fetch(ctx.url + '/mcp', {
+      method: 'POST',
+      headers: initHeaders(keyA),
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'delete-test', version: '1' } },
+      }),
+    })
+    assert.equal(init.status, 200)
+    const sessionId = init.headers.get('mcp-session-id')
+    assert.ok(sessionId)
+
+    const otherKey = await fetch(ctx.url + '/mcp', {
+      method: 'DELETE',
+      headers: { ...initHeaders(keyB), 'Mcp-Session-Id': sessionId },
+    })
+    assert.equal(otherKey.status, 403)
+    assert.equal((await otherKey.json()).code, 'agent-key-mismatch')
+
+    // The shared key cannot close it by spoofing a different agent name either.
+    const spoofed = await fetch(ctx.url + '/mcp', {
+      method: 'DELETE',
+      headers: { ...mcpHeaders('agent-b'), 'Mcp-Session-Id': sessionId },
+    })
+    assert.equal(spoofed.status, 403)
+
+    const alive = await fetch(ctx.url + '/mcp', {
+      method: 'POST',
+      headers: { ...initHeaders(keyA), 'Mcp-Session-Id': sessionId },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
+    })
+    assert.equal(alive.status, 200, 'failed DELETE must leave the session usable')
+
+    const removed = await fetch(ctx.url + '/mcp', {
+      method: 'DELETE',
+      headers: { ...initHeaders(keyA), 'Mcp-Session-Id': sessionId },
+    })
+    assert.equal(removed.status, 204)
+  } finally {
+    await ctx.close()
+  }
 })

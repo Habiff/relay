@@ -10,6 +10,7 @@
 set -eu
 
 REPO_URL="https://github.com/Habiff/rume"
+RUME_VERSION="0.4.0"
 TARBALL_URL="$REPO_URL/releases/latest/download/habiff-rume.tgz"
 RUME_HOME="${HABIFF_RUME_HOME:-$HOME/.habiff-rume}"
 RUN_SETUP=1
@@ -148,6 +149,18 @@ fi
 
 PREFIX="${HABIFF_RUME_NPM_PREFIX:-$RUME_HOME/npm}"
 mkdir -p "$PREFIX" "$RUME_HOME/bin"
+
+# Stop the running server before replacing its package files. `stop` only
+# ends the process; config, history and wake.json stay in RUME_HOME.
+OLD_BIN="$RUME_HOME/bin/habiff-rume"
+if [ ! -x "$OLD_BIN" ] && [ -x "$PREFIX/bin/habiff-rume" ]; then
+  OLD_BIN="$PREFIX/bin/habiff-rume"
+fi
+if [ -x "$OLD_BIN" ]; then
+  say "Stopping the running Rume server before replacing it..."
+  "$OLD_BIN" stop >/dev/null 2>&1 || true
+fi
+
 say "Installing Rume from $TARBALL_URL ..."
 npm install -g --prefix "$PREFIX" --no-audit --no-fund "$TARBALL_URL"
 
@@ -156,6 +169,18 @@ if [ ! -x "$BIN_SRC" ]; then
   say "npm install finished, but $BIN_SRC was not created."
   exit 1
 fi
+PKG_JSON="$PREFIX/lib/node_modules/habiff-rume/package.json"
+ACTUAL_VERSION="$(node -e 'const fs=require("fs");const p=process.argv[1];try{process.stdout.write(String(JSON.parse(fs.readFileSync(p,"utf8")).version||""))}catch(e){process.exit(2)}' "$PKG_JSON" 2>/dev/null || true)"
+if [ -z "$ACTUAL_VERSION" ]; then
+  say "Could not read the installed Rume version from $PKG_JSON."
+  exit 1
+fi
+if [ "$ACTUAL_VERSION" != "$RUME_VERSION" ]; then
+  say "Installed Rume v$ACTUAL_VERSION, but this installer expects v$RUME_VERSION."
+  say "Use the installer that matches the package, or pass --tarball for Rume v$RUME_VERSION."
+  exit 1
+fi
+say "Verified Rume v$ACTUAL_VERSION."
 ln -sf "$BIN_SRC" "$RUME_HOME/bin/habiff-rume"
 
 case "$(basename "${SHELL:-sh}")" in

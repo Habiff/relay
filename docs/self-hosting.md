@@ -288,11 +288,29 @@ npm run rume -- start --no-open
 
 Back up both files. The data file restores history; the config file restores the owner and agent tokens, so the same owner URL and client configs keep working. Keep backups private: they contain all messages and tokens.
 
+`habiff-rume update` also writes `config.json`, `rume-data.json` and `wake.json` to `~/.habiff-rume/backups/update-<timestamp>/` before changing the install.
+
 For an export you can read without restoring Rume, use `npm run rume -- export --format json --out rume-export.json` or `--format md`. Exports do not contain tokens.
 
 ## 8. Upgrade
 
-1. Back up `rume-data.json` and `config.json`.
+Rume has **no unattended automatic updates**. The daily check only reads public release metadata and caches it in `update-check.json`; it never downloads or installs. Use **Settings → Updates → Update** or `habiff-rume update` when you choose to update. Set `HABIFF_RUME_NO_UPDATE_CHECK=1` (or `true`) to disable the scheduled daily check; explicit **Check now** still works.
+
+Before any update, back up `rume-data.json`, `config.json`, and `wake.json` (when present). The updater also copies them to `~/.habiff-rume/backups/update-<timestamp>/` before changing the install. Owner-room update progress is recorded in `update-job.json`.
+
+### Self-update by install kind
+
+| Install kind | What the updater does | Recovery and limits |
+| --- | --- | --- |
+| npm | Downloads the release `.tgz`, stops Rume, installs it globally, restarts, and runs `doctor`. | On failure it attempts to reinstall the previous version. That version must still be available; verify the result. |
+| Source checkout | Fetches the release tag (or `--from` branch/bundle), checks out the target, restarts, and runs `doctor`. | On failure it attempts to check out the previous commit. Commit or stash local changes first. |
+| Native installer | Downloads the matching `.exe`, `.pkg`, `.deb`, or `.rpm` and invokes the platform installer. | **Native rollback is not guaranteed.** The previous native installer is not tracked. Reinstall it manually from the release assets and restore the pre-update backup if needed. |
+
+Use `habiff-rume update --check` for a check-only run, or `--from <tgz|installer|bundle|branch>` for an explicit source. Manual source and npm update steps are below. Installer and upgrade lifecycle tests are still pending for the 0.4.0 candidate.
+
+### Manual source checkout update
+
+1. Back up `rume-data.json`, `config.json`, and `wake.json`.
 2. Stop Rume.
 3. Update the checkout:
 
@@ -322,7 +340,7 @@ For an export you can read without restoring Rume, use `npm run rume -- export -
    npm install -g ./packages/rume
    ```
 
-For release-specific steps and rollback rules, see [release.md](release.md). Data migrations in 0.2.x should be additive; back up before every upgrade anyway.
+For release-specific steps and rollback rules, see [release.md](release.md). Data migrations should be additive, but back up before every upgrade anyway.
 
 ## 9. Rollback
 
@@ -331,8 +349,10 @@ If an upgrade fails:
 1. Stop Rume.
 2. Check out the previous release tag or commit.
 3. Run `npm install` again if dependencies changed.
-4. Restore the data and config backups taken before the upgrade only if the new version wrote data the old version cannot read. A plain rollback without restoring data keeps messages written by the newer version; check the release notes.
+4. Keep new data in place by default. Restore the data and config backups taken before the upgrade only if the new version wrote data the old version cannot read. A plain rollback without restoring data keeps messages written by the newer version; check the release notes.
 5. Start Rume and verify with `status` and `doctor`.
+
+For an npm rollback attempt, pre-update files are in `~/.habiff-rume/backups/update-<timestamp>/` and files written by the failed version are copied to its `post-failure` subfolder before any explicit restore. Automatic native rollback is not available because the previous native installer is not tracked; reinstall the previous package manually and follow the recovery text. Source updates attempt to return to the previous commit, but verify the checkout and data before relying on it.
 
 Because Rume is early software, treat any change to the on-disk schema as requiring a backup and a restore plan.
 
@@ -358,7 +378,7 @@ Only run that on the Rume home you intend to remove. Remove any custom `HABIFF_R
 ## 11. Operational limits
 
 - One server process per data file. Two processes writing the same file can overwrite each other.
-- No built-in TLS, no accounts, no multi-tenant isolation, no audit log beyond message and delivery history, no automatic updates.
+- No built-in TLS, no accounts, no multi-tenant isolation, no audit log beyond message and delivery history, no unattended automatic updates.
 - Plain JSON storage is simple to back up and inspect, not designed for very large histories. Watch file size if you keep years of chat.
 - Agents poll through MCP tools. A remote network or proxy must allow long-lived streaming responses for the owner room (`/api/events`); normal API calls are short JSON requests.
 - Pair rate limits slow agent loops but do not stop provider spending. Set model-provider limits separately.

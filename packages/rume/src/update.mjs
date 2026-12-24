@@ -2,9 +2,10 @@
 // install, restart on the same host and port, run doctor, roll back on failure.
 // Every side effect goes through `deps` so the flow is testable.
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve, sep } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 
 export const REPO = 'Habiff/rume'
 export const RELEASES_API = `https://api.github.com/repos/${REPO}/releases/latest`
@@ -45,14 +46,40 @@ export function detectInstall({ binPath, env = process.env, platform = process.p
   return { kind: 'unknown', platform }
 }
 
-export function pickAsset(assets = [], { kind, platform = process.platform, arch = process.arch } = {}) {
+export function detectPackageManager({ platform = process.platform, exists = existsSync, readFile = readFileSync, osRelease } = {}) {
+  if (platform !== 'linux') return null
+  let text = osRelease
+  if (text === undefined || text === null) {
+    try {
+      if (!exists('/etc/os-release')) return null
+      text = readFile('/etc/os-release', 'utf8')
+    } catch {
+      return null
+    }
+  }
+  const fields = {}
+  for (const line of String(text).split(/\r?\n/)) {
+    const m = /^(ID|ID_LIKE)=(.*)$/.exec(line.trim())
+    if (m) fields[m[1]] = m[2].replace(/^["']|["']$/g, '').toLowerCase()
+  }
+  const ids = `${fields.ID || ''} ${fields.ID_LIKE || ''}`
+  if (/(^|\s)(debian|ubuntu|linuxmint|pop|elementary|zorin|kali|raspbian)(\s|$)/.test(ids)) return 'deb'
+  if (/(^|\s)(fedora|rhel|centos|rocky|almalinux|ol|amzn|suse|opensuse|sles|mageia)(\s|$)/.test(ids)) return 'rpm'
+  return null
+}
+
+export function pickAsset(assets = [], { kind, platform = process.platform, arch = process.arch, packageManager = null } = {}) {
   const names = assets.map((a) => a.name)
   const find = (re) => assets.find((a) => re.test(a.name)) || null
   if (kind === 'npm') return find(/^habiff-rume.*\.tgz$/i)
   if (kind !== 'native') return null
   if (platform === 'win32') return find(/windows-x64-setup\.exe$/i)
   if (platform === 'darwin') return find(new RegExp(`macos.*(${arch === 'arm64' ? 'arm64' : 'x64'}|universal).*\\.(pkg|dmg)$`, 'i')) || find(/macos.*\.(pkg|dmg)$/i)
-  if (platform === 'linux') return find(/\.(deb|rpm|AppImage|tar\.gz)$/i)
+  if (platform === 'linux') {
+    if (packageManager === 'deb') return find(/\.deb$/i)
+    if (packageManager === 'rpm') return find(/\.rpm$/i)
+    return find(/\.deb$/i) || find(/\.rpm$/i) || find(/\.(AppImage|tar\.gz)$/i)
+  }
   void names
   return null
 }
@@ -71,7 +98,7 @@ export async function fetchLatestRelease({ fetchImpl = fetch, timeoutMs = 8000 }
       version: String(json.tag_name || '').replace(/^v/, ''),
       tag: json.tag_name,
       url: json.html_url,
-      assets: (json.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url })),
+      assets: (json.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url, digest: typeof a.digest === 'string' ? a.digest : null })),
     }
   } finally {
     clearTimeout(timer)
@@ -191,9 +218,10 @@ export function backupFiles({ home, dataFile, now = new Date() }) {
   const dir = join(home, 'backups', `update-${stamp}`)
   mkdirSync(dir, { recursive: true })
   const saved = []
-  for (const file of [join(home, 'config.json'), dataFile]) {
+  for (const file of [join(home, 'config.json'), dataFile, join(home, 'wake.json')]) {
     if (file && existsSync(file)) {
-      const target = join(dir, file.endsWith('config.json') ? 'config.json' : 'rume-data.json')
+      const name = file.endsWith('config.json') ? 'config.json' : file.endsWith('wake.json') ? 'wake.json' : 'rume-data.json'
+      const target = join(dir, name)
       copyFileSync(file, target)
       saved.push({ from: file, to: target })
     }
@@ -201,22 +229,61 @@ export function backupFiles({ home, dataFile, now = new Date() }) {
   return { dir, saved }
 }
 
-export function restoreFiles(backup) {
-  for (const { from, to } of backup.saved) copyFileSync(to, from)
+export function restoreFiles(backup, files = null) {
+  let restored = 0
+  for (const { from, to } of backup.saved) {
+    if (files && !files.includes(from)) continue
+    copyFileSync(to, from)
+    restored++
+  }
+  return restored
+}
+
+/** Copy the failed version's current files before any explicit restore. */
+export function preservePostFailure({ home, dataFile, backup }) {
+  const dir = join(backup.dir, 'post-failure')
+  mkdirSync(dir, { recursive: true })
+  const saved = []
+  for (const file of [join(home, 'config.json'), dataFile, join(home, 'wake.json')]) {
+    if (file && existsSync(file)) {
+      const name = file.endsWith('config.json') ? 'config.json' : file.endsWith('wake.json') ? 'wake.json' : 'rume-data.json'
+      const target = join(dir, name)
+      copyFileSync(file, target)
+      saved.push({ from: file, to: target })
+    }
+  }
+  return { dir, saved }
 }
 
 /** The install command for one kind and source. Pure, for tests and --dry-run. */
 export function installPlan({ kind, platform = process.platform, source, root }) {
-  if (kind === 'npm') return [{ command: platform === 'win32' ? 'npm.cmd' : 'npm', args: ['install', '-g', source] }]
+  const has = (ext) => new RegExp(`\\.${ext}(?:$|[?#])`, 'i').test(String(source))
+  if (kind === 'npm') {
+    if (!has('tgz')) throw new Error(`npm installs need a .tgz package, not ${source}.`)
+    return [{ command: platform === 'win32' ? 'npm.cmd' : 'npm', args: ['install', '-g', source] }]
+  }
   if (kind === 'native') {
-    if (platform === 'win32') return [{ command: source, args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'] }]
-    if (platform === 'darwin' && /\.pkg$/i.test(source)) return [{ command: 'installer', args: ['-pkg', source, '-target', 'CurrentUserHomeDirectory'] }]
-    if (platform === 'linux' && /\.deb$/i.test(source)) return [{ command: 'pkexec', args: ['apt-get', 'install', '-y', source] }]
-    if (platform === 'linux' && /\.rpm$/i.test(source)) return [{ command: 'pkexec', args: ['dnf', 'install', '-y', source] }]
+    if (platform === 'win32') {
+      if (!has('exe')) throw new Error(`Native Windows updates need a .exe installer, not ${source}.`)
+      return [{ command: source, args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'] }]
+    }
+    if (platform === 'darwin') {
+      if (!has('pkg')) throw new Error(`Native macOS updates need a .pkg installer, not ${source}.`)
+      // The package installs /Applications/Rume.app. Target / to match that
+      // location; installer(8) will report the error when run without admin
+      // rights. Do not silently elevate with sudo.
+      return [{ command: 'installer', args: ['-pkg', source, '-target', '/'] }]
+    }
+    if (platform === 'linux' && has('deb')) return [{ command: 'pkexec', args: ['apt-get', 'install', '-y', source] }]
+    if (platform === 'linux' && has('rpm')) return [{ command: 'pkexec', args: ['dnf', 'install', '-y', source] }]
+    if (platform === 'linux') throw new Error(`Native Linux updates need a .deb or .rpm package, not ${source}.`)
     throw new Error(`Rume cannot install ${source} by itself on ${platform}. Install it by hand, then run "habiff-rume start".`)
   }
   if (kind === 'source') {
-    if (/\.bundle$/i.test(source)) {
+    if (/\.(?:exe|pkg|dmg|deb|rpm|tgz)(?:$|[?#])/i.test(String(source))) {
+      throw new Error(`Source updates need a git branch or a .bundle file, not ${source}.`)
+    }
+    if (has('bundle')) {
       return [
         { command: 'git', args: ['-C', root, 'fetch', source, '+refs/heads/*:refs/remotes/rume-update/*'] },
         { command: 'git', args: ['-C', root, 'checkout', '--detach', 'FETCH_HEAD'] },
@@ -235,60 +302,321 @@ function defaultRun(command, args) {
   return { code: r.status ?? 1, out: `${r.stdout || ''}${r.stderr || ''}`.slice(-2000), error: r.error?.message }
 }
 
-async function defaultDownload(url, fetchImpl = fetch) {
-  const res = await fetchImpl(url, { headers: { 'User-Agent': 'habiff-rume-updater' } })
-  if (!res.ok) throw new Error(`Download failed: ${res.status} ${url}`)
-  const file = join(tmpdir(), `rume-update-${Date.now()}-${url.split('/').pop()}`)
-  writeFileSync(file, Buffer.from(await res.arrayBuffer()))
-  return file
+export const MAX_DOWNLOAD_BYTES = 256 * 1024 * 1024
+export const MAX_CHECKSUM_BYTES = 1024 * 1024
+
+export async function defaultDownload(url, fetchImpl = fetch, { timeoutMs = 120000, maxBytes = MAX_DOWNLOAD_BYTES } = {}) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  let file = null
+  let fd = null
+  try {
+    let res
+    try {
+      res = await fetchImpl(url, { headers: { 'User-Agent': 'habiff-rume-updater' }, signal: controller.signal })
+    } catch (error) {
+      throw new Error(`Download failed: ${url}: ${error?.message || error}`)
+    }
+    if (!res.ok) throw new Error(`Download failed: ${res.status} ${url}`)
+    const length = Number(res.headers?.get?.('content-length') || 0)
+    if (Number.isFinite(length) && length > maxBytes) {
+      throw new Error(`Download is too large (${length} bytes; limit ${maxBytes}): ${url}`)
+    }
+    const name = basename(String(url).split(/[?#]/)[0]) || 'asset'
+    file = join(tmpdir(), `rume-update-${process.pid}-${Date.now()}-${name}`)
+    if (res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader()
+      fd = openSync(file, 'w')
+      let total = 0
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        const chunk = Buffer.from(value)
+        total += chunk.length
+        if (total > maxBytes) {
+          try { await reader.cancel() } catch { /* Stop the body. */ }
+          throw new Error(`Download exceeded ${maxBytes} bytes: ${url}`)
+        }
+        writeSync(fd, chunk, 0, chunk.length)
+      }
+      closeSync(fd)
+      fd = null
+    } else if (typeof res.arrayBuffer === 'function') {
+      const body = Buffer.from(await res.arrayBuffer())
+      if (body.length > maxBytes) throw new Error(`Download exceeded ${maxBytes} bytes: ${url}`)
+      writeFileSync(file, body)
+    } else if (typeof res.text === 'function') {
+      const body = await res.text()
+      if (Buffer.byteLength(body) > maxBytes) throw new Error(`Download exceeded ${maxBytes} bytes: ${url}`)
+      writeFileSync(file, body)
+    } else {
+      throw new Error(`Download returned no readable body: ${url}`)
+    }
+    return file
+  } catch (error) {
+    if (fd !== null) {
+      try { closeSync(fd) } catch { /* Already closed. */ }
+    }
+    if (file) {
+      try { rmSync(file, { force: true }) } catch { /* Best effort cleanup. */ }
+    }
+    if (error?.name === 'AbortError') throw new Error(`Download timed out: ${url}`)
+    throw error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export function normalizeSha256(value) {
+  const text = String(value || '').trim()
+  let m = /^sha256:([a-f0-9]{64})$/i.exec(text)
+  if (m) return m[1].toLowerCase()
+  if (/^[a-f0-9]{64}$/i.test(text)) return text.toLowerCase()
+  return null
+}
+
+export function parseSha256Sums(text) {
+  const sums = {}
+  for (const line of String(text || '').split(/\r?\n/)) {
+    let m = /^([a-f0-9]{64})\s+\*?(.+?)\s*$/i.exec(line.trim())
+    if (m) {
+      sums[basename(m[2])] = m[1].toLowerCase()
+      continue
+    }
+    m = /^SHA256\s*\((.+?)\)\s*=\s*([a-f0-9]{64})$/i.exec(line.trim())
+    if (m) sums[basename(m[1])] = m[2].toLowerCase()
+  }
+  return sums
+}
+
+export function verifyFileSha256(file, checksum) {
+  const expected = normalizeSha256(checksum)
+  if (!expected) throw new Error(`No valid SHA-256 checksum was provided for ${basename(file)}.`)
+  let actual
+  try {
+    actual = createHash('sha256').update(readFileSync(file)).digest('hex')
+  } catch (error) {
+    throw new Error(`Could not read downloaded package ${file}: ${error?.message || error}`)
+  }
+  if (actual !== expected) {
+    throw new Error(`SHA-256 mismatch for ${basename(file)}: expected ${expected}, got ${actual}. The download will not be installed.`)
+  }
+  return { algorithm: 'sha256', expected, actual }
+}
+
+async function expectedAssetChecksum({ asset, assets, fetchImpl, checksum, sha256sums, fetchText }) {
+  if (checksum !== undefined && checksum !== null && checksum !== '') {
+    const expected = normalizeSha256(checksum)
+    if (!expected) throw new Error('The supplied checksum is not a valid SHA-256 value.')
+    return expected
+  }
+  if (asset.digest) {
+    const expected = normalizeSha256(asset.digest)
+    if (!expected) throw new Error(`Release digest for ${asset.name} is not a supported SHA-256 digest.`)
+    return expected
+  }
+  const sumsAsset = assets.find((a) => /^SHA256SUMS(?:\.txt)?$/i.test(a.name))
+  if (!sumsAsset) {
+    throw new Error(`Release has no SHA-256 digest for ${asset.name} and no SHA256SUMS file. Refusing to install an unverified download.`)
+  }
+  let text = sha256sums
+  if (text === undefined || text === null) {
+    const readSums = fetchText || (async (url) => {
+      const file = await defaultDownload(url, fetchImpl, { timeoutMs: 10000, maxBytes: MAX_CHECKSUM_BYTES })
+      try {
+        return readFileSync(file, 'utf8')
+      } finally {
+        rmSync(file, { force: true })
+      }
+    })
+    try {
+      text = await readSums(sumsAsset.url)
+    } catch (error) {
+      throw new Error(`Could not read ${sumsAsset.name} to verify ${asset.name}: ${error?.message || error}`)
+    }
+  }
+  const expected = parseSha256Sums(text)[basename(asset.name)]
+  if (!expected) throw new Error(`${sumsAsset.name} has no SHA-256 entry for ${asset.name}. Refusing to install.`)
+  return expected
+}
+
+async function verifyDownloadedAsset({ file, asset, assets, fetchImpl, deps }) {
+  const expected = await expectedAssetChecksum({
+    asset,
+    assets,
+    fetchImpl,
+    checksum: deps.checksum,
+    sha256sums: deps.sha256sums,
+    fetchText: deps.fetchText,
+  })
+  if (typeof deps.verify === 'function') {
+    // Test hook: return true only after checking `file` against `expected`.
+    const ok = await deps.verify(file, expected)
+    if (ok !== true) throw new Error(`Checksum verification failed for ${asset.name}.`)
+  } else {
+    verifyFileSha256(file, expected)
+  }
+  return expected
 }
 
 /**
- * Run the update. deps: { fetchImpl, run, download, stop, start, doctor, log, now }
- * stop/start/doctor are async functions supplied by the CLI.
+ * Run the update. deps: { fetchImpl, run, download, verify, checksum, stop,
+ * start, doctor, log, now, exists, readFile, osRelease, packageManager,
+ * restoreData }. stop/start/doctor are async functions supplied by the CLI.
+ * download must return the downloaded file path. restoreData defaults to
+ * false so new writes are never overwritten unless explicitly requested.
  */
 export async function runUpdate({ home, dataFile, current, binPath, from, check = false, env = process.env, platform = process.platform, deps = {} }) {
   const log = deps.log || (() => {})
   const run = deps.run || defaultRun
+  const fetchImpl = deps.fetchImpl || fetch
   const install = detectInstall({ binPath, env, platform, exists: deps.exists || existsSync })
   let kind = install.kind
+  const originalKind = kind
   let source = from || ''
   let target = null
 
   if (!from || check) {
-    const rel = await fetchLatestRelease({ fetchImpl: deps.fetchImpl || fetch })
+    const rel = await fetchLatestRelease({ fetchImpl })
     target = rel.version
     const available = compareVersions(rel.version, current) > 0
     if (check) return { ok: true, check: true, current, latest: rel.version, available, kind, url: rel.url }
     if (!available) return { ok: true, updated: false, current, latest: rel.version, kind, reason: 'up-to-date' }
-    const asset = pickAsset(rel.assets, { kind, platform })
+    let packageManager = null
+    if (kind === 'native' && platform === 'linux') {
+      packageManager = deps.packageManager !== undefined
+        ? deps.packageManager
+        : detectPackageManager({ platform, exists: deps.exists || existsSync, readFile: deps.readFile || readFileSync, osRelease: deps.osRelease })
+    }
+    const asset = pickAsset(rel.assets, { kind, platform, arch: deps.arch, packageManager })
     if (kind === 'source') source = rel.tag
     else if (!asset) throw new Error(`Release ${rel.tag} has no ${kind} package for ${platform}. Download it from ${rel.url}.`)
-    else source = await (deps.download || defaultDownload)(asset.url, deps.fetchImpl)
+    else {
+      const download = deps.download || defaultDownload
+      source = await download(asset.url, fetchImpl)
+      const expected = await verifyDownloadedAsset({ file: source, asset, assets: rel.assets, fetchImpl, deps })
+      log(`Verified ${asset.name} (SHA-256 ${expected.slice(0, 12)}…)`)
+    }
   } else {
-    // --from: a .tgz (npm), an installer (native), or a branch / .bundle (source checkout)
-    if (/\.tgz$/i.test(from)) kind = kind === 'source' || kind === 'unknown' ? 'npm' : kind
+    // A .tgz is always an npm package. Choosing it on a native install is an
+    // explicit migration, not something to feed to the native installer.
+    if (/\.tgz(?:$|[?#])/i.test(from)) kind = 'npm'
     if (kind === 'unknown') throw new Error('Rume could not tell how it was installed, so it cannot apply --from.')
+    if (deps.checksum !== undefined) {
+      const expected = normalizeSha256(deps.checksum)
+      if (!expected) throw new Error('The supplied checksum is not a valid SHA-256 value.')
+      if (typeof deps.verify === 'function') {
+        const ok = await deps.verify(source, expected)
+        if (ok !== true) throw new Error(`Checksum verification failed for ${source}.`)
+      } else {
+        verifyFileSha256(source, expected)
+      }
+    }
   }
 
   const plan = installPlan({ kind, platform, source, root: install.root })
   const previous = kind === 'source' ? run('git', ['-C', install.root, 'rev-parse', 'HEAD']).out.trim() : current
   const backup = backupFiles({ home, dataFile, now: deps.now ? new Date(deps.now()) : new Date() })
-  log(`Backed up config and data to ${backup.dir}`)
+  log(`Backed up config, wake.json and data to ${backup.dir}`)
 
   await deps.stop()
   const rollback = async (why) => {
-    log(`Update failed (${why}). Rolling back.`)
+    log(`Update failed (${why}). Preserving the current data before rollback.`)
     try {
       await deps.stop()
     } catch {
       // Already stopped.
     }
-    if (kind === 'source' && previous) run('git', ['-C', install.root, 'checkout', '--detach', previous])
-    else if (kind === 'npm') run(platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '-g', `https://github.com/${REPO}/releases/download/v${previous}/habiff-rume.tgz`])
-    restoreFiles(backup)
-    await deps.start()
-    return { ok: false, updated: false, rolledBack: true, reason: why, backup: backup.dir, current, kind }
+
+    let postFailure
+    try {
+      postFailure = preservePostFailure({ home, dataFile, backup })
+    } catch (error) {
+      postFailure = { dir: null, saved: [], error: error?.message || String(error) }
+    }
+    const restoreRequested = deps.restoreData === true
+    let dataRestored = false
+    let restoreError = null
+    const restore = () => {
+      if (!restoreRequested || dataRestored) return
+      if (postFailure.error) {
+        restoreError = `Could not preserve the failed version's files, so pre-update data was not restored: ${postFailure.error}`
+        return
+      }
+      try {
+        restoreFiles(backup)
+        dataRestored = backup.saved.some(({ from }) => from === dataFile)
+      } catch (error) {
+        restoreError = error?.message || String(error)
+      }
+    }
+    const recovery = (extra = '') => [
+      `Pre-update files are in ${backup.dir}.`,
+      postFailure.dir ? `Files written by the failed version are in ${postFailure.dir}.` : '',
+      restoreRequested ? (dataRestored ? 'Pre-update data was restored as requested.' : `Pre-update data was not restored${restoreError ? `: ${restoreError}` : '.'}`)
+        : 'New data was left in place; restore the pre-update files only if the old version cannot read it.',
+      extra,
+    ].filter(Boolean).join(' ')
+
+    if (kind === 'native') {
+      restore()
+      const manual = `Automatic native rollback is unavailable because the previous installer is not tracked. Reinstall the previous Rume package manually, then run "habiff-rume start". ${recovery()}`
+      log(manual)
+      return {
+        ok: false,
+        updated: false,
+        rolledBack: false,
+        reason: `${why}. ${manual}`,
+        recovery: manual,
+        backup: backup.dir,
+        postFailure: postFailure.dir,
+        dataRestored,
+        current,
+        kind,
+      }
+    }
+
+    let rollbackOk = true
+    let rollbackError = ''
+    if (kind === 'source' && previous) {
+      const r = run('git', ['-C', install.root, 'checkout', '--detach', previous])
+      if (r.code !== 0) {
+        rollbackOk = false
+        rollbackError = `git checkout of ${previous} exited ${r.code}`
+      }
+    } else if (kind === 'npm') {
+      const r = run(platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '-g', `https://github.com/${REPO}/releases/download/v${previous}/habiff-rume.tgz`])
+      if (r.code !== 0) {
+        rollbackOk = false
+        rollbackError = `npm install of ${previous} exited ${r.code}`
+      }
+    }
+
+    restore()
+    let restarted = false
+    let startError = null
+    if (rollbackOk) {
+      try {
+        await deps.start()
+        restarted = true
+      } catch (error) {
+        startError = error?.message || String(error)
+      }
+    }
+    const rolledBack = rollbackOk && restarted
+    const result = {
+      ok: false,
+      updated: false,
+      rolledBack,
+      reason: rolledBack ? why : `${why}. Rollback failed${rollbackError ? `: ${rollbackError}` : ''}${startError ? `; restart failed: ${startError}` : ''}.`,
+      backup: backup.dir,
+      postFailure: postFailure.dir,
+      dataRestored,
+      current,
+      kind,
+    }
+    if (!rolledBack) result.recovery = `Reinstall the previous ${kind} package manually, then run "habiff-rume start". ${recovery()}`
+    return result
   }
 
   for (const step of plan) {
@@ -302,5 +630,5 @@ export async function runUpdate({ home, dataFile, current, binPath, from, check 
   }
   const doctorCode = await deps.doctor()
   if (doctorCode !== 0) return rollback('doctor reported a failure')
-  return { ok: true, updated: true, from: current, to: target || source, kind, backup: backup.dir }
+  return { ok: true, updated: true, from: current, to: target || source, kind, fromKind: originalKind, backup: backup.dir }
 }

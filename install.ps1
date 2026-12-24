@@ -11,6 +11,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$RumeVersion = "0.4.0"
 
 if ($env:HABIFF_RUME_TARBALL_URL) {
   $TarballUrl = $env:HABIFF_RUME_TARBALL_URL
@@ -51,8 +52,25 @@ if (-not (Test-NodeOk)) {
 Write-Host "Using Node.js $(& node -v)"
 
 $rumeHome = if ($env:HABIFF_RUME_HOME) { $env:HABIFF_RUME_HOME } else { Join-Path $env:USERPROFILE ".habiff-rume" }
-$prefix = Join-Path $rumeHome "npm"
+$prefix = if ($env:HABIFF_RUME_NPM_PREFIX) { $env:HABIFF_RUME_NPM_PREFIX } else { Join-Path $rumeHome "npm" }
 New-Item -ItemType Directory -Force -Path $prefix | Out-Null
+
+function Get-RumeCommand([string]$prefixPath) {
+  $candidate = Join-Path $prefixPath "habiff-rume.cmd"
+  if (Test-Path $candidate) { return $candidate }
+  $nested = Join-Path (Join-Path $prefixPath "bin") "habiff-rume.cmd"
+  if (Test-Path $nested) { return $nested }
+  return $null
+}
+
+# Stop only the running process before replacing package files. Rume data,
+# config and wake.json remain in HABIFF_RUME_HOME.
+$oldCmd = Get-RumeCommand $prefix
+if (-not $oldCmd) { $oldCmd = Get-RumeCommand (Join-Path $rumeHome "npm") }
+if ($oldCmd) {
+  Write-Host "Stopping the running Rume server before replacing it..."
+  try { & $oldCmd stop | Out-Null } catch { Write-Host "The previous Rume server was not running." }
+}
 
 Write-Host "Installing Rume from $TarballUrl ..."
 & npm install -g --prefix "$prefix" --no-audit --no-fund "$TarballUrl"
@@ -61,19 +79,32 @@ if ($LASTEXITCODE -ne 0) {
   exit $LASTEXITCODE
 }
 
-# On Windows, npm -g --prefix puts the .cmd shim in the prefix folder.
-$binDir = $prefix
-$cmd = Join-Path $prefix "habiff-rume.cmd"
-if (-not (Test-Path $cmd)) {
-  $altCmd = Join-Path (Join-Path $prefix "bin") "habiff-rume.cmd"
-  if (Test-Path $altCmd) {
-    $binDir = Join-Path $prefix "bin"
-    $cmd = $altCmd
-  } else {
-    Write-Host "npm install finished, but habiff-rume.cmd was not found in $prefix."
-    exit 1
-  }
+$cmd = Get-RumeCommand $prefix
+if (-not $cmd) {
+  Write-Host "npm install finished, but habiff-rume.cmd was not found in $prefix."
+  exit 1
 }
+$binDir = Split-Path -Parent $cmd
+
+# npm -g --prefix puts global packages under <prefix>\node_modules on Windows
+# and <prefix>\lib\node_modules on Unix-like layouts.
+$packageJson = Join-Path $prefix "node_modules\habiff-rume\package.json"
+if (-not (Test-Path $packageJson)) {
+  $packageJson = Join-Path $prefix "lib\node_modules\habiff-rume\package.json"
+}
+try {
+  $actualVersion = (& node -e 'const fs=require("fs");const p=process.argv[1];try{process.stdout.write(String(JSON.parse(fs.readFileSync(p,"utf8")).version||""))}catch(e){process.exit(2)}' "$packageJson")
+  if ($LASTEXITCODE -ne 0) { throw "version reader exited $LASTEXITCODE" }
+} catch {
+  Write-Host "Could not read the installed Rume version from $packageJson."
+  exit 1
+}
+if ($actualVersion -ne $RumeVersion) {
+  Write-Host "Installed Rume v$actualVersion, but this installer expects v$RumeVersion."
+  Write-Host "Use the installer that matches the package, or pass -TarballUrl for Rume v$RumeVersion."
+  exit 1
+}
+Write-Host "Verified Rume v$actualVersion."
 
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 $parts = @()
