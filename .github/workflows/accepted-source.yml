@@ -1,0 +1,109 @@
+name: Accepted private-Gitea source
+
+# Reusable provenance gate. The security checks run from a hash-verified script
+# in the accepted private-Gitea commit; the caller cannot supply its own gate.
+on:
+  workflow_call:
+    inputs:
+      accepted_sha:
+        description: Full 40-hex commit SHA accepted in private Gitea
+        required: true
+        type: string
+      accepted_tree:
+        description: Full 40-hex Git tree SHA for accepted_sha
+        required: true
+        type: string
+      accepted_manifest_json:
+        description: Canonical gate-record manifest JSON
+        required: true
+        type: string
+      accepted_manifest_sha256:
+        description: SHA-256 of the canonical gate-record manifest
+        required: true
+        type: string
+      gate_workflow_sha256:
+        description: SHA-256 of the reviewed verify_gate.py in the accepted commit
+        required: true
+        type: string
+      tag:
+        description: Optional release tag that must point at accepted_sha in private Gitea
+        required: false
+        type: string
+        default: ''
+    outputs:
+      accepted_sha:
+        value: ${{ jobs.verify.outputs.accepted_sha }}
+      accepted_tree:
+        value: ${{ jobs.verify.outputs.accepted_tree }}
+      version:
+        value: ${{ jobs.verify.outputs.version }}
+      manifest_sha256:
+        value: ${{ jobs.verify.outputs.manifest_sha256 }}
+      manifest_json:
+        value: ${{ jobs.verify.outputs.manifest_json }}
+      aws_job_id:
+        value: ${{ jobs.verify.outputs.aws_job_id }}
+      artifact_base_url:
+        value: ${{ jobs.verify.outputs.artifact_base_url }}
+      probe_evidence_sha256:
+        value: ${{ jobs.verify.outputs.probe_evidence_sha256 }}
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify accepted private-Gitea source and gate record
+    runs-on: ohio-gitea
+    outputs:
+      accepted_sha: ${{ steps.verify.outputs.accepted_sha }}
+      accepted_tree: ${{ steps.verify.outputs.accepted_tree }}
+      version: ${{ steps.verify.outputs.version }}
+      manifest_sha256: ${{ steps.verify.outputs.manifest_sha256 }}
+      manifest_json: ${{ steps.verify.outputs.manifest_json }}
+      aws_job_id: ${{ steps.verify.outputs.aws_job_id }}
+      artifact_base_url: ${{ steps.verify.outputs.artifact_base_url }}
+      probe_evidence_sha256: ${{ steps.verify.outputs.probe_evidence_sha256 }}
+    env:
+      PRIVATE_GITEA_URL: ${{ vars.PRIVATE_GITEA_URL || 'gitea-ohio:Habiff/rume.git' }}
+      ACCEPTED_SHA: ${{ inputs.accepted_sha }}
+      ACCEPTED_TREE: ${{ inputs.accepted_tree }}
+      ACCEPTED_MANIFEST_JSON: ${{ inputs.accepted_manifest_json }}
+      ACCEPTED_MANIFEST_SHA256: ${{ inputs.accepted_manifest_sha256 }}
+      GATE_WORKFLOW_SHA256: ${{ inputs.gate_workflow_sha256 }}
+      ACCEPTED_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Fetch accepted private source and gate record
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ACCEPTED_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::accepted_sha must be a full 40-hex SHA."; exit 1; }
+          [[ "$ACCEPTED_TREE" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::accepted_tree must be a full 40-hex tree."; exit 1; }
+          [[ "$ACCEPTED_MANIFEST_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::accepted_manifest_sha256 must be 64 hex characters."; exit 1; }
+          [[ "$GATE_WORKFLOW_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::gate_workflow_sha256 must be 64 hex characters."; exit 1; }
+          work="$RUNNER_TEMP/rume-accepted-source"
+          rm -rf "$work"
+          mkdir -p "$work"
+          git -C "$work" init -q
+          git -C "$work" remote add private-gitea "$PRIVATE_GITEA_URL"
+          git -C "$work" fetch --no-tags private-gitea "$ACCEPTED_SHA" '+refs/heads/release-gates:refs/remotes/private-gitea/release-gates' '+refs/tags/*:refs/tags/private-gitea/*'
+          git -C "$work" checkout -q --detach "$ACCEPTED_SHA"
+          test "$(git -C "$work" rev-parse HEAD)" = "$ACCEPTED_SHA"
+          test "$(git -C "$work" rev-parse 'HEAD^{tree}')" = "$ACCEPTED_TREE"
+          test -f "$work/scripts/release/verify_gate.py"
+          git -C "$work" show "refs/remotes/private-gitea/release-gates:manifests/$ACCEPTED_SHA.json" > "$RUNNER_TEMP/gate.json"
+          printf '%s' "$ACCEPTED_MANIFEST_JSON" > "$RUNNER_TEMP/caller-manifest.json"
+          if [[ -n "$ACCEPTED_TAG" ]]; then
+            tag_commit="$(git -C "$work" rev-parse "refs/tags/private-gitea/$ACCEPTED_TAG^{commit}")"
+            test "$tag_commit" = "$ACCEPTED_SHA" || { echo "::error::Private tag does not match accepted_sha."; exit 1; }
+          fi
+
+      - name: Run the accepted commit's hash-verified gate
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/rume-accepted-source"
+          GATE_FILE="$RUNNER_TEMP/gate.json" \
+          CALLER_MANIFEST_FILE="$RUNNER_TEMP/caller-manifest.json" \
+          python3 "$work/scripts/release/verify_gate.py"

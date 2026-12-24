@@ -194,13 +194,42 @@ export function createWaker({
   const timers = new Map() // name -> timeout
   const attempts = new Map() // deliveryId -> model/full wakes
   const rumeTried = new Set() // deliveryId -> Rume already tried
+  // Persisted wake events are the source of truth after restart. A batch is one
+  // event for the recipient, not one event per delivery.
+  const persistedEvents = Array.isArray(store?.data?.wakeEvents) ? store.data.wakeEvents : []
+  for (const event of persistedEvents) {
+    if (!event || typeof event.agent !== 'string') continue
+    const at = Number(event.at)
+    if (!Number.isFinite(at)) continue
+    const recent = history.get(event.agent) || []
+    recent.push(at)
+    history.set(event.agent, recent)
+  }
   for (const delivery of store?.data?.deliveries || []) {
-    if (delivery?.wakeAttempts > 0) attempts.set(delivery.id, delivery.wakeAttempts)
-    if (delivery?.lastWakeAttemptAt) {
+    if (!delivery) continue
+    if (delivery.wakeAttempts > 0) attempts.set(delivery.id, delivery.wakeAttempts)
+    // Older files stored one timestamp on each delivery. Use that fallback only
+    // for agents without their own persisted wake events, and dedupe a batch
+    // timestamp.
+    const hasEvent = persistedEvents.some((event) => event?.agent === delivery.recipient)
+    if (hasEvent || !delivery.lastWakeAttemptAt) continue
+    const at = Date.parse(delivery.lastWakeAttemptAt)
+    if (Number.isFinite(at)) {
       const recent = history.get(delivery.recipient) || []
-      recent.push(Date.parse(delivery.lastWakeAttemptAt))
-      history.set(delivery.recipient, recent.filter(Number.isFinite))
+      if (!recent.includes(at)) recent.push(at)
+      history.set(delivery.recipient, recent)
     }
+  }
+  const persistWakeEvent = (name, at) => {
+    if (typeof store?.recordWakeEvent === 'function') {
+      store.recordWakeEvent(name, at)
+      return
+    }
+    // Compatibility for an older store object: keep the same persisted shape
+    // and let the caller's touch() write it.
+    if (!store?.data) return
+    if (!Array.isArray(store.data.wakeEvents)) store.data.wakeEvents = []
+    store.data.wakeEvents.push({ agent: name, at })
   }
   let closed = false
 
@@ -301,9 +330,12 @@ export function createWaker({
 
   /** Answer each queued delivery Rume can answer. Returns still-queued items. */
   function runRumeAnswers(name) {
-    const pending = store.queuedFor(name).filter((d) => (d.mode !== 'rume' && d.mode !== 'cheap-model') || d.origin === 'answer')
+    // Answer-origin rows are already-authored content; never try to answer
+    // them, and never mark them answered through a backend.
+    const pending = store.queuedFor(name).filter(
+      (d) => d.origin !== 'answer' && d.mode !== 'rume' && d.mode !== 'cheap-model',
+    )
     for (const delivery of pending) {
-      if (delivery.origin === 'answer') continue
       if (rumeTried.has(delivery.id)) continue
       rumeTried.add(delivery.id)
       const message = store.data.messages.find((m) => m.id === delivery.messageId)
@@ -325,34 +357,37 @@ export function createWaker({
     const agent = agentOf(name)
     if (!agent || agent.archived) return
 
-    const { maxWakes, windowMs, timeoutMs, maxAttempts, batchMs, graceMs } = settings()
+    const { maxWakes, windowMs, timeoutMs, maxAttempts, batchMs } = settings()
     const queued = queuedFor(name)
     if (!queued.length) return
 
-    // Rume answers only fresh questions. Answer-origin deliveries are last-mile
-    // content and are handled below only by live/full-agent paths.
+    // Rume answers only fresh questions. Answer-origin deliveries are
+    // last-mile content: live inbox or the recipient's full-agent target only.
     const pending = queued.filter((d) => d.origin !== 'answer' && d.mode !== 'rume' && d.mode !== 'cheap-model')
     if (!pending.length && !queued.some((d) => d.origin === 'answer')) return
-    const remaining = runRumeAnswers(name).filter(
-      (d) => (d.origin !== 'answer' && d.mode !== 'rume' && d.mode !== 'cheap-model') || d.origin === 'answer',
-    )
-    if (!remaining.length) return
-
+    const remaining = runRumeAnswers(name)
     const target = targetFor(name)
-    // Answer-origin deliveries bypass the cheap/Rume rungs even when the
-    // recipient also has a backend configured.
-    const answerOnly = remaining.every((d) => d.origin === 'answer')
-    const useBackend = !answerOnly && canUseBackend(name, mode)
-    if (!useBackend && !target) return
+    const canAttempt = (d) => Math.max(attempts.get(d.id) || 0, d.wakeAttempts || 0) < maxAttempts
+    const fresh = remaining.filter(
+      (d) => d.origin !== 'answer' && d.mode !== 'rume' && d.mode !== 'cheap-model' && canAttempt(d),
+    )
+    const answerDeliveries = remaining.filter((d) => d.origin === 'answer' && canAttempt(d))
 
-    // One model/full wake per delivery, persisted on the delivery so a restart
-    // cannot repeat a wake that already consumed its attempt.
-    const wakeable = remaining.filter((d) => Math.max(attempts.get(d.id) || 0, d.wakeAttempts || 0) < maxAttempts)
-    if (!wakeable.length) return
+    // A backend may answer fresh questions for cheap-model/full-agent, but an
+    // answer-origin row must never enter its prompt or be marked answered by
+    // it. Only a current full-agent recipient gets those rows via its target.
+    const useBackend = canUseBackend(name, mode) && fresh.length > 0
+    const backendDeliveries = useBackend ? fresh : []
+    const fullDeliveries = target
+      ? (useBackend ? answerDeliveries : [...fresh, ...answerDeliveries])
+      : []
+    if (!useBackend && !fullDeliveries.length) return
 
-    // Let a burst of mentions accumulate before paying for one batched call.
-    if (!answerOnly && (mode === 'cheap-model' || (mode === 'full-agent' && useBackend))) {
-      const oldest = wakeable.reduce((min, d) => Math.min(min, Date.parse(d.createdAt) || Date.now()), Date.now())
+    // Let a burst of fresh mentions accumulate before paying for one batched
+    // backend call. Answer-origin deliveries ride along in this operation, but
+    // they never enter the backend prompt.
+    if (useBackend && fresh.length) {
+      const oldest = fresh.reduce((min, d) => Math.min(min, Date.parse(d.createdAt) || Date.now()), Date.now())
       const wait = batchMs - (Date.now() - oldest)
       if (wait > 0) {
         schedule(name, wait)
@@ -360,6 +395,11 @@ export function createWaker({
       }
     }
 
+    // One model/full wake event per recipient operation, not per delivery.
+    // Attempts are still recorded per delivery so restart cannot repeat one.
+    const eventDeliveries = [...backendDeliveries]
+    for (const d of fullDeliveries) if (!eventDeliveries.includes(d)) eventDeliveries.push(d)
+    if (!eventDeliveries.length) return
     const now = Date.now()
     const recent = (history.get(name) || []).filter((t) => now - t < windowMs)
     if (recent.length >= maxWakes) {
@@ -368,8 +408,9 @@ export function createWaker({
     }
     recent.push(now)
     history.set(name, recent)
+    persistWakeEvent(name, now)
     const attemptedAt = new Date(now).toISOString()
-    for (const d of wakeable) {
+    for (const d of eventDeliveries) {
       attempts.set(d.id, Math.max(attempts.get(d.id) || 0, d.wakeAttempts || 0) + 1)
       d.wakeAttempts = attempts.get(d.id)
       d.lastWakeAttemptAt = attemptedAt
@@ -377,22 +418,29 @@ export function createWaker({
     store.touch()
 
     const byId = new Map(store.data.messages.map((m) => [m.id, m]))
-    const messages = wakeable.map((d) => byId.get(d.messageId)).filter(Boolean)
-    if (!messages.length) return
-    const vars = {
-      name,
-      count: messages.length,
-      messageIds: messages.map((m) => m.id).join(','),
-      prompt: '',
+    const makeVars = (deliveries) => {
+      const messages = deliveries.map((d) => byId.get(d.messageId)).filter(Boolean)
+      const vars = {
+        name,
+        count: messages.length,
+        messageIds: messages.map((m) => m.id).join(','),
+        prompt: '',
+      }
+      vars.prompt = target?.prompt
+        ? fill(target.prompt, { name, count: messages.length }) + '\n' + wakePrompt(name, messages)
+        : wakePrompt(name, messages)
+      return { messages, vars }
     }
-    vars.prompt = target?.prompt
-      ? fill(target.prompt, { name, count: messages.length }) + '\n' + wakePrompt(name, messages)
-      : wakePrompt(name, messages)
 
+    // One event per wake operation, already persisted above. The operation
+    // may include a backend batch and a full-agent target (answer deliveries
+    // plus unanswered fresh questions); it is still one wake.
     running.set(name, true)
     try {
       if (useBackend) {
         const backend = backendFor(readConfig(), name, agent)
+        const { messages, vars } = makeVars(backendDeliveries)
+        if (!messages.length) return
         const prompt = cheapPrompt(name, messages, { agent, facts: agent.facts || [] })
         noteWake(name, `cheap-model: ${backend.id} (${messages.length} message(s))`)
         const result = await backendImpl(backend, prompt, { timeoutMs })
@@ -408,7 +456,8 @@ export function createWaker({
             mode: 'cheap-model', backend: backend.id, model: usage.model, calls: 1, note: `failed: ${result.error || ''}`,
           })
           if (mode === 'full-agent' && target) {
-            await runFullWake(name, target, messages, vars, timeoutMs)
+            const full = makeVars([...fresh, ...answerDeliveries])
+            await runFullWake(name, target, full.messages, full.vars, timeoutMs)
           }
           return
         }
@@ -420,7 +469,7 @@ export function createWaker({
         for (const [index, message] of messages.entries()) {
           const text = answers.get(message.id)
           if (!text) continue
-          const delivery = wakeable.find((d) => d.messageId === message.id)
+          const delivery = fresh.find((d) => d.messageId === message.id)
           if (!delivery) continue
           const firstAnswered = answered.length === 0
           const applied = store.deliverAnswer(name, delivery.id, {
@@ -449,27 +498,26 @@ export function createWaker({
           note: `cheap model answered ${answered.length}/${messages.length} question(s)`,
         })
         noteWake(name, `cheap-model answered ${answered.length}/${messages.length} question(s)`)
-        if (mode === 'full-agent' && target) {
-          const unanswered = messages.filter((m) => !answered.includes(m.id))
-          if (unanswered.length) {
-            const fullVars = {
-              ...vars,
-              count: unanswered.length,
-              messageIds: unanswered.map((m) => m.id).join(','),
-              prompt: wakePrompt(name, unanswered),
-            }
-            await runFullWake(name, target, unanswered, fullVars, timeoutMs)
+        if (target) {
+          const full = [...answerDeliveries]
+          for (const delivery of fresh) {
+            if (!answered.includes(delivery.messageId)) full.push(delivery)
+          }
+          if (full.length) {
+            const fullWake = makeVars(full)
+            await runFullWake(name, target, fullWake.messages, fullWake.vars, timeoutMs)
           }
         }
         return
       }
-      await runFullWake(name, target, messages, vars, timeoutMs)
+      const fullWake = makeVars(fullDeliveries)
+      if (fullWake.messages.length) await runFullWake(name, target, fullWake.messages, fullWake.vars, timeoutMs)
     } finally {
       running.delete(name)
     }
     // Anything that arrived while the operation ran gets its own turn.
-    const fresh = store.queuedFor(name).filter((d) => (attempts.get(d.id) || 0) < settings().maxAttempts)
-    if (!closed && fresh.length) schedule(name, settings().graceMs)
+    const arrivedDuringWake = store.queuedFor(name).filter((d) => (attempts.get(d.id) || 0) < settings().maxAttempts)
+    if (!closed && arrivedDuringWake.length) schedule(name, settings().graceMs)
   }
 
   async function runFullWake(name, target, messages, vars, timeoutMs) {
@@ -622,9 +670,14 @@ export function createWaker({
       if (mode === 'off' || mode === 'live') continue
       if (!store.data.agents[name]) continue
       const queued = store.queuedFor(name).filter((d) => {
-        // Answer-origin deliveries are only wakeable for a full-agent target.
-        if (d.origin === 'answer' && mode !== 'full-agent') return false
-        if (d.mode === 'rume' || d.mode === 'cheap-model') return false
+        if (d.origin === 'answer') {
+          // Filter by the recipient's current mode, not the return delivery's
+          // stored mode (Rume/cheap may have authored the answer).
+          if (mode !== 'full-agent' || !targetFor(name)) return false
+        } else if (d.mode === 'rume' || d.mode === 'cheap-model') {
+          // Stored return-mode rows must never be re-answered as fresh questions.
+          return false
+        }
         if (Math.max(attempts.get(d.id) || 0, d.wakeAttempts || 0) >= settings().maxAttempts) return false
         if (mode === 'rume-answer' && rumeTried.has(d.id)) return false
         return true

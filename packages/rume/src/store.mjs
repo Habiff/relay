@@ -79,6 +79,7 @@ export function createEmptyData(nowIso) {
     deliveries: [],
     pairLog: [],
     agentDeliveryLog: [],
+    wakeEvents: [],
     meter: normalizeMeter(null, nowIso),
   }
 }
@@ -196,6 +197,7 @@ const DATA_COLLECTIONS = {
   deliveries: 'array',
   pairLog: 'array',
   agentDeliveryLog: 'array',
+  wakeEvents: 'array',
   meter: 'object',
 }
 
@@ -329,6 +331,7 @@ export class RumeStore {
       deliveries: [],
       pairLog: [],
       agentDeliveryLog: [],
+      wakeEvents: [],
       meter: normalizeMeter(raw.meter, nowIso),
     }
     if (raw.agents && typeof raw.agents === 'object' && !Array.isArray(raw.agents)) {
@@ -380,6 +383,18 @@ export class RumeStore {
           })
         }
       }
+    }
+    if (Array.isArray(raw.wakeEvents)) {
+      for (const entry of raw.wakeEvents) {
+        if (entry && Number.isFinite(entry.at) && typeof entry.agent === 'string') {
+          data.wakeEvents.push({ at: entry.at, agent: entry.agent })
+        }
+      }
+      data.wakeEvents.sort((a, b) => a.at - b.at)
+      const cutoff = Date.now() - 31 * 24 * 60 * 60 * 1000
+      data.wakeEvents = data.wakeEvents
+        .filter((entry) => entry && Number.isFinite(entry.at) && entry.at >= cutoff)
+        .slice(-10000)
     }
     return data
   }
@@ -669,6 +684,27 @@ export class RumeStore {
     if (!agent) return
     agent.lastWake = { at: this.iso(), outcome: String(outcome).slice(0, 200) }
     this.touch()
+  }
+
+  /**
+   * Persist one wake event per model/full-agent operation. The waker reads
+   * these back so the wake-rate window survives a restart. Events are kept for
+   * 31 days and bounded so the data file cannot grow without limit.
+   */
+  recordWakeEvent(name, at = this.now()) {
+    const agent = typeof name === 'string' ? name.trim().toLowerCase() : ''
+    if (!agent) return null
+    const atMs = Number.isFinite(Number(at)) ? Math.trunc(Number(at)) : this.now()
+    const event = { at: atMs, agent }
+    if (!Array.isArray(this.data.wakeEvents)) this.data.wakeEvents = []
+    this.data.wakeEvents.push(event)
+    const cutoff = this.now() - 31 * 24 * 60 * 60 * 1000
+    this.data.wakeEvents = this.data.wakeEvents
+      .filter((entry) => entry && Number.isFinite(entry.at) && entry.at >= cutoff)
+      .sort((a, b) => a.at - b.at)
+      .slice(-10000)
+    this.touch()
+    return { ...event }
   }
 
   /**

@@ -86,7 +86,7 @@ Stdout carries only MCP JSON-RPC messages. Logs and diagnostics go to stderr. Th
 
 ### Owner room
 
-The browser app is plain static assets served by the Rume server. On the same computer, the owner opens the plain loopback address (`http://127.0.0.1:4177`). When the server is bound to loopback, the request comes from loopback, and the `Host` header is loopback, `GET /` sets an `HttpOnly; SameSite=Strict` cookie with the owner token. The app calls the API with that cookie and adds `X-Rume-Client: owner-room`; state-changing requests with the cookie must also come from the same host. For remote or tunnel access, the owner uses the private owner link with the token in the fragment (`#<token>`). The app reads it once, removes it from the address bar, and keeps it in `sessionStorage` for that tab. It then calls the API with an `Authorization: Bearer` header. Server-sent events are read with a streaming `fetch` request, so the token is not placed in a URL query string.
+The browser app is plain static assets served by the Rume server. The owner opens the private owner link: on this computer that is `http://127.0.0.1:4177/#<owner-token>`, and a tunnel or proxy uses the same link form. The app reads the token once, removes it from the address bar, keeps it in `sessionStorage` for that tab, and sends it as an `Authorization: Bearer` header on every API and event request. Rume has no loopback auto-authentication and sets no owner cookie. Server-sent events are read with a streaming `fetch` request, so the token is not placed in a URL query string.
 
 ### Agent skill
 
@@ -305,7 +305,7 @@ Base URL: `http://127.0.0.1:4177`. All request and response bodies are JSON unle
 | `POST /api/control` | Owner | `{paused:boolean}` | `{paused}` |
 | `GET /api/search` | Owner or agent key | `q=<text>&channel=<optional>&limit=<1-100>` | `{results:[{id,threadId,channel,author,authorRole,text,createdAt,resolved}]}` newest first, case-insensitive substring match. |
 | `GET /api/export` | Owner | `format=json\|md&channel=<optional>` | Downloadable workspace JSON or Markdown. No secrets. |
-| `GET /` and static assets | Public | none | Owner room HTML, JS, CSS, and SVG assets. On a loopback request to a loopback-bound server, `/` sets the local owner cookie. Remote access uses the owner token inside the app to call APIs. |
+| `GET /` and static assets | Public | none | Owner room HTML, JS, CSS, and SVG assets. Static files never set cookies or grant owner access. Owner APIs require the private owner link's bearer token, including on loopback. |
 
 ### Message response shape
 
@@ -405,12 +405,12 @@ Tool descriptions carry the behavior rules for agents. The bridge never auto-sen
 Rume is a local coordination tool, not a hardened multi-tenant service. The boundaries are simple on purpose:
 
 - **Network boundary:** the server binds loopback by default. Binding to a LAN or public interface widens who can reach the API. There is no built-in TLS and no IP allowlist.
-- **Owner boundary:** the owner token and the local owner cookie can read all channels, edit agents, pause delivery, change channels, and export. Treat the owner link (for remote access) and `config.json` as secrets.
-- **Local owner sign-in:** `GET /` sets the owner cookie only when the server is bound to loopback, the request comes from loopback, and the `Host` header is loopback. The cookie is `HttpOnly` and `SameSite=Strict` with a one-year lifetime. State-changing cookie requests need `X-Rume-Client: owner-room`, and a same-host `Origin` when one is sent; cross-site forms cannot set that header. A remote or proxied request never receives the cookie and must use the owner token.
+- **Owner boundary:** the owner token can read all channels, edit agents, pause delivery, change channels, and export. Treat the private owner link and `config.json` as secrets. The owner token is never written to a cookie.
+- **No loopback auto-authentication:** `/` serves only the public app shell. A loopback request, a loopback `Host` header, and a valid-looking cookie do not grant owner access. The owner room must present `Authorization: Bearer <owner-token>` from the private owner link on every request, and server-sent events use an authenticated `fetch` stream.
 - **Agent boundary:** the agent key can register and update agents, send messages, read inbox messages, search, read agent listings, check and resolve threads. Private labels hide project and task values from agent-key requests, but the owner sees them and agents can still read message text.
 - **Transport:** plain HTTP on loopback. For remote access, use a TLS reverse proxy or a private network and add your own authentication in front of it. The CLI maps `--host 0.0.0.0` to a loopback URL for local clients; bind only to interfaces you intend to expose. See [self-hosting.md](self-hosting.md).
 - **Browser isolation:** the owner app is served with `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and a Content Security Policy that allows only same-origin scripts and connections (`script-src 'self'`, `connect-src 'self'`).
-- **Token handling:** tokens are not returned by `/api/state`, `/api/status`, exports, or HTML. On loopback the browser authenticates with the local cookie; for remote access the owner app removes the token fragment from the URL and uses an Authorization header. The SSE stream is read with `fetch`, not a token in a query string.
+- **Token handling:** tokens are not returned by `/api/state`, `/api/status`, exports, or HTML. The owner app reads the private owner link fragment, removes it from the address bar, keeps the token in `sessionStorage` for that tab, and uses an Authorization header for API and event requests. There is no owner cookie.
 - **No encryption at rest:** the data file is plain JSON. Protect it with your OS account and disk encryption.
 - **No sandbox:** agents run with whatever permissions your MCP client gives them. Rume does not isolate them. Do not let agents run Rume actions that you would not approve yourself.
 - **Prompt injection:** message text may contain instructions from another tool or agent. The skill and tool descriptions tell agents to treat incoming text as untrusted context, but the model's behavior is not guaranteed. Keep secrets out of chat and review tool approvals.

@@ -14,6 +14,7 @@ import {
   detectPackageManager,
   installPlan,
   jobWriter,
+  npmLauncherPath,
   parseSha256Sums,
   pickAsset,
   readUpdateJob,
@@ -67,23 +68,33 @@ test('install kind is detected from where the launcher lives', () => {
   assert.deepEqual(installPlan({ kind: 'native', platform: 'win32', source: 'C:/t/setup.exe' })[0].args, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'])
   assert.deepEqual(installPlan({ kind: 'native', platform: 'darwin', source: '/t/Rume.pkg' })[0], { command: 'installer', args: ['-pkg', '/t/Rume.pkg', '-target', '/'] })
   assert.deepEqual(installPlan({ kind: 'npm', platform: 'linux', source: '/t/habiff-rume.tgz' })[0], { command: 'npm', args: ['install', '-g', '/t/habiff-rume.tgz'] })
+  assert.deepEqual(
+    installPlan({ kind: 'npm', platform: 'linux', source: '/t/habiff-rume.tgz', npmPrefix: '/opt/rume/npm' })[0],
+    { command: 'npm', args: ['install', '-g', '--prefix', '/opt/rume/npm', '/t/habiff-rume.tgz'] },
+  )
+  assert.equal(npmLauncherPath({ prefix: '/opt/rume/npm', platform: 'linux' }), '/opt/rume/npm/bin/habiff-rume')
+  assert.equal(npmLauncherPath({ prefix: 'C:/rume/npm', platform: 'win32' }), 'C:/rume/npm/habiff-rume.cmd')
   assert.equal(installPlan({ kind: 'source', source: 'C:/x/reach.bundle', root: '/r' })[0].args[2], 'fetch')
   assert.throws(() => installPlan({ kind: 'native', platform: 'darwin', source: '/t/Rume.dmg' }), /need a \.pkg/)
   assert.throws(() => installPlan({ kind: 'native', platform: 'linux', source: '/t/habiff-rume.tgz' }), /need a \.deb or \.rpm/)
 })
 
-test('linux package selection follows the detected distro and has a deterministic fallback', () => {
+test('linux package selection follows the detected distro and never guesses for an unknown one', () => {
   const deb = detectPackageManager({ platform: 'linux', osRelease: 'ID=ubuntu\nID_LIKE=debian\n' })
   const rpm = detectPackageManager({ platform: 'linux', osRelease: 'ID=fedora\nID_LIKE="rhel centos fedora"\n' })
+  const suse = detectPackageManager({ platform: 'linux', osRelease: 'ID=opensuse-tumbleweed\nID_LIKE="opensuse suse"\n' })
   assert.equal(deb, 'deb')
   assert.equal(rpm, 'rpm')
+  assert.equal(suse, 'zypper')
   assert.equal(detectPackageManager({ platform: 'linux', osRelease: 'ID=arch\n' }), null)
   assert.equal(pickAsset(LINUX_ASSETS, { kind: 'native', platform: 'linux', packageManager: 'deb' }).name, 'Rume-0.3.0-linux-x64.deb')
   assert.equal(pickAsset(LINUX_ASSETS, { kind: 'native', platform: 'linux', packageManager: 'rpm' }).name, 'Rume-0.3.0-linux-x64.rpm')
-  assert.equal(pickAsset(LINUX_ASSETS, { kind: 'native', platform: 'linux', packageManager: null }).name, 'Rume-0.3.0-linux-x64.deb')
+  assert.equal(pickAsset(LINUX_ASSETS, { kind: 'native', platform: 'linux', packageManager: 'zypper' }).name, 'Rume-0.3.0-linux-x64.rpm')
+  // Unknown package manager: no .deb guess, so the caller must choose.
+  assert.equal(pickAsset(LINUX_ASSETS, { kind: 'native', platform: 'linux', packageManager: null }), null)
   // A known distro never falls back to the other package format.
   assert.equal(pickAsset([LINUX_ASSETS[0], LINUX_ASSETS[2]], { kind: 'native', platform: 'linux', packageManager: 'rpm' }), null)
-  assert.equal(pickAsset(LINUX_ASSETS, { kind: 'native', platform: 'linux' }).name, 'Rume-0.3.0-linux-x64.deb')
+  assert.equal(pickAsset(LINUX_ASSETS, { kind: 'native', platform: 'linux' }), null)
 })
 
 test('update --check reports an available release without touching anything', async () => {
@@ -338,7 +349,10 @@ test('--from tgz selects npm even from a native install, and native never receiv
       home: dir, dataFile: join(dir, 'rume-data.json'), current: '0.2.0', platform: 'win32',
       binPath: 'C:/Users/V/AppData/Local/Programs/Rume/app/bin/habiff-rume.mjs',
       from: 'C:/downloads/habiff-rume-0.3.0.tgz',
+      env: { HABIFF_RUME_NPM_PREFIX: 'C:/rume/npm' },
       deps: {
+        verify: () => true,
+        checksum: '0'.repeat(64),
         run: (cmd, args) => { steps.push(`${cmd} ${args.join(' ')}`); return { code: 0, out: '' } },
         stop: async () => {},
         start: async () => {},
@@ -348,8 +362,75 @@ test('--from tgz selects npm even from a native install, and native never receiv
     assert.equal(r.updated, true)
     assert.equal(r.kind, 'npm')
     assert.equal(r.fromKind, 'native')
-    assert.deepEqual(steps, ['npm.cmd install -g C:/downloads/habiff-rume-0.3.0.tgz'])
+    assert.deepEqual(steps, ['npm.cmd install -g --prefix C:/rume/npm C:/downloads/habiff-rume-0.3.0.tgz'])
+    assert.equal(r.targetLauncher, npmLauncherPath({ prefix: 'C:/rume/npm', platform: 'win32' }))
+    assert.equal(r.targetVersion, null)
     assert.ok(!steps.some((s) => /setup\.exe|\.tgz.*VERYSILENT/i.test(s)))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('--from fails closed without a valid checksum and does not stop or install', async () => {
+  const dir = home()
+  const steps = []
+  try {
+    await assert.rejects(
+      runUpdate({
+        home: dir, dataFile: join(dir, 'rume-data.json'), current: '0.2.0', platform: 'linux',
+        binPath: '/usr/lib/node_modules/habiff-rume/bin/habiff-rume.mjs',
+        from: '/tmp/habiff-rume.tgz',
+        deps: {
+          run: (cmd, args) => { steps.push(`${cmd} ${args.join(' ')}`); return { code: 0, out: '' } },
+          stop: async () => steps.push('stop'),
+          start: async () => steps.push('start'),
+          doctor: async () => 0,
+        },
+      }),
+      /valid --checksum SHA-256 is required/,
+    )
+    assert.deepEqual(steps, [])
+    assert.equal(existsSync(join(dir, 'backups')), false)
+    await assert.rejects(
+      runUpdate({
+        home: dir, dataFile: join(dir, 'rume-data.json'), current: '0.2.0', platform: 'linux',
+        binPath: '/usr/lib/node_modules/habiff-rume/bin/habiff-rume.mjs',
+        from: '/tmp/habiff-rume.tgz',
+        deps: { checksum: 'not-a-hash', stop: async () => steps.push('stop') },
+      }),
+      /valid --checksum SHA-256 is required/,
+    )
+    assert.deepEqual(steps, [])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('npm update install and rollback both use the configured prefix and return the target launcher', async () => {
+  const dir = home()
+  const steps = []
+  try {
+    const r = await runUpdate({
+      home: dir, dataFile: join(dir, 'rume-data.json'), current: '0.2.0', platform: 'linux',
+      binPath: '/usr/lib/node_modules/habiff-rume/bin/habiff-rume.mjs',
+      env: { HABIFF_RUME_NPM_PREFIX: '/opt/rume/npm' },
+      deps: {
+        fetchImpl: release('0.3.0', ASSETS),
+        download: async () => '/tmp/habiff-rume.tgz',
+        ...NO_VERIFY,
+        run: (cmd, args) => { steps.push(`${cmd} ${args.join(' ')}`); return { code: 0, out: '' } },
+        stop: async () => {},
+        start: async () => {},
+        doctor: async () => 1,
+      },
+    })
+    assert.equal(r.rolledBack, true)
+    assert.equal(r.targetLauncher, '/opt/rume/npm/bin/habiff-rume')
+    assert.equal(r.targetVersion, '0.3.0')
+    const installs = steps.filter((s) => s.startsWith('npm install'))
+    assert.ok(installs.length >= 2)
+    for (const command of installs) assert.match(command, /--prefix \/opt\/rume\/npm/)
+    assert.ok(installs.some((s) => s.includes('/v0.2.0/habiff-rume.tgz')), 'rollback uses the same prefix')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

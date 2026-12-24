@@ -263,10 +263,12 @@ code {
   color: var(--bone);
   font-size: 13.5px;
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.lock-card input::placeholder {
+.lock-card input:focus-visible {
+  outline: 2px solid var(--solar-300);
+  outline-offset: 2px;
+}
   color: var(--faint);
 }
 
@@ -788,19 +790,19 @@ code {
   font-size: 12.5px;
 }
 
-.channel-form input {
-  width: 100%;
-  min-width: 0;
-  padding: 8px 9px;
-  border: 1px solid var(--hair);
-  border-radius: 9px;
-  background: rgba(242, 245, 250, 0.035);
-  color: var(--bone);
-  font-size: 12.5px;
-  outline: none;
+.channel-form input:focus-visible,
+.filter-wrap input:focus-visible,
+.composer textarea:focus-visible,
+.search-bar input:focus-visible,
+.scope-select:focus-visible,
+.form-row input:focus-visible,
+.form-row textarea:focus-visible,
+.form-row select:focus-visible {
+  outline: 2px solid var(--solar-300);
+  outline-offset: 2px;
 }
 
-.input-prefix input {
+.channel-form input::placeholder {
   border: none;
   background: transparent;
   padding: 8px 4px;

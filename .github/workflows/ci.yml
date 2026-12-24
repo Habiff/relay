@@ -1,310 +1,258 @@
 name: CI
 
+# Lightweight checks run on the private Gitea runner. Builds, test suites,
+# installs and packages run only on the AWS Build Box, after the accepted
+# private-Gitea provenance gate. No job uses a GitHub-hosted runner.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_call:
+    inputs:
+      accepted_sha:
+        required: true
+        type: string
+      accepted_tree:
+        required: true
+        type: string
+      accepted_manifest_json:
+        required: true
+        type: string
+      accepted_manifest_sha256:
+        required: true
+        type: string
+      gate_workflow_sha256:
+        required: true
+        type: string
+      tag:
+        required: false
+        type: string
+        default: ''
+      submit_to_aws:
+        required: false
+        type: boolean
+        default: true
   workflow_dispatch:
+    inputs:
+      accepted_sha:
+        description: Full accepted private-Gitea commit SHA
+        required: true
+        type: string
+      accepted_tree:
+        description: Full accepted Git tree SHA
+        required: true
+        type: string
+      accepted_manifest_json:
+        description: Canonical gate-record manifest JSON
+        required: true
+        type: string
+      accepted_manifest_sha256:
+        description: SHA-256 of the canonical gate-record manifest
+        required: true
+        type: string
+      gate_workflow_sha256:
+        description: SHA-256 of the reviewed verify_gate.py in the accepted commit
+        required: true
+        type: string
+      tag:
+        description: Optional matching release tag
+        required: false
+        type: string
+        default: ''
+      submit_to_aws:
+        description: Submit the heavy build/test plan to AWS Build Box
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
+  cancel-in-progress: false
 
 jobs:
-  test:
-    name: Test Node ${{ matrix.node }} on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            node: "22.20.0"
-          - os: ubuntu-latest
-            node: "24.x"
-          - os: windows-latest
-            node: "24.x"
-          - os: macos-latest
-            node: "24.x"
+  verify-source:
+    name: Verify accepted private-Gitea source
+    if: github.event_name != 'push' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/accepted-source.yml
+    with:
+      accepted_sha: ${{ inputs.accepted_sha }}
+      accepted_tree: ${{ inputs.accepted_tree }}
+      accepted_manifest_json: ${{ inputs.accepted_manifest_json }}
+      accepted_manifest_sha256: ${{ inputs.accepted_manifest_sha256 }}
+      gate_workflow_sha256: ${{ inputs.gate_workflow_sha256 }}
+      tag: ${{ inputs.tag }}
+
+  # Push/PR runs are only entry points. They still need an accepted private
+  # Gitea source; no caller can silently build an unverified GitHub ref.
+  refuse-unverified-push:
+    name: Require accepted-source dispatch for verification
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ohio-gitea
     steps:
-      - name: Check out
+      - name: Refuse GitHub-only refs
+        run: |
+          echo "::error::CI must be dispatched with accepted_sha, accepted_tree and the acceptance manifest from private Gitea. GitHub is a mirror, not the source of truth."
+          exit 1
+
+  lightweight:
+    name: Static provenance and manifest checks
+    needs: verify-source
+    if: github.event_name != 'push' && github.event_name != 'pull_request'
+    runs-on: ohio-gitea
+    steps:
+      - name: Check out accepted private-Gitea commit
         uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.PRIVATE_GITEA_REPOSITORY || 'Habiff/rume' }}
+          ref: ${{ needs.verify-source.outputs.accepted_sha }}
+          fetch-depth: 0
+
+      - name: Require exact tree and package version
+        shell: bash
+        env:
+          ACCEPTED_SHA: ${{ needs.verify-source.outputs.accepted_sha }}
+          ACCEPTED_TREE: ${{ needs.verify-source.outputs.accepted_tree }}
+          ACCEPTED_VERSION: ${{ needs.verify-source.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$ACCEPTED_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$ACCEPTED_TREE"
+          version="$(node -p "JSON.parse(require('fs').readFileSync('packages/rume/package.json','utf8')).version")"
+          test "$version" = "$ACCEPTED_VERSION"
+          echo "Lightweight checks accept only $ACCEPTED_SHA tree $ACCEPTED_TREE (Rume $version)."
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
-          cache: npm
+          node-version: "22.20.0"
 
-      - name: Install locked dependencies
-        run: npm ci --no-audit --no-fund
-
-      - name: Test Rume
-        run: npm test
-
-      - name: Typecheck website
-        if: matrix.os == 'ubuntu-latest'
-        run: npm run typecheck
-
-      - name: Build website
-        if: matrix.os == 'ubuntu-latest'
-        run: npm run build
-
-  native:
-    name: ${{ matrix.name }}
-    needs: test
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Build Windows x64 installer
-            runner: windows-latest
-            arch: x64
-            build: node scripts/packaging/build-windows.mjs
-            artifact: rume-native-windows-x64
-            path: dist-installers/Rume-*-windows-x64-setup.exe
-          - name: Build macOS x64 installer
-            runner: macos-15-intel
-            arch: x64
-            build: node scripts/packaging/build-macos.mjs
-            artifact: rume-native-macos-x64
-            path: dist-installers/Rume-*-macos-x64.pkg
-          - name: Build macOS arm64 installer
-            runner: macos-15
-            arch: arm64
-            build: node scripts/packaging/build-macos.mjs
-            artifact: rume-native-macos-arm64
-            path: dist-installers/Rume-*-macos-arm64.pkg
-          - name: Build Linux x64 packages
-            runner: ubuntu-latest
-            arch: x64
-            build: node scripts/packaging/linux-build.mjs
-            artifact: rume-native-linux-x64
-            path: |
-              dist-installers/Rume-*-linux-x64.deb
-              dist-installers/Rume-*-linux-x64.rpm
-    env:
-      RUME_ARCH: ${{ matrix.arch }}
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24.x"
-
-      - name: Set up Go for the native Windows launcher
-        if: runner.os == 'Windows'
-        uses: actions/setup-go@v5
-        with:
-          go-version: "1.22.x"
-
-      - name: Set up Python for icon generation
-        if: runner.os != 'Windows'
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.x"
-
-      - name: Install Linux packaging tools
-        if: runner.os == 'Linux'
+      - name: Require clean accepted source and consistent versions
+        shell: bash
+        env:
+          RUME_REQUIRE_CLEAN: '1'
+          HABIFF_RUME_ACCEPTED_SHA: ${{ needs.verify-source.outputs.accepted_sha }}
+          HABIFF_RUME_ACCEPTED_TREE: ${{ needs.verify-source.outputs.accepted_tree }}
+          HABIFF_RUME_ACCEPTED_MANIFEST_SHA256: ${{ needs.verify-source.outputs.manifest_sha256 }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends dpkg-dev rpm cpio desktop-file-utils
-
-      - name: Locate Inno Setup compiler
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $roots = @(${env:ProgramFiles(x86)}, $env:ProgramFiles) | Where-Object { $_ }
-          $iscc = $roots |
-            ForEach-Object { Join-Path $_ 'Inno Setup 6\ISCC.exe' } |
-            Where-Object { Test-Path -LiteralPath $_ } |
-            Select-Object -First 1
-          if (-not $iscc) {
-            throw 'Inno Setup 6 ISCC.exe was not found on the Windows runner.'
+          set -euo pipefail
+          node --input-type=module - <<'NODE'
+          import { createBuildMetadata } from './scripts/packaging/common.mjs'
+          const metadata = createBuildMetadata({ requireClean: true })
+          if (metadata.dirty !== false || metadata.versionMatches !== true) {
+            throw new Error(`Dirty or version-mismatched source: ${JSON.stringify(metadata)}`)
           }
-          "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          Write-Host "Using Inno Setup compiler: $iscc"
+          console.log(JSON.stringify(metadata))
+          NODE
 
-      - name: Build native package
-        run: ${{ matrix.build }}
-
-      - name: Upload native artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.path }}
-          if-no-files-found: error
-          retention-days: 30
-
-  smoke-linux:
-    name: Smoke Linux packages
-    needs: native
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-
-      - name: Download Linux packages
-        uses: actions/download-artifact@v4
-        with:
-          name: rume-native-linux-x64
-          path: dist-installers
-
-      - name: Install .deb and exercise the installed package
+      - name: Static workflow checks only
         shell: bash
         run: |
           set -euo pipefail
-          version="$(node -p "require('./packages/rume/package.json').version")"
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ./dist-installers/Rume-*-linux-x64.deb desktop-file-utils
-          test "$(/usr/lib/habiff-rume/runtime/node --version)" = "v22.22.1"
-          test "$(/usr/bin/habiff-rume --version)" = "$version"
-          test "$(stat -c %a /usr/lib/habiff-rume/app/LICENSE)" = "644"
-          test "$(stat -c %a /usr/lib/habiff-rume/runtime/node)" = "755"
-          test "$(stat -c %a /usr/bin/habiff-rume)" = "755"
-          desktop-file-validate /usr/share/applications/rume.desktop
-          home="$(mktemp -d)"
-          RUME_TEST_BIN=/usr/bin/habiff-rume RUME_TEST_HOME="$home" RUME_TEST_PORT=43891 RUME_TEST_LABEL=deb node scripts/packaging/smoke-installed.mjs
-          sudo apt-get remove -y habiff-rume
-          test -s "$home/config.json"
-          test -s "$home/rume-data.json"
+          node --check packages/rume/src/cli.mjs
+          node --check packages/rume/src/server.mjs
+          node --check packages/rume/public/app.js
+          echo "Syntax/static checks passed. Tests and builds were submitted to AWS Build Box, not run on this runner."
 
-      - name: Install and exercise the .rpm package
+  submit-aws:
+    name: Submit build and test plan to AWS Build Box
+    needs: verify-source
+    if: github.event_name != 'push' && github.event_name != 'pull_request' && inputs.submit_to_aws
+    runs-on: ohio-gitea
+    env:
+      ACCEPTED_SHA: ${{ needs.verify-source.outputs.accepted_sha }}
+      ACCEPTED_TREE: ${{ needs.verify-source.outputs.accepted_tree }}
+      ACCEPTED_VERSION: ${{ needs.verify-source.outputs.version }}
+      ACCEPTED_MANIFEST_SHA256: ${{ needs.verify-source.outputs.manifest_sha256 }}
+      ACCEPTED_MANIFEST_JSON: ${{ needs.verify-source.outputs.manifest_json }}
+      BUILD_BOX_URL: ${{ vars.BUILD_BOX_CONTROL_URL || 'https://habiff-app-host.tail823ae1.ts.net:8447' }}
+      BUILD_BOX_REPO: ${{ vars.BUILD_BOX_REPOSITORY || 'https://github.com/Habiff/rume' }}
+      BUILD_BOX_LABEL: rume-${{ needs.verify-source.outputs.accepted_sha }}
+      BUILD_BOX_SOURCE: github-actions-ohio-gitea
+    steps:
+      - name: Submit to AWS Build Box (never run heavy work on this runner)
+        id: submit
         shell: bash
         run: |
           set -euo pipefail
-          version="$(node -p "require('./packages/rume/package.json').version")"
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends rpm
-          sudo rpm -i --replacepkgs ./dist-installers/Rume-*-linux-x64.rpm
-          test -x /usr/lib/habiff-rume/runtime/node
-          test "$(/usr/lib/habiff-rume/runtime/node --version)" = "v22.22.1"
-          test "$(/usr/bin/habiff-rume --version)" = "$version"
-          home="$(mktemp -d)"
-          RUME_TEST_BIN=/usr/bin/habiff-rume RUME_TEST_HOME="$home" RUME_TEST_PORT=43892 RUME_TEST_LABEL=rpm node scripts/packaging/smoke-installed.mjs
-          sudo rpm -e habiff-rume
-          test -s "$home/config.json"
-          test -s "$home/rume-data.json"
-
-  smoke-windows:
-    name: Smoke Windows installer
-    needs: native
-    runs-on: windows-latest
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-
-      - name: Download Windows installer
-        uses: actions/download-artifact@v4
-        with:
-          name: rume-native-windows-x64
-          path: dist-installers
-
-      - name: Install and exercise package
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $installer = Get-ChildItem dist-installers\Rume-*-windows-x64-setup.exe | Select-Object -First 1
-          $case = Join-Path $env:TEMP ('rume-win-' + [guid]::NewGuid().ToString('N'))
-          $app = Join-Path $case 'app with spaces'
-          $rumeHome = Join-Path $case 'home'
-          $desktopHome = Join-Path $case 'desktop-home'
-          New-Item -ItemType Directory -Force $rumeHome, $desktopHome | Out-Null
-          $args = '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('"/DIR=' + $app + '"')
-          $p = Start-Process -FilePath $installer.FullName -ArgumentList $args -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Installer exited $($p.ExitCode)" }
-          $env:RUME_TEST_BIN = Join-Path $app 'bin\habiff-rume.exe'
-          $env:RUME_TEST_HOME = $rumeHome
-          $env:RUME_TEST_PORT = '43894'
-          $env:RUME_TEST_LABEL = 'windows'
-          $env:RUME_TEST_DESKTOP_HOME = $desktopHome
-          node scripts/packaging/smoke-installed.mjs
-          $uninstaller = Join-Path $app 'unins000.exe'
-          $u = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
-          if ($u.ExitCode -ne 0) { throw "Uninstaller exited $($u.ExitCode)" }
-          if (Test-Path $app) { throw 'App directory remained after uninstall' }
-          if (-not (Test-Path (Join-Path $rumeHome 'config.json'))) { throw 'Config was removed by uninstall' }
-          if (-not (Test-Path (Join-Path $rumeHome 'rume-data.json'))) { throw 'History was removed by uninstall' }
-
-  smoke-macos:
-    name: Smoke macOS ${{ matrix.arch }}
-    needs: native
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15-intel
-            arch: x64
-            artifact: rume-native-macos-x64
-          - runner: macos-15
-            arch: arm64
-            artifact: rume-native-macos-arm64
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-
-      - name: Download macOS package
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: dist-installers
-
-      - name: Install and exercise package
+          command -v python3 >/dev/null 2>&1 || { echo "::error::python3 is required on ohio-gitea."; exit 1; }
+          export BUILD_BOX_URL ACCEPTED_SHA ACCEPTED_TREE ACCEPTED_VERSION ACCEPTED_MANIFEST_SHA256 ACCEPTED_MANIFEST_JSON BUILD_BOX_REPO BUILD_BOX_LABEL BUILD_BOX_SOURCE
+          python3 - <<'PY'
+          import json, os, urllib.request
+          url = os.environ['BUILD_BOX_URL'].rstrip('/')
+          sha = os.environ['ACCEPTED_SHA']
+          tree = os.environ['ACCEPTED_TREE']
+          version = os.environ['ACCEPTED_VERSION']
+          manifest = os.environ['ACCEPTED_MANIFEST_JSON']
+          manifest_sha = os.environ['ACCEPTED_MANIFEST_SHA256']
+          # The AWS lane checks out this exact accepted commit from the mirror
+          # (which was synchronized from private Gitea) and refuses any drift.
+          command = (
+              'set -euo pipefail\n'
+              'git init -q .accepted-check\n'
+              f'git -C .accepted-check fetch --no-tags origin {sha}\n'
+              'test "$(git -C .accepted-check rev-parse FETCH_HEAD)" = "' + sha + '"\n'
+              'test "$(git -C .accepted-check rev-parse FETCH_HEAD^{tree})" = "' + tree + '"\n'
+              'git -C .accepted-check checkout -q --detach ' + sha + '\n'
+              'cp -a .accepted-check/. .\n'
+              'printf %s "$RUME_ACCEPTED_MANIFEST_JSON" > /tmp/rume-accepted-manifest.json\n'
+              'actual=$(printf %s "$RUME_ACCEPTED_MANIFEST_JSON" | sha256sum | awk \'{print $1}\')\n'
+              f'test "$actual" = "{manifest_sha}"\n'
+              'npm ci --no-audit --no-fund\n'
+              'npm test\n'
+              'npm run typecheck\n'
+              'npm run build\n'
+              'RUME_ARCH=x64 node scripts/packaging/linux-build.mjs\n'
+              'node --input-type=module -e "import { packNpmPackage } from ./scripts/packaging/common.mjs; await packNpmPackage('"'"'dist-package'"'"')"\n'
+              'tar -xOf dist-package/habiff-rume.tgz package/build.json > /tmp/rume-build.json\n'
+              'node -e "const fs=require('"'"'fs'"'"');const m=JSON.parse(fs.readFileSync('"'"'/tmp/rume-build.json'"'"','"'"'utf8'"'"'));if(m.dirty!==false||m.versionMatches!==true||m.commit!==process.env.RUME_ACCEPTED_SHA||m.tree!==process.env.RUME_ACCEPTED_TREE)throw new Error(JSON.stringify(m));console.log('"'"'build.json verified'"'"',m.commit,m.tree)"\n'
+              'cd dist-installers && sha256sum -- * > SHA256SUMS && cat SHA256SUMS\n'
+          )
+          body = {
+              'pc_cpu_pct': 100,
+              'pc_mem_pct': 100,
+              'label': os.environ['BUILD_BOX_LABEL'],
+              'source': os.environ['BUILD_BOX_SOURCE'],
+              'repo': os.environ['BUILD_BOX_REPO'],
+              'branch': sha,
+              'command': command,
+              'dry_run': False,
+              'confirm': True,
+              'force_route': 'aws',
+              'env': {
+                  'RUME_ACCEPTED_MANIFEST_JSON': manifest,
+                  'RUME_ACCEPTED_SHA': sha,
+                  'RUME_ACCEPTED_TREE': tree,
+                  'RUME_ACCEPTED_VERSION': version,
+                  'HABIFF_RUME_ACCEPTED_SHA': sha,
+                  'HABIFF_RUME_ACCEPTED_TREE': tree,
+                  'HABIFF_RUME_ACCEPTED_MANIFEST_SHA256': manifest_sha,
+                  'HABIFF_RUME_SOURCE': 'gitea-ohio:Habiff/rume.git',
+                  'RUME_REQUIRE_CLEAN': '1',
+              },
+          }
+          request = urllib.request.Request(
+              url + '/api/jobs/build',
+              data=json.dumps(body).encode(),
+              method='POST',
+              headers={'Content-Type': 'application/json', 'X-Build-Box-Control': '1'},
+          )
+          with urllib.request.urlopen(request, timeout=90) as response:
+              payload = json.loads(response.read())
+          print(json.dumps(payload, indent=2))
+          job = payload.get('job') or {}
+          if not payload.get('ok') or not job.get('id'):
+              raise SystemExit('AWS Build Box did not accept the job.')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              out.write(f"job_id={job['id']}\n")
+          PY
+      - name: Report AWS submission
         shell: bash
+        env:
+          JOB_ID: ${{ steps.submit.outputs.job_id }}
         run: |
-          set -euo pipefail
-          version="$(node -p "require('./packages/rume/package.json').version")"
-          pkg="$(ls dist-installers/Rume-*-macos-${{ matrix.arch }}.pkg)"
-          sudo installer -pkg "$pkg" -target /
-          test -x /Applications/Rume.app/Contents/Resources/runtime/node
-          test -x /usr/local/bin/habiff-rume
-          test "$(/Applications/Rume.app/Contents/Resources/runtime/node --version)" = "v22.22.1"
-          test "$(/usr/local/bin/habiff-rume --version)" = "$version"
-          home="$(mktemp -d)"
-          RUME_TEST_BIN=/usr/local/bin/habiff-rume RUME_TEST_HOME="$home" RUME_TEST_PORT=43893 RUME_TEST_LABEL=macos-${{ matrix.arch }} node scripts/packaging/smoke-installed.mjs
-
-  npm-package:
-    name: Pack npm tarball
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24.x"
-
-      - name: Create npm tarball
-        run: |
-          mkdir -p dist-package
-          npm pack ./packages/rume --pack-destination dist-package
-          cp dist-package/habiff-rume-*.tgz dist-package/habiff-rume.tgz
-
-      - name: Install tarball in a clean prefix and exercise it
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="$(node -p "require('./packages/rume/package.json').version")"
-          prefix="$(mktemp -d)"
-          home="$(mktemp -d)"
-          npm install -g --prefix "$prefix" ./dist-package/habiff-rume.tgz
-          test "$("$prefix/bin/habiff-rume" --version)" = "$version"
-          RUME_TEST_BIN="$prefix/bin/habiff-rume" RUME_TEST_HOME="$home" RUME_TEST_PORT=43895 RUME_TEST_LABEL=npm RUME_TEST_VERSION="$version" RUME_TEST_NPM=1 node scripts/packaging/smoke-installed.mjs
-
-      - name: Upload npm tarball
-        uses: actions/upload-artifact@v4
-        with:
-          name: rume-npm-tarball
-          path: dist-package/*.tgz
-          if-no-files-found: error
-          retention-days: 30
+          echo "Submitted accepted Rume source to AWS Build Box as ${JOB_ID:-unknown}."
+          echo "Track it at ${{ vars.BUILD_BOX_DASHBOARD_URL || 'https://habiff-app-host.tail823ae1.ts.net:8447/' }}."
+          echo "This workflow does not treat submission as a passing build."

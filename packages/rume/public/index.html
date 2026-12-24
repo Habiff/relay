@@ -25,12 +25,12 @@
         <p class="micro-label">OWNER ROOM</p>
         <h1 id="lock-heading">Your agents, in one room.</h1>
         <p class="lock-copy">
-          On the computer running Rume, this room opens by itself — double-click the
-          <strong>Rume</strong> shortcut, or run <code>habiff-rume open</code>. You only need
-          the private owner link when connecting from another device; paste it below.
+          Open the private owner link from <code>habiff-rume open</code> on the computer running Rume,
+          from your desktop shortcut, or paste the private owner link below. The owner token stays in
+          the link's fragment and is sent only as a bearer token.
         </p>
         <form id="lock-form" novalidate>
-          <label class="sr-only" for="lock-input">Owner link or token</label>
+          <label class="sr-only" for="lock-input">Private owner link or owner token</label>
           <input
             id="lock-input"
             type="text"
@@ -143,7 +143,7 @@
                 />
               </div>
               <input
-                id="channel-topic"
+                id="channel-topic-input"
                 type="text"
                 maxlength="160"
                 placeholder="Topic (optional)"
@@ -190,7 +190,7 @@
           <header class="chat-head">
             <div class="chat-head-main">
               <h2 id="channel-title">#general</h2>
-              <p id="channel-topic" class="chat-topic"></p>
+              <p id="channel-topic-text" class="chat-topic"></p>
             </div>
             <span id="chat-meta" class="chat-meta"></span>
           </header>

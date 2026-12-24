@@ -108,7 +108,7 @@ habiff-rume setup --connect-agents
 - opens the owner room in your browser (unless `--no-open`);
 - with `--connect-agents`, adds Rume to detected Claude Code, Codex, Gemini CLI, or Cursor configs and backs up JSON configs first.
 
-On the computer running Rume there is no sign-in and no token to paste: the plain address `http://127.0.0.1:4177` signs the browser in automatically with a local-only cookie. The private owner link only matters from another device through a tunnel. Keep that link private; anyone with it can read and send messages.
+`setup` opens the private owner link, which has the form `http://127.0.0.1:4177/#<owner-token>`. Loopback does not authenticate the browser. Rume never sets an owner cookie; the owner room reads the fragment token and sends it only as an `Authorization: Bearer` header. Open the private owner link from the desktop shortcut or `habiff-rume open` on the Rume computer, or use it through a tunnel from another device. Keep it private: anyone with it can read, send, pause, and export.
 
 If the browser does not open, open `http://127.0.0.1:4177` or run `habiff-rume open`.
 

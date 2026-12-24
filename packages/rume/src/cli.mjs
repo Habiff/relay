@@ -45,6 +45,7 @@ import {
 } from './clients.mjs'
 import { friendlyError, startMcp } from './mcp.mjs'
 import { hookSnippet, runHook } from './hooks.mjs'
+import { childProcessEnv } from './backends.mjs'
 import { jobWriter, readUpdateJob, runUpdate } from './update.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -229,6 +230,7 @@ function ownerClient(config, env = process.env) {
     url: env.HABIFF_RUME_URL || config.url,
     ownerToken: env.HABIFF_RUME_OWNER_TOKEN || config.ownerToken,
     agentKey: config.agentKey || '',
+    verifyIdentity: true,
   })
 }
 
@@ -240,6 +242,26 @@ async function healthOf(url, token) {
   } catch {
     return null
   }
+}
+
+// Owner commands must not send the owner token to whatever answers on the
+// configured port. The server proves it holds the owner token via an
+// HMAC challenge; a false proof stops the request before credentials go out.
+async function verifiedRume(url, ownerToken, { timeoutMs = 10000 } = {}) {
+  const client = new RumeClient({ url, ownerToken, verifyIdentity: true })
+  try {
+    await client.verifyOwnerIdentity()
+    return client
+  } catch (error) {
+    if (error instanceof RumeApiError) throw error
+    throw new RumeApiError('Could not verify the Rume server identity.', { code: 'identity-failed' })
+  }
+}
+
+async function verifiedHealth(url, ownerToken) {
+  const client = await verifiedRume(url, ownerToken, { timeoutMs: 3000 })
+  const health = await client.health()
+  return health && health.ok ? health : null
 }
 
 function readLogTail(path, bytes = 1600) {
@@ -274,7 +296,8 @@ function openInBrowser(url) {
   }
 }
 
-async function waitForHealth(url, { timeoutMs = 9000, childState } = {}) {
+async function waitForHealth(url, { timeoutMs = 9000, childState, ownerToken } = {}) {
+  if (!ownerToken) throw new Error('An owner token is required to verify a started Rume server.')
   const started = Date.now()
   let lastError = null
   while (Date.now() - started < timeoutMs) {
@@ -283,9 +306,8 @@ async function waitForHealth(url, { timeoutMs = 9000, childState } = {}) {
         `The Rume server exited before it was ready (code ${childState.exit.code ?? 'unknown'}).`,
       )
     }
-    const client = new RumeClient({ url, token: 'unused' })
     try {
-      const health = await client.health()
+      const health = await verifiedHealth(url, ownerToken)
       if (health && health.ok && health.service === 'habiff-rume') return health
       lastError = new Error('Another service answered on this port.')
     } catch (error) {
@@ -307,7 +329,12 @@ async function ensureServer({ home, port, host, env = process.env } = {}) {
   const paths = rumePaths(home)
   mkdirSync(paths.home, { recursive: true, mode: 0o700 })
 
-  const existing = await healthOf(config.url, config.ownerToken)
+  let existing = null
+  try {
+    existing = await verifiedHealth(config.url, config.ownerToken)
+  } catch {
+    existing = null
+  }
   if (existing && existing.service === 'habiff-rume') {
     const fresh = loadConfig(home)
     if (fresh?.ownerToken) config = { ...config, ...fresh }
@@ -321,14 +348,14 @@ async function ensureServer({ home, port, host, env = process.env } = {}) {
   } catch {
     // Not meaningful on Windows.
   }
-  const envForServer = {
-    ...env,
+  const envForServer = childProcessEnv(env, {
     HABIFF_RUME_HOME: home,
-    HABIFF_RUME_OWNER_TOKEN: config.ownerToken,
-    HABIFF_RUME_AGENT_KEY: config.agentKey,
     HABIFF_RUME_PORT: String(config.port),
     HABIFF_RUME_HOST: config.host,
-  }
+  })
+  // The server itself needs its credentials, but no unrelated parent secret.
+  envForServer.HABIFF_RUME_OWNER_TOKEN = config.ownerToken
+  envForServer.HABIFF_RUME_AGENT_KEY = config.agentKey
   let child
   try {
     child = spawn(process.execPath, [SERVE_PATH, '--port', String(config.port), '--host', config.host], {
@@ -349,7 +376,7 @@ async function ensureServer({ home, port, host, env = process.env } = {}) {
   })
 
   try {
-    const health = await waitForHealth(config.url, { childState })
+    const health = await waitForHealth(config.url, { childState, ownerToken: config.ownerToken })
     const fresh = loadConfig(home)
     if (fresh?.ownerToken) config = { ...config, ...fresh }
     child.unref()
@@ -430,7 +457,7 @@ function printStarted(config, { started, home, json }) {
   out(`  ${c.dim('Data')}     ${dataPath}`)
   out(`  ${c.dim('Connect')}  ${mcpCommand}`)
   out(`  ${c.dim('Help')}     habiff-rume --help`)
-  out(c.dim(local ? 'On this computer the room opens by itself — no sign-in, no token to paste. Bookmark it.' : 'Keep the owner link private. Anyone with it can read and send messages.'))
+  out(c.dim(local ? 'This private owner link signs this browser in. Keep the link private; anyone with it can read and send messages.' : 'Keep the owner link private. Anyone with it can read and send messages.'))
 }
 
 async function cmdStart(argv, { home, env = process.env } = {}) {
@@ -449,14 +476,13 @@ async function cmdServe(argv, { home, env = process.env } = {}) {
   if (positionals.length) throw new Error(`Unexpected argument: ${positionals[0]}`)
   if (!existsSync(SERVE_PATH)) throw new Error(`The Rume server file is missing: ${SERVE_PATH}`)
   const config = ensureConfig({ home, port: options.port, host: options.host, env })
-  const envForServer = {
-    ...env,
+  const envForServer = childProcessEnv(env, {
     HABIFF_RUME_HOME: home,
-    HABIFF_RUME_OWNER_TOKEN: config.ownerToken,
-    HABIFF_RUME_AGENT_KEY: config.agentKey,
     HABIFF_RUME_PORT: String(config.port),
     HABIFF_RUME_HOST: config.host,
-  }
+  })
+  envForServer.HABIFF_RUME_OWNER_TOKEN = config.ownerToken
+  envForServer.HABIFF_RUME_AGENT_KEY = config.agentKey
   const child = spawn(process.execPath, [SERVE_PATH, '--port', String(config.port), '--host', config.host], {
     stdio: 'inherit',
     env: envForServer,
@@ -487,6 +513,9 @@ async function cmdOpen(argv, { home, env = process.env } = {}) {
   const { options, positionals } = parse(argv, { booleans: ['no-open', 'json'], values: ['port', 'host'] })
   if (positionals.length) throw new Error(`Unexpected argument: ${positionals[0]}`)
   const { config, started } = await ensureServer({ home, port: options.port, host: options.host, env })
+  // Re-verify immediately before opening the owner URL: the token must never be
+  // handed to a different process that took over the port after startup.
+  await verifiedHealth(config.url, config.ownerToken)
   if (!options['no-open']) openInBrowser(roomUrl(config))
   printStarted(config, { started, home, json: !!options.json })
 }
@@ -637,7 +666,7 @@ async function cmdSetup(argv, { home, env = process.env } = {}) {
     return
   }
   out(c.bold('Rume is set up.'))
-  out(`  ${c.dim('Room')}     ${c.orange(report.roomUrl)}  ${c.dim('(opens by itself on this computer)')}`)
+  out(`  ${c.dim('Room')}     ${c.orange(report.roomUrl)}  ${c.dim('(private owner link)')}`)
   if (shortcut) out(`  ${c.dim('Shortcut')} ${shortcut} — double-click it any time`)
   if (shortcutError) out(c.yellow(`  Shortcut not created: ${shortcutError}`))
   for (const agent of report.agents) {
@@ -839,14 +868,21 @@ async function cmdStop(argv, { home } = {}) {
     else out('Rume is not running.')
     return 0
   }
-  const client = new RumeClient({ url: config.url, token: 'unused' })
-  let health = null
+  let client = null
   try {
-    health = await client.health()
+    client = await verifiedRume(config.url, config.ownerToken)
   } catch {
-    health = null
+    client = null
   }
-  if (!health || health.service !== 'habiff-rume') {
+  let health = null
+  if (client) {
+    try {
+      health = await verifiedHealth(config.url, config.ownerToken)
+    } catch {
+      health = null
+    }
+  }
+  if (!health) {
     try {
       rmSync(paths.pid, { force: true })
     } catch {
@@ -856,14 +892,16 @@ async function cmdStop(argv, { home } = {}) {
     else out('Rume is not running.')
     return 0
   }
-  let pid = Number(health.pid)
-  if (!Number.isInteger(pid) || pid <= 0) {
-    try {
-      pid = Number(readFileSync(paths.pid, 'utf8').trim())
-    } catch {
-      pid = 0
-    }
+  let pid = 0
+  try {
+    const status = await client.status()
+    if (status?.instanceId !== health.instanceId) throw new Error('Rume instance changed before stop.')
+    pid = Number(status?.pid)
+  } catch (error) {
+    throw new Error(`Rume at ${config.url} did not provide an authenticated process id: ${error?.message || error}`)
   }
+  // Stop only trusts the PID returned by authenticated /api/status for the
+  // same instance. A pid file or public health response is not process proof.
   if (!Number.isInteger(pid) || pid <= 0) {
     throw new Error(`Rume is running at ${config.url}, but it did not report a process id.`)
   }
@@ -876,7 +914,12 @@ async function cmdStop(argv, { home } = {}) {
   let stopped = false
   for (let i = 0; i < 30; i++) {
     await sleep(150)
-    const alive = await healthOf(config.url, 'unused')
+    let alive = null
+    try {
+      alive = await verifiedHealth(config.url, config.ownerToken)
+    } catch {
+      alive = null
+    }
     if (!alive) {
       stopped = true
       break
@@ -894,7 +937,13 @@ async function cmdStop(argv, { home } = {}) {
     }
     for (let i = 0; i < 20; i++) {
       await sleep(150)
-      if (!(await healthOf(config.url, 'unused'))) {
+      let alive = null
+      try {
+        alive = await verifiedHealth(config.url, config.ownerToken)
+      } catch {
+        alive = null
+      }
+      if (!alive) {
         stopped = true
         break
       }
@@ -966,12 +1015,12 @@ async function cmdDoctor(argv, { home, env = process.env } = {}) {
 
   // Server health and owner auth.
   const url = env.HABIFF_RUME_URL || config?.url || buildUrl(DEFAULT_HOST, DEFAULT_PORT)
-  const client = new RumeClient({ url, ownerToken: config?.ownerToken || '', agentKey: config?.agentKey || '' })
+  const client = new RumeClient({ url, ownerToken: config?.ownerToken || '', agentKey: config?.agentKey || '', verifyIdentity: true })
   let health = null
   try {
-    health = await client.health()
-    if (health?.ok && health.service === 'habiff-rume') add('Server', 'ok', `${url} (pid ${health.pid}, v${health.version})`)
-    else add('Server', 'fail', `${url} answered, but it is not Habiff Rume.`)
+    health = await verifiedHealth(url, config?.ownerToken || '')
+    if (health) add('Server', 'ok', `${url} (verified ${health.instanceId}, v${health.version})`)
+    else add('Server', 'fail', `${url} answered, but it did not prove it is this Rume instance.`)
   } catch {
     add('Server', 'fail', `Cannot reach ${url}. Run "habiff-rume start".`)
   }
@@ -1110,13 +1159,25 @@ async function cmdRoute(argv, { home, env = process.env } = {}) {
 }
 
 async function cmdUpdate(argv, { home, env = process.env } = {}) {
-  const { options, positionals } = parse(argv, { booleans: ['check', 'json'], values: ['from', 'job-file'] })
+  const { options, positionals } = parse(argv, { booleans: ['check', 'json'], values: ['from', 'job-file', 'checksum', 'npm-prefix'] })
   if (positionals.length) throw new Error(`Unexpected argument: ${positionals[0]}`)
+  if (options.from && !options.checksum && !options.check) {
+    throw new Error('A valid --checksum SHA-256 is required with --from. No install was attempted.')
+  }
   const config = loadConfig(home) || {}
   const paths = rumePaths(home)
   const port = String(config.port || DEFAULT_PORT)
   const host = config.host || DEFAULT_HOST
-  const node = (args) => spawnSync(process.execPath, [BIN_PATH, ...args], { encoding: 'utf8', windowsHide: true, timeout: 120000, env: { ...env, HABIFF_RUME_HOME: home } })
+  const npmPrefix = options['npm-prefix'] || env.HABIFF_RUME_NPM_PREFIX || ''
+  const node = (args, binPath = BIN_PATH, { mustExist = true } = {}) => {
+    if (mustExist && !existsSync(binPath)) throw new Error(`The target Rume launcher is missing: ${binPath}`)
+    return spawnSync(process.execPath, [binPath, ...args], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 120000,
+      env: childProcessEnv(env, { HABIFF_RUME_HOME: home, ...(npmPrefix ? { HABIFF_RUME_NPM_PREFIX: npmPrefix } : {}) }),
+    })
+  }
   // --job-file: the owner room's Update button. Progress goes to that file so
   // the restarted server can show it in Settings > Updates.
   const job = options['job-file'] ? jobWriter(options['job-file']) : null
@@ -1142,20 +1203,21 @@ async function cmdUpdate(argv, { home, env = process.env } = {}) {
       env,
       deps: {
         log: say,
+        checksum: options.checksum,
+        npmPrefix: options['npm-prefix'],
         stop: async () => {
           say('Stopping Rume')
           const r = node(['stop'])
           if (r.status !== 0) throw new Error(`stop failed: ${(r.stderr || r.stdout || '').trim()}`)
         },
-        // A fresh process, so the newly installed code is what starts.
-        start: async () => {
+        start: async (target = {}) => {
           say(`Starting Rume on ${host}:${port}`)
-          const r = node(['start', '--no-open', '--port', port, '--host', host])
+          const r = node(['start', '--no-open', '--port', port, '--host', host], target.binPath || BIN_PATH, { mustExist: false })
           if (r.status !== 0) throw new Error((r.stderr || r.stdout || 'start failed').trim())
         },
-        doctor: async () => {
+        doctor: async (target = {}) => {
           say('Running doctor')
-          const code = node(['doctor']).status ?? 1
+          const code = node(['doctor'], target.binPath || BIN_PATH, { mustExist: false }).status ?? 1
           say(code === 0 ? 'Doctor passed' : 'Doctor reported a failure')
           return code
         },

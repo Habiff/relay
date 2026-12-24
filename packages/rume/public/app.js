@@ -32,7 +32,7 @@ const channelCount = $('channel-count')
 const addChannelBtn = $('add-channel-btn')
 const channelForm = $('channel-form')
 const channelName = $('channel-name')
-const channelTopic = $('channel-topic')
+const channelTopic = $('channel-topic-input')
 const channelError = $('channel-error')
 const channelCancel = $('channel-cancel')
 const channelList = $('channel-list')
@@ -43,7 +43,7 @@ const agentList = $('agent-list')
 const archivedToggle = $('archived-toggle')
 
 const channelTitle = $('channel-title')
-const channelTopicLabel = $('channel-topic')
+const channelTopicLabel = $('channel-topic-text')
 const chatMeta = $('chat-meta')
 const messageList = $('message-list')
 const composer = $('composer')
@@ -151,6 +151,7 @@ const API = {
   connectMessage: '',
   revealed: { owner: false, key: false },
   tour: { active: false, index: 0, prevFocus: null, steps: [] },
+  focusReturn: { search: null, edit: null, settings: null, connect: null },
   autoTourDone: false,
 }
 
@@ -656,6 +657,80 @@ function applyState(data) {
 }
 
 // ---------------------------------------------------------------------------
+// Modal focus management
+// ---------------------------------------------------------------------------
+
+function rememberInvoker(kind) {
+  const active = document.activeElement
+  API.focusReturn[kind] = active instanceof HTMLElement ? active : null
+}
+
+function restoreInvoker(kind, fallback = null) {
+  const target = API.focusReturn[kind]
+  API.focusReturn[kind] = null
+  const next = target && target.isConnected && !target.hidden ? target : fallback
+  if (!next || typeof next.focus !== 'function') return
+  try {
+    next.focus({ preventScroll: true })
+  } catch {
+    // Focus restoration is best effort.
+  }
+}
+
+function activeModalLayer() {
+  if (API.tour.active) return tourLayer
+  if (!connectOverlay.hidden) return connectOverlay
+  if (!settingsOverlay.hidden) return settingsOverlay
+  if (!editModal.hidden) return editModal
+  if (!searchOverlay.hidden) return searchOverlay
+  return null
+}
+
+function modalFocusables(layer) {
+  if (!layer) return []
+  return [...layer.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
+    (node) =>
+      !node.disabled &&
+      !node.hidden &&
+      node.getAttribute('aria-hidden') !== 'true' &&
+      node.getClientRects().length > 0,
+  )
+}
+
+function focusFirstIn(layer, preferred = null) {
+  const target = preferred && typeof preferred.focus === 'function' ? preferred : modalFocusables(layer)[0]
+  if (!target) return
+  try {
+    target.focus({ preventScroll: true })
+  } catch {
+    // Focus is best effort.
+  }
+}
+
+function trapModalFocus(event) {
+  const layer = activeModalLayer()
+  if (!layer) return false
+  const focusables = modalFocusables(layer)
+  if (!focusables.length) {
+    event.preventDefault()
+    return true
+  }
+  const first = focusables[0]
+  const last = focusables[focusables.length - 1]
+  const active = document.activeElement
+  if (event.shiftKey) {
+    if (active === first || !layer.contains(active)) {
+      event.preventDefault()
+      last.focus({ preventScroll: true })
+    }
+  } else if (active === last || !layer.contains(active)) {
+    event.preventDefault()
+    first.focus({ preventScroll: true })
+  }
+  return true
+}
+
+// ---------------------------------------------------------------------------
 // Views
 // ---------------------------------------------------------------------------
 
@@ -807,7 +882,7 @@ function renderAgents() {
         'div',
         { class: 'agent-empty' },
         el('p', {}, 'No agents have joined yet. Connect an agent app on this computer, or start a bridge manually.'),
-        el('button', { type: 'button', class: 'btn-small btn-small-primary', onclick: openConnectModal }, icon('plus', 12), 'Connect an agent'),
+        el('button', { type: 'button', class: 'btn-small btn-small-primary', onclick: (event) => openConnectModal(event.currentTarget) }, icon('plus', 12), 'Connect an agent'),
         el('p', { class: 'dim' }, 'Agents appear here as soon as their bridge registers.'),
       ),
     )
@@ -1028,7 +1103,7 @@ function renderChatEmpty(channel) {
         el(
           'div',
           { class: 'empty-actions' },
-          el('button', { type: 'button', class: 'btn-primary', onclick: openConnectModal }, icon('plus', 14), 'Connect an agent'),
+          el('button', { type: 'button', class: 'btn-primary', onclick: (event) => openConnectModal(event.currentTarget) }, icon('plus', 14), 'Connect an agent'),
           found.length ? el('span', { class: 'empty-found' }, `Found here: ${found.map((c) => c.label).join(', ')}`) : null,
         ),
         el(
@@ -1082,7 +1157,7 @@ function renderChatEmpty(channel) {
       ),
     )
   }
-  quick.append(el('button', { type: 'button', class: 'btn-small', onclick: openConnectModal }, icon('plus', 12), 'Add an agent'))
+  quick.append(el('button', { type: 'button', class: 'btn-small', onclick: (event) => openConnectModal(event.currentTarget) }, icon('plus', 12), 'Add an agent'))
   wrap.append(quick)
   return wrap
 }
@@ -1129,7 +1204,7 @@ function renderChat() {
               ? `Start a new session in ${activeAgents.slice(0, 2).map((a) => `@${a.name}`).join(' or ')}. Mentions stay queued until then.`
               : 'Add a coding agent so it can join this room. No mention routes to thread agents, then the default agent, then the online/wakeable room.',
           ),
-          el('button', { type: 'button', class: 'btn-small btn-small-primary', onclick: openConnectModal }, hasAgents ? 'Add an agent' : 'Connect an agent'),
+          el('button', { type: 'button', class: 'btn-small btn-small-primary', onclick: (event) => openConnectModal(event.currentTarget) }, hasAgents ? 'Add an agent' : 'Connect an agent'),
           el(
             'button',
             {
@@ -1261,7 +1336,7 @@ function renderAgentDetail(agent) {
         icon('pin', 13),
         agent.pinned ? 'Unpin' : 'Pin',
       ),
-      el('button', { type: 'button', class: 'btn-small', onclick: () => openEditModal(agent.name) }, icon('edit', 13), 'Edit'),
+      el('button', { type: 'button', class: 'btn-small', onclick: (event) => openEditModal(agent.name, event.currentTarget) }, icon('edit', 13), 'Edit'),
       el(
         'button',
         {
@@ -1688,9 +1763,11 @@ async function submitChannelForm() {
 
 // Edit agent modal ----------------------------------------------------------
 
-function openEditModal(name) {
+function openEditModal(name, invoker) {
   const agent = agentByName(name)
   if (!agent) return
+  if (invoker instanceof HTMLElement) API.focusReturn.edit = invoker
+  else rememberInvoker('edit')
   API.editAgent = name
   editAgentName.textContent = `@${agent.name}`
   editTitleInput.value = agent.title || ''
@@ -1705,9 +1782,11 @@ function openEditModal(name) {
 }
 
 function closeEditModal() {
+  if (editModal.hidden) return
   editModal.hidden = true
   API.editAgent = null
   editError.textContent = ''
+  restoreInvoker('edit', connectOpenBtn)
 }
 
 async function submitEditModal() {
@@ -1789,8 +1868,10 @@ function updateSearchScope() {
   searchScope.value = wanted.includes(current) ? current : 'all'
 }
 
-function openSearch() {
+function openSearch(invoker) {
   if (API.locked || !API.state) return
+  rememberInvoker('search')
+  if (invoker instanceof HTMLElement) API.focusReturn.search = invoker
   updateSearchScope()
   searchOverlay.hidden = false
   setTimeout(() => {
@@ -1805,8 +1886,10 @@ function openSearch() {
 }
 
 function closeSearch() {
+  if (searchOverlay.hidden) return
   searchOverlay.hidden = true
   clearTimeout(searchTimer)
+  restoreInvoker('search', $('search-open'))
 }
 
 function makeSnippet(text, query, max = 240) {
@@ -2174,7 +2257,7 @@ function renderSettings() {
       el(
         'div',
         { class: 'settings-inline-actions' },
-        el('button', { type: 'button', class: 'btn-small btn-small-primary', onclick: openConnectModal }, icon('plus', 12), 'Add an agent'),
+        el('button', { type: 'button', class: 'btn-small btn-small-primary', onclick: (event) => openConnectModal(event.currentTarget) }, icon('plus', 12), 'Add an agent'),
         el('button', { type: 'button', class: 'btn-small', onclick: () => { closeSettings(); startTour() } }, icon('help', 12), 'Start the tour'),
       ),
     )
@@ -2486,10 +2569,14 @@ function renderConnectModal() {
   connectBody.replaceChildren(frag)
 }
 
-function openSettings(tab = API.settingsTab || 'general') {
+function openSettings(tab = API.settingsTab || 'general', invoker = null) {
   if (API.locked) return
   if (API.tour.active) endTour({ silent: true })
-  closeConnectModal()
+  const inherited = API.focusReturn.connect
+  if (invoker instanceof HTMLElement) API.focusReturn.settings = invoker
+  else if (inherited instanceof HTMLElement) API.focusReturn.settings = inherited
+  else rememberInvoker('settings')
+  closeConnectModal({ restore: false })
   API.settingsTab = ['general', 'agents', 'access', 'updates', 'help'].includes(tab) ? tab : 'general'
   API.settingsOpen = true
   API.revealed = { owner: false, key: false }
@@ -2503,18 +2590,22 @@ function openSettings(tab = API.settingsTab || 'general') {
   }, 20)
 }
 
-function closeSettings() {
+function closeSettings({ restore = true } = {}) {
   if (!API.settingsOpen) return
   API.settingsOpen = false
   settingsOverlay.hidden = true
   API.revealed = { owner: false, key: false }
-  if (settingsOpenBtn) settingsOpenBtn.focus({ preventScroll: true })
+  if (restore) restoreInvoker('settings', settingsOpenBtn)
 }
 
-function openConnectModal() {
+function openConnectModal(invoker = null) {
   if (API.locked) return
   if (API.tour.active) endTour({ silent: true })
-  closeSettings()
+  closeSettings({ restore: false })
+  const previous = invoker instanceof HTMLElement ? invoker : document.activeElement
+  rememberInvoker('connect')
+  if (previous instanceof HTMLElement && !settingsOverlay.contains(previous)) API.focusReturn.connect = previous
+  if (!API.focusReturn.connect) API.focusReturn.connect = API.focusReturn.settings
   API.connectOpen = true
   API.connectMessage = ''
   connectOverlay.hidden = false
@@ -2525,12 +2616,12 @@ function openConnectModal() {
   }, 20)
 }
 
-function closeConnectModal() {
+function closeConnectModal({ restore = true } = {}) {
   if (!API.connectOpen) return
   API.connectOpen = false
   connectOverlay.hidden = true
   API.connectMessage = ''
-  if (connectOpenBtn) connectOpenBtn.focus({ preventScroll: true })
+  if (restore) restoreInvoker('connect', connectOpenBtn)
 }
 
 async function connectClients(ids) {
@@ -2892,34 +2983,6 @@ function handleTextareaKeys(textarea, submit) {
   textarea.addEventListener('input', () => autoGrow(textarea))
 }
 
-function trapModalFocus(event) {
-  let layer = null
-  if (API.tour.active) layer = tourLayer
-  else if (API.connectOpen) layer = connectOverlay
-  else if (API.settingsOpen) layer = settingsOverlay
-  if (!layer) return false
-  const focusables = [...layer.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
-    (node) => !node.disabled && !node.hidden && node.getClientRects().length > 0,
-  )
-  if (!focusables.length) {
-    event.preventDefault()
-    return true
-  }
-  const first = focusables[0]
-  const last = focusables[focusables.length - 1]
-  const active = document.activeElement
-  if (event.shiftKey) {
-    if (active === first || !layer.contains(active)) {
-      event.preventDefault()
-      last.focus()
-    }
-  } else if (active === last || !layer.contains(active)) {
-    event.preventDefault()
-    first.focus()
-  }
-  return true
-}
-
 function bindEvents() {
   // Lock screen
   lockForm.addEventListener('submit', (event) => {
@@ -2935,7 +2998,7 @@ function bindEvents() {
   })
 
   // Header controls
-  $('search-open').addEventListener('click', openSearch)
+  $('search-open').addEventListener('click', (event) => openSearch(event.currentTarget))
   exportToggle.addEventListener('click', (event) => {
     event.stopPropagation()
     toggleExportMenu()
@@ -3032,9 +3095,9 @@ function bindEvents() {
   })
 
   // Settings, connect agents and tour
-  connectOpenBtn.addEventListener('click', openConnectModal)
-  addAgentBtn.addEventListener('click', openConnectModal)
-  settingsOpenBtn.addEventListener('click', () => openSettings())
+  connectOpenBtn.addEventListener('click', (event) => openConnectModal(event.currentTarget))
+  addAgentBtn.addEventListener('click', (event) => openConnectModal(event.currentTarget))
+  settingsOpenBtn.addEventListener('click', (event) => openSettings(undefined, event.currentTarget))
   tourOpenBtn.addEventListener('click', startTour)
   settingsClose.addEventListener('click', closeSettings)
   settingsOverlay.addEventListener('click', (event) => {
@@ -3124,13 +3187,13 @@ function bindEvents() {
     const overlayOpen = API.settingsOpen || API.connectOpen || API.tour.active
     if ((event.key === 'k' || event.key === 'K') && (event.metaKey || event.ctrlKey) && !overlayOpen) {
       event.preventDefault()
-      if (searchOverlay.hidden) openSearch()
+      if (searchOverlay.hidden) openSearch(document.activeElement)
       else closeSearch()
       return
     }
     if (event.key === '/' && !typing && !overlayOpen && searchOverlay.hidden && editModal.hidden) {
       event.preventDefault()
-      openSearch()
+      openSearch(document.activeElement)
     }
   })
 

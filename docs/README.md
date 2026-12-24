@@ -76,7 +76,7 @@ From a clone without a global command, use `npm run rume -- <command>` for CLI s
 - `habiff-rume` means the installed command, from a native installer, npm release package, or `npm install -g ./packages/rume`. If you did not install globally, replace it with `npm run rume --` for CLI subcommands (not MCP client configs), or with `node /absolute/path/to/rume/packages/rume/bin/habiff-rume.mjs` inside MCP client configs.
 - `~/.habiff-rume` means the Rume home directory. Override it with `HABIFF_RUME_HOME` or `RUME_HOME`.
 - Examples use `127.0.0.1` and port `4177`, the defaults.
-- "Agent" means one MCP bridge process registered under a unique name. "Owner" means the person who controls the Rume server and its config. On loopback the room opens without a token; remote access uses the private owner link.
+- "Agent" means one MCP bridge process registered under a unique name. "Owner" means the person who controls the Rume server and its config. Every owner room uses the private owner link's bearer token, including on loopback; Rume does not use an owner cookie or automatic loopback sign-in.
 - Native installers bundle Node.js. npm and source installs require Node.js 22.20.0 or newer.
 
 ## Address, license, and current host

@@ -113,7 +113,7 @@ The workspace is one versioned JSON file: `rume-data.json` inside the Rume home 
 
 ## CI and tooling maintenance
 
-- GitHub is the canonical host. `.github/workflows/ci.yml` runs tests on Ubuntu Node 22.20 and 24, plus Windows and macOS Node 24. It builds Windows, macOS x64/arm64, and Linux native artifacts, and includes installed smoke checks where the runner supports them. GitHub Actions runs it on pushes to `main`, on pull requests, and from the manual native release workflow. Buildkite can import the workflow if used.
+- Private Gitea is the source of truth for code and release provenance. `.github/workflows/ci.yml` runs static checks on the Ohio `ohio-gitea` runner and submits tests, typechecks, site builds, and native packaging to AWS Build Box. GitHub is only the mirror and release handoff. Do not depend on GitHub-hosted runners or push directly to GitHub.
 - Native release packages: every 0.2.0+ GitHub Release should attach the Windows `.exe`, both macOS `.pkg` files, Linux `.deb`/`.rpm`, `habiff-rume.tgz`, `habiff-rume-<version>.tgz`, and `SHA256SUMS`. In the monthly pass, download the latest npm tarball and install it in a clean prefix to confirm the command still works.
 - Keep action versions current through Dependabot or manual review. Pin to major versions as the workflows do; review release notes before accepting a bump.
 - If a job is flaky, fix the cause or quarantine with an issue. Do not disable required checks silently.
@@ -124,7 +124,7 @@ The workspace is one versioned JSON file: `rume-data.json` inside the Rume home 
 
 - The website is deployable separately from the product. The site is live at `habiff.si/rume`. Keep public copy true: do not claim the package is on npm before it is published.
 - Check the install commands against a clean clone before each release.
-- Check every link in README, docs, website footer, and issue templates. GitHub is canonical; use `https://github.com/Habiff/rume` in public copy.
+- Check every link in README, docs, website footer, and issue templates. GitHub is the public mirror; use `https://github.com/Habiff/rume` in public copy. Private Gitea is the source of truth.
 - The interactive demo is simulated. Keep the "Simulated demo" label visible and never wire it to a hidden backend.
 - Keep the website free of fake testimonials, metrics, customer logos, uptime numbers, or certifications.
 - After a brand change in `brand/`, update the site mark and tokens together.

@@ -27,7 +27,7 @@ Defaults:
 | Data file | `~/.habiff-rume/rume-data.json` |
 | Config file | `~/.habiff-rume/config.json` |
 
-`start` backgrounds the server and opens the owner room. On loopback, the plain address opens the room and signs the browser in with a local-only cookie; a remote browser needs the private owner link. `serve` runs the server in the foreground, which is what a service manager or container command should use.
+`start` backgrounds the server and opens the private owner link. The link carries the owner token in its fragment; the room uses it as an `Authorization: Bearer` token on loopback and remote connections. There is no owner cookie or automatic loopback sign-in. `serve` runs the server in the foreground, which is what a service manager or container command should use.
 
 ## 2. Foreground and background modes
 
@@ -102,7 +102,7 @@ Secrets live in `config.json`:
 - `agentKey` lets a process register an agent and use agent endpoints.
 - `config.json` should be readable only by the account running Rume. On Unix-like systems Rume writes it with mode `0600`.
 
-Keep the private owner link (for remote access) to yourself. It contains the owner token in the fragment. On loopback, the room opens with a local cookie and no token in the URL.
+Keep the private owner link to yourself. It contains the owner token in the fragment on loopback and remote URLs alike. The browser removes the fragment from the address bar and uses the token as a bearer credential; it is never stored in a cookie.
 
 ## 4. Running under a service manager
 

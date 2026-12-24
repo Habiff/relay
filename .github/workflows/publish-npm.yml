@@ -1,58 +1,198 @@
 name: Publish npm package
 
+# Manual, approved publish of the exact accepted private-Gitea source. The
+# tarball must be bound by the private acceptance record; this workflow never
+# rebuilds on a GitHub-hosted runner and never publishes without approval.
 on:
   workflow_dispatch:
+    inputs:
+      accepted_sha:
+        description: Full accepted private-Gitea commit SHA
+        required: true
+        type: string
+      accepted_tree:
+        description: Full accepted Git tree SHA
+        required: true
+        type: string
+      accepted_manifest_json:
+        description: Canonical gate-record manifest JSON
+        required: true
+        type: string
+      accepted_manifest_sha256:
+        description: SHA-256 of the canonical gate-record manifest
+        required: true
+        type: string
+      gate_workflow_sha256:
+        description: SHA-256 of the reviewed verify_gate.py in the accepted commit
+        required: true
+        type: string
+      tag:
+        description: Release tag v<version> pointing at accepted_sha in private Gitea
+        required: true
+        type: string
+      approval:
+        description: Type "APPROVE NPM PUBLISH" to authorize the registry publish
+        required: true
+        type: string
+      publish:
+        description: Actually publish to the registry (false = verify only)
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   id-token: write
 
 jobs:
-  publish:
-    runs-on: ubuntu-latest
-    env:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+  verify-source:
+    name: Verify accepted private-Gitea source
+    uses: ./.github/workflows/accepted-source.yml
+    with:
+      accepted_sha: ${{ inputs.accepted_sha }}
+      accepted_tree: ${{ inputs.accepted_tree }}
+      accepted_manifest_json: ${{ inputs.accepted_manifest_json }}
+      accepted_manifest_sha256: ${{ inputs.accepted_manifest_sha256 }}
+      gate_workflow_sha256: ${{ inputs.gate_workflow_sha256 }}
+      tag: ${{ inputs.tag }}
+
+  approval:
+    name: Require explicit npm publish approval
+    needs: verify-source
+    runs-on: ohio-gitea
     steps:
-      - name: Check out
+      - name: Require named approval phrase
+        shell: bash
+        env:
+          APPROVAL: ${{ inputs.approval }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          if [[ "$PUBLISH" == "true" && "$APPROVAL" != "APPROVE NPM PUBLISH" ]]; then
+            echo "::error::npm publish is not approved. Type APPROVE NPM PUBLISH only after reviewing the exact accepted source and tarball."
+            exit 1
+          fi
+          if [[ "$PUBLISH" != "true" ]]; then
+            echo "Verification-only run: no package will be published."
+          fi
+
+  verify-package:
+    name: Verify exact accepted tarball
+    needs: [verify-source, approval]
+    runs-on: ohio-gitea
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+      tarball_sha256: ${{ steps.verify.outputs.tarball_sha256 }}
+    env:
+      ACCEPTED_SHA: ${{ needs.verify-source.outputs.accepted_sha }}
+      ACCEPTED_TREE: ${{ needs.verify-source.outputs.accepted_tree }}
+      ACCEPTED_VERSION: ${{ needs.verify-source.outputs.version }}
+      ACCEPTED_MANIFEST_SHA256: ${{ needs.verify-source.outputs.manifest_sha256 }}
+      ACCEPTED_MANIFEST_JSON: ${{ needs.verify-source.outputs.manifest_json }}
+      AWS_ARTIFACT_BASE_URL: ${{ needs.verify-source.outputs.artifact_base_url }}
+      BUILD_BOX_CONTROL_URL: ${{ vars.BUILD_BOX_CONTROL_URL || 'https://habiff-app-host.tail823ae1.ts.net:8447' }}
+      AWS_JOB_ID: ${{ needs.verify-source.outputs.aws_job_id }}
+    steps:
+      - name: Check out accepted source
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: ${{ needs.verify-source.outputs.accepted_sha }}
 
+      - name: Verify every accepted platform job
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/release/verify-build-job.py > "$RUNNER_TEMP/aws-job-verification.json"
+          cat "$RUNNER_TEMP/aws-job-verification.json"
+
+      - name: Download the accepted tarball from the gate artifact handoff
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          curl -fsSL "${AWS_ARTIFACT_BASE_URL%/}/habiff-rume.tgz" -o release-assets/habiff-rume.tgz
+          test -s release-assets/habiff-rume.tgz
+
+      - name: Verify tarball bytes, version, source and build metadata
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest="$RUNNER_TEMP/accepted-manifest.json"
+          printf '%s' "$ACCEPTED_MANIFEST_JSON" > "$manifest"
+          test "$(printf '%s' "$ACCEPTED_MANIFEST_JSON" | sha256sum | awk '{print $1}')" = "$ACCEPTED_MANIFEST_SHA256"
+          actual="$(sha256sum release-assets/habiff-rume.tgz | awk '{print $1}')"
+          node - "$manifest" "$ACCEPTED_VERSION" "$actual" <<'NODE'
+          const fs = require('fs')
+          const [file, version, actual] = process.argv.slice(2)
+          const m = JSON.parse(fs.readFileSync(file, 'utf8'))
+          if (m.version !== version) throw new Error(`Manifest version ${m.version} != ${version}`)
+          for (const name of ['habiff-rume.tgz', `habiff-rume-${version}.tgz`]) {
+            if (!/^[0-9a-f]{64}$/.test(m.assets?.[name] || '')) throw new Error(`Manifest has no checksum for ${name}`)
+          }
+          if (m.assets['habiff-rume.tgz'] !== actual) throw new Error(`Tarball SHA-256 ${actual} does not match accepted manifest.`)
+          if (m.assets[`habiff-rume-${version}.tgz`] !== actual) throw new Error('Versioned and stable npm artifacts must be the same accepted bytes.')
+          NODE
+          rm -rf "$RUNNER_TEMP/rume-npm-verify"
+          mkdir -p "$RUNNER_TEMP/rume-npm-verify"
+          tar -xzf release-assets/habiff-rume.tgz -C "$RUNNER_TEMP/rume-npm-verify"
+          node - "$RUNNER_TEMP/rume-npm-verify/package/package.json" "$RUNNER_TEMP/rume-npm-verify/package/build.json" "$ACCEPTED_SHA" "$ACCEPTED_TREE" "$ACCEPTED_VERSION" <<'NODE'
+          const fs = require('fs')
+          const [pkgFile, buildFile, sha, tree, version] = process.argv.slice(2)
+          const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8'))
+          const build = JSON.parse(fs.readFileSync(buildFile, 'utf8'))
+          if (pkg.version !== version) throw new Error(`package.json version ${pkg.version} != ${version}`)
+          if (build.version !== version) throw new Error(`build.json version ${build.version} != ${version}`)
+          if (build.commit !== sha || build.tree !== tree) throw new Error(`build.json source ${build.commit}/${build.tree} != ${sha}/${tree}`)
+          if (build.dirty !== false || build.versionMatches !== true) throw new Error(`build.json is dirty or version-mismatched: ${JSON.stringify(build)}`)
+          if (build.acceptedSha !== sha || build.acceptedTree !== tree) throw new Error('build.json does not carry the accepted source.')
+          console.log(`Verified ${pkg.name}@${pkg.version} from ${build.commit} tree ${build.tree} (clean)`)
+          NODE
+          echo "version=$ACCEPTED_VERSION" >> "$GITHUB_OUTPUT"
+          echo "tarball_sha256=$actual" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish exact accepted tarball to npm
+    needs: [verify-source, approval, verify-package]
+    if: inputs.publish
+    runs-on: ohio-gitea
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      ACCEPTED_VERSION: ${{ needs.verify-package.outputs.version }}
+      ACCEPTED_TARBALL_SHA256: ${{ needs.verify-package.outputs.tarball_sha256 }}
+      AWS_ARTIFACT_BASE_URL: ${{ needs.verify-source.outputs.artifact_base_url }}
+    steps:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "24.x"
-          cache: npm
           registry-url: "https://registry.npmjs.org"
 
-      - name: Install locked dependencies
-        run: npm ci --no-audit --no-fund
-
-      - name: Test Rume
-        run: npm test
-
-      - name: Require the release tag
+      - name: Re-download and re-verify the exact accepted bytes
+        shell: bash
         run: |
-          version="$(node -p "require('./packages/rume/package.json').version")"
-          tag="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
-          if [ "$tag" != "v$version" ]; then
-            echo "Run this workflow from tag v$version. HEAD is '${tag:-untagged}'." >&2
-            exit 1
-          fi
+          set -euo pipefail
+          mkdir -p release-assets
+          curl -fsSL "${AWS_ARTIFACT_BASE_URL%/}/habiff-rume.tgz" -o release-assets/habiff-rume.tgz
+          test -s release-assets/habiff-rume.tgz
+          test "$(sha256sum release-assets/habiff-rume.tgz | awk '{print $1}')" = "$ACCEPTED_TARBALL_SHA256"
 
       - name: Publish with npm token
         if: ${{ env.NPM_TOKEN != '' }}
-        working-directory: packages/rume
-        run: npm publish --access public
+        run: npm publish ./release-assets/habiff-rume.tgz --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Publish with trusted publishing
         if: ${{ env.NPM_TOKEN == '' }}
-        working-directory: packages/rume
         run: |
-          # setup-node writes a placeholder _authToken line. Remove it so npm uses OIDC.
+          set -euo pipefail
           if [ -n "${NPM_CONFIG_USERCONFIG:-}" ] && [ -f "$NPM_CONFIG_USERCONFIG" ]; then
             sed -i '/_authToken/d' "$NPM_CONFIG_USERCONFIG"
           fi
-          npm publish --access public
+          npm publish ./release-assets/habiff-rume.tgz --access public
+
+      - name: Confirm published version
+        run: |
+          set -euo pipefail
+          echo "Publish requested for accepted Rume $ACCEPTED_VERSION tarball SHA-256 $ACCEPTED_TARBALL_SHA256."

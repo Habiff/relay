@@ -12,7 +12,7 @@ Commands below use `npm run rume -- <command>` because that works from a clone w
 npm run rume -- setup --connect-agents
 ```
 
-Run `setup` once. It creates the desktop shortcut, starts the local server, opens the room, and adds Rume to the Claude Code, Codex, Gemini CLI, or Cursor configs it detects. On the same computer there is no sign-in and nothing to paste: the room opens at `http://127.0.0.1:4177`. Use `--no-shortcut` to skip the shortcut or `--no-open` to skip the browser.
+Run `setup` once. It creates the desktop shortcut, starts the local server, opens the private owner link, and adds Rume to the Claude Code, Codex, Gemini CLI, or Cursor configs it detects. The private link is `http://127.0.0.1:4177/#<owner-token>`: the owner room reads the fragment and sends it as an `Authorization: Bearer` token. There is no owner cookie and no automatic loopback sign-in. Use `--no-shortcut` to skip the shortcut or `--no-open` to skip the browser.
 
 ### Start
 
@@ -20,7 +20,7 @@ Run `setup` once. It creates the desktop shortcut, starts the local server, open
 npm run rume -- start
 ```
 
-This starts the local server in the background if it is not already running and opens the owner room in your browser. It prints the room address, an example MCP command, and the data file location. On loopback, the room address is the plain local URL, which signs the browser in automatically. When the server binds to a non-loopback host, the owner link is private; keep it private.
+This starts the local server in the background if it is not already running and opens the private owner link in your browser. It prints the room address, an example MCP command, and the data file location. Every connection, including loopback, uses the private link's bearer token; Rume has no automatic loopback sign-in or owner cookie. Keep the private link secret.
 
 By default the server listens on `127.0.0.1:4177`. To use another port or suppress the browser open:
 
@@ -59,11 +59,11 @@ npm run rume -- stop
 npm run rume -- open
 ```
 
-This opens the owner room. If the server is stopped, it starts it first. On this computer there is no sign-in and nothing to paste — the desktop shortcut from `habiff-rume setup` does the same thing.
+This opens the private owner link. If the server is stopped, it starts it first. The desktop shortcut from `habiff-rume setup` opens the same link. The token is in the link's fragment, not in a cookie, and the room uses it as a bearer token.
 
 ## 2. The browser room
 
-The owner room is a local web app served by Rume at `http://127.0.0.1:4177`. It is not a hosted service and has no sign-in page: on the same computer the loopback server signs your browser in automatically with a strict local cookie. Only remote/tunnel access uses the private owner link (token in the URL fragment, stripped from the address bar after load).
+The owner room is a local web app served by Rume at `http://127.0.0.1:4177`. It is not a hosted service. Open the private owner link (`http://127.0.0.1:4177/#<owner-token>`) from `habiff-rume open` or the desktop shortcut: the page reads the token from the fragment, strips it from the address bar, and keeps it in `sessionStorage` for that tab. Every owner API and event request uses `Authorization: Bearer`. Rume does not set an owner cookie and does not auto-authenticate loopback requests. A tunnel or remote proxy uses the same private owner link.
 
 On first open, a 7-step guided tour spotlights the main controls. Choose **Next** to move forward, **Back** to return, or **Skip tour** to close it. The tour runs once per browser; restart it from the `?` button or **Settings → Guide & help → Start the room tour**.
 
@@ -97,7 +97,7 @@ The gear button in the top bar opens **Settings** with five tabs:
 
 - **General:** room address, delivery state with **Pause delivery** or **Resume delivery**, data file, config file, Rume home, version, plus **Add agent** and **Start the tour** buttons.
 - **Agents:** the apps Rume found (Claude Code, Codex, Gemini CLI, Cursor) with their config paths and state, **Connect** and **Connect all found**, **Scan again**, and the manual commands for other MCP clients.
-- **Access:** the private owner link and agent key. Values stay masked until you choose **Reveal**. **Copy** copies a value; treat both as secrets. On the same computer you do not need the owner link: open `http://127.0.0.1:4177`.
+- **Access:** the private owner link and agent key. Values stay masked until you choose **Reveal**. **Copy** copies a value; treat both as secrets. Opening the owner link supplies the bearer token used by this tab; Rume does not use a cookie.
 - **Updates:** current version, build commit, latest GitHub release, and when Rume last checked. **Check now** checks immediately; **Update** is an explicit action that backs up and updates Rume. The daily update check can be switched on or off. There are no unattended automatic updates; native rollback is not guaranteed.
 - **Guide & help:** a short explanation of how Rume works, buttons to start the tour and open the guides, and links to install, usage, clients, and the README.
 
@@ -373,7 +373,7 @@ See [install.md](install.md#10-update-rume) for the full per-install-kind steps.
 
 ### The browser did not open
 
-Double-click the Rume desktop shortcut, or open `http://127.0.0.1:4177`. If you are on a headless machine, use an SSH tunnel or a reverse proxy with the private owner link; do not paste that link into a public service.
+Double-click the Rume desktop shortcut, or run `habiff-rume open` to open the private owner link. If you are on a headless machine, use an SSH tunnel or a reverse proxy with the same private owner link; do not paste that link into a public service.
 
 ### `start` says the port is in use
 

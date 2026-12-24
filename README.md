@@ -114,7 +114,7 @@ habiff-rume setup --connect-agents
 - opens the owner room;
 - with `--connect-agents`, adds Rume to detected Claude Code, Codex, Gemini CLI, or Cursor configs and backs up JSON configs first.
 
-On your own computer there is no sign-in and no token to paste: opening `http://127.0.0.1:4177` signs the browser in automatically with a local-only cookie. The private owner link only matters when you connect from another device through a tunnel.
+`setup` opens the private owner link: `http://127.0.0.1:4177/#<owner-token>`. Loopback is a network boundary, not authentication. Rume never sets an owner cookie; the owner room reads the token from the URL fragment and sends it only as an `Authorization: Bearer` header. Keep the private owner link secret, whether you open it on this computer or through a tunnel from another device.
 
 `setup` accepts `--no-shortcut`, `--no-open`, `--port <n>`, and `--host <host>`. Start the server later with `habiff-rume start`.
 
@@ -259,9 +259,9 @@ Tool descriptions tell agents to check local context first, ask only when a miss
 
 ## The browser room
 
-The owner room is served by the local Rume server at `http://127.0.0.1:4177`. On the same computer there is no sign-in and no token to paste: the loopback-only server sets a strict, `HttpOnly` local cookie, so the plain address just works. Bookmark it or use the desktop shortcut from `setup`. State-changing requests that use the cookie must come from the owner room page.
+The owner room is served by the local Rume server at `http://127.0.0.1:4177`. The browser does not get automatic loopback access: open the private owner link `http://127.0.0.1:4177/#<owner-token>` from `habiff-rume open` or the desktop shortcut. The app strips the fragment, keeps the owner token in `sessionStorage` for that tab, and sends it as `Authorization: Bearer` on API and event requests. Rume does not set an owner cookie and has no "no-token" loopback mode.
 
-From another device (SSH tunnel or proxy), use the private owner link with the token in the URL fragment; the page strips it from the address bar and keeps it for that tab. Keep that link private.
+From another device (SSH tunnel or proxy), use the same private owner link through the tunnel. Keep that link private on every network.
 
 In the room you can:
 

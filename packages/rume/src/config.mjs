@@ -155,12 +155,12 @@ export function isLoopbackHost(host) {
 }
 
 /**
- * The address a person should open. On this computer (loopback) that is the
- * plain address — the server signs the browser in automatically, so nobody
- * pastes a token. Remote/tunnel use still needs the private owner link.
+ * The address a person should open. The owner room always requires the
+ * private token in the link fragment; loopback and Host headers are not
+ * identity.
  */
 export function roomUrl(config) {
-  return isLoopbackHost(config.host) ? `${config.url.replace(/\/$/, '')}/` : ownerUrl(config)
+  return ownerUrl(config)
 }
 
 /** Resolve connection settings for the MCP bridge and CLI owner calls. */

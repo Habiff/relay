@@ -50,7 +50,6 @@ Supported backend kinds:
 - `opencode`: one isolated `opencode run --standalone` with `deepseek-v4.1-flash-free` by default. The temporary environment disables project config, Claude/Agents compatibility discovery, auto-update, file watching, and session persistence. A one-step agent denies tools. Only `auth.json` is copied for credentials; no owner config, MCP servers, skills, plugins, or history is loaded.
 - `openai-compatible`: `POST <url>/chat/completions` with a bounded `max_tokens`, optional bearer key from `keyEnv`, and `usage` metering. Set the URL to an OpenAI-compatible server.
 - `ollama` and `lmstudio`: aliases for `openai-compatible` with the same request shape.
-- `bedrock`: the default config currently includes a local LiteLLM route at `127.0.0.1:4011`, using `LITELLM_MASTER_KEY`. This is an internal environment-specific entry, not a generic Amazon Bedrock backend or a supported public built-in. The code lane owns whether to remove it.
 
 The free OpenCode route is a hosted model, not a local model. Availability and free quota can change. Rume reports provider errors rather than posting them as answers.
 

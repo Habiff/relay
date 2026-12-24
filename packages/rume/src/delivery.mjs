@@ -284,12 +284,6 @@ export function defaultWakeConfig() {
         model: 'llama3.1',
         keyEnv: '',
       },
-      bedrock: {
-        kind: 'openai-compatible',
-        url: 'http://127.0.0.1:4011/v1/chat/completions',
-        model: 'fu/amazon-ergo-1.0',
-        keyEnv: 'LITELLM_MASTER_KEY',
-      },
     },
   }
 }
@@ -297,8 +291,14 @@ export function defaultWakeConfig() {
 export function normalizeWakeConfig(raw) {
   const base = defaultWakeConfig()
   if (!raw || typeof raw !== 'object') return base
-  const backends = { ...base.backends }
-  if (raw.backends && typeof raw.backends === 'object') {
+  // Absent backends means a new config: start from the public defaults. A
+  // present backends object is authoritative, so deleting a built-in (or all
+  // of them) is not undone by normalization.
+  const hasBackends = raw.backends && typeof raw.backends === 'object' && !Array.isArray(raw.backends)
+  const backends = {}
+  if (!hasBackends) {
+    for (const [id, value] of Object.entries(base.backends)) backends[id] = { ...value }
+  } else {
     for (const [id, value] of Object.entries(raw.backends)) {
       if (value && typeof value === 'object' && !Array.isArray(value)) {
         backends[id] = { ...(base.backends[id] || {}), ...value }

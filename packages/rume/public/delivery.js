@@ -271,7 +271,7 @@ function deliverySettingsSection(s) {
           { class: 'settings-row-main' },
           el('span', { class: 'settings-label' }, 'Backends'),
           el('span', { class: 'settings-value' }, backendIds.length ? backendIds.map((id) => `${id} (${config.backends[id].kind || 'unknown'})`).join(' · ') : 'None configured'),
-          el('span', { class: 'client-state' }, 'Cheap model uses the default backend or the one selected per agent. OpenCode free model: opencode/deepseek-v4.1-flash-free. The bedrock entry is an internal local LiteLLM route, not a generic supported built-in.'),
+          el('span', { class: 'client-state' }, 'Cheap model uses the default backend or the one selected per agent. OpenCode free model: opencode/deepseek-v4.1-flash-free. Built-in backend entries are opencode and local; owners may add OpenAI-compatible, Ollama, LM Studio, or command backends.'),
         ),
       ),
     ),

@@ -2,12 +2,14 @@
 // Run: node --test packages/rume/test/server.test.mjs
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { createHmac } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { startRumeServer, CSP, VERSION } from '../src/server.mjs'
+import { RumeClient } from '../src/client.mjs'
 import { parseMentions } from '../src/store.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -145,7 +147,10 @@ test('fresh server serves health and the owner room with security headers and no
     assert.equal(health.json.ok, true)
     assert.equal(health.json.service, 'habiff-rume')
     assert.equal(health.json.version, VERSION)
-    assert.equal(health.json.pid, process.pid)
+    assert.equal(typeof health.json.instanceId, 'string')
+    assert.ok(health.json.instanceId.length > 0)
+    assert.equal(health.json.pid, undefined)
+    assert.equal(Object.hasOwn(health.json, 'pid'), false, 'public health must not include a PID field')
     assert.ok(health.json.startedAt)
 
     const state = await client.owner('GET', '/api/state')
@@ -1603,7 +1608,7 @@ test('two MCP bridges run a full question, reply, check and resolve exchange on 
 
     const checkedAfter = toolResult(await codex.rpc.request('tools/call', { name: 'rume_check', arguments: { message_id: questionId } }))
     assert.equal(checkedAfter.data.resolved, true)
-    assert.equal(checkedAfter.data.resolvedBy, 'agent')
+    assert.equal(checkedAfter.data.resolvedBy, 'claude-orders')
     assert.equal(typeof checkedAfter.data.resolvedAt, 'string')
 
     // Directory, channels and whoami read from the real server.
@@ -1646,80 +1651,111 @@ test('two MCP bridges run a full question, reply, check and resolve exchange on 
   }
 })
 
-test('loopback owner room auto-authenticates with a strict cookie, no token paste', async () => {
+test('no loopback trust: static files and cookies never grant owner access', async () => {
   const ctx = await startTestServer()
   try {
     const page = await fetch(ctx.url + '/')
     assert.equal(page.status, 200)
-    const cookie = page.headers.get('set-cookie') || ''
-    assert.match(cookie, /habiff_rume_owner=/)
-    assert.match(cookie, /HttpOnly/)
-    assert.match(cookie, /SameSite=Strict/)
-    const pair = cookie.split(';')[0]
-    // Bare address + cookie reads state with no Authorization header.
-    const state = await fetch(ctx.url + '/api/state', { headers: { Cookie: pair } })
-    assert.equal(state.status, 200)
-    // Cookie mutations need the owner-room header and same-origin Origin (CSRF guard).
-    const forged = await fetch(ctx.url + '/api/messages', {
-      method: 'POST',
-      headers: { Cookie: pair, 'Content-Type': 'application/json', Origin: 'https://evil.example' },
-      body: JSON.stringify({ text: 'forged' }),
-    })
-    assert.equal(forged.status, 403)
-    const sent = await fetch(ctx.url + '/api/messages', {
-      method: 'POST',
-      headers: {
-        Cookie: pair,
-        'Content-Type': 'application/json',
-        Origin: ctx.url,
-        'X-Rume-Client': 'owner-room',
-      },
-      body: JSON.stringify({ text: 'hello from the room' }),
-    })
-    assert.equal(sent.status, 200)
-    // No cookie and no token is still rejected.
-    const anon = await fetch(ctx.url + '/api/state')
-    assert.equal(anon.status, 401)
+    assert.equal(page.headers.get('set-cookie'), null, 'static files must not set an auth cookie')
+    assert.equal(page.headers.get('x-frame-options'), 'DENY')
+
+    const legacyCookie = `habiff_rume_owner=${encodeURIComponent(OWNER)}`
+    const forgedCookie = 'habiff_rume_owner=attacker-session'
+    for (const [label, headers] of [
+      ['legacy owner-token cookie', { Cookie: legacyCookie }],
+      ['forged session cookie', { Cookie: forgedCookie }],
+      ['no credentials', {}],
+    ]) {
+      const state = await fetch(ctx.url + '/api/state', { headers })
+      assert.equal(state.status, 401, label)
+      const events = await fetch(ctx.url + '/api/events', { headers })
+      assert.equal(events.status, 401, label)
+      const write = await fetch(ctx.url + '/api/messages', {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', Origin: ctx.url, 'X-Rume-Client': 'owner-room' },
+        body: JSON.stringify({ text: 'must not be accepted' }),
+      })
+      assert.equal(write.status, 401, label)
+    }
+
+    const status = await ctx.client.owner('GET', '/api/status')
+    assert.equal(status.status, 200)
+    assert.equal(status.json.instanceId, ctx.server.instanceId)
+    assert.equal(status.json.pid, process.pid)
+    const agentStatus = await ctx.client.agent('GET', '/api/status')
+    assert.equal(agentStatus.status, 200)
+    assert.equal(agentStatus.json.pid, undefined, 'agent key must not learn the PID')
   } finally {
     await cleanup(ctx)
   }
 })
 
-test('owner session cookie is a random short-lived handle, never the owner token', async () => {
-  const ctx = await startTestServer({ ownerSessionTtlMs: 60_000 })
+test('wake events persist per agent and survive a store reload', async () => {
+  const ctx = await startTestServer()
   try {
-    const first = await fetch(ctx.url + '/')
-    const second = await fetch(ctx.url + '/index.html')
-    assert.equal(first.status, 200)
-    assert.equal(second.status, 200)
-    const cookieA = first.headers.get('set-cookie') || ''
-    const cookieB = second.headers.get('set-cookie') || ''
-    for (const cookie of [cookieA, cookieB]) {
-      assert.match(cookie, /^habiff_rume_owner=/)
-      assert.match(cookie, /HttpOnly/)
-      assert.match(cookie, /SameSite=Strict/)
-      // Short Max-Age: the browser must not keep the handle for a year.
-      assert.match(cookie, /Max-Age=60(?:;|$)/)
-      assert.doesNotMatch(cookie, /Max-Age=31536000/)
-      assert.ok(!cookie.includes(OWNER), 'the owner token must never be written to the cookie')
-    }
-    const valueA = /habiff_rume_owner=([^;]+)/.exec(cookieA)?.[1]
-    const valueB = /habiff_rume_owner=([^;]+)/.exec(cookieB)?.[1]
-    assert.ok(valueA && valueB)
-    assert.notEqual(valueA, valueB, 'every owner-room load gets a fresh random session handle')
-    assert.match(decodeURIComponent(valueA), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
-    assert.match(decodeURIComponent(valueB), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
+    const at = Date.now()
+    const event = ctx.server.store.recordWakeEvent('codex-api', at)
+    assert.deepEqual(event, { at, agent: 'codex-api' })
+    assert.deepEqual(ctx.server.store.data.wakeEvents, [{ at, agent: 'codex-api' }])
 
-    // The random handle works as a cookie but is not a bearer token.
-    const withCookie = await fetch(ctx.url + '/api/state', { headers: { Cookie: `habiff_rume_owner=${valueA}` } })
-    assert.equal(withCookie.status, 200)
-    const asBearer = await ctx.client.call('GET', '/api/state', { token: decodeURIComponent(valueA) })
-    assert.equal(asBearer.status, 401, 'a session handle must not be replayable as an Authorization token')
-    // The previous owner-token cookie value must no longer authenticate.
-    const legacy = await fetch(ctx.url + '/api/state', {
-      headers: { Cookie: `habiff_rume_owner=${encodeURIComponent(OWNER)}` },
+    const onDisk = JSON.parse(readFileSync(ctx.dataFile, 'utf8'))
+    assert.deepEqual(onDisk.wakeEvents, [{ at, agent: 'codex-api' }])
+
+    // Reload from disk: the event is still there for the waker's window.
+    const reloaded = ctx.server.store.load()
+    assert.deepEqual(reloaded.wakeEvents, [{ at, agent: 'codex-api' }])
+    assert.equal(typeof ctx.server.store.recordWakeEvent, 'function')
+  } finally {
+    await cleanup(ctx)
+  }
+})
+
+test('identity challenge proves the owner-token holder without exposing the token', async () => {
+  const ctx = await startTestServer()
+  try {
+    const challenge = 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4' // >=20 chars, URL-safe
+    const proofResponse = await fetch(
+      `${ctx.url}/api/identity/challenge?challenge=${encodeURIComponent(challenge)}`,
+    )
+    assert.equal(proofResponse.status, 200)
+    const proof = await proofResponse.json()
+    assert.equal(proof.ok, true)
+    assert.equal(proof.service, 'habiff-rume')
+    assert.equal(proof.challenge, challenge)
+    assert.equal(proof.instanceId, ctx.server.instanceId)
+    const expected = createHmac('sha256', OWNER)
+      .update(`${challenge}:${ctx.server.instanceId}`)
+      .digest('hex')
+    assert.equal(proof.proof, expected)
+    assert.match(proof.proof, /^[0-9a-f]{64}$/)
+    assert.ok(!JSON.stringify(proof).includes(OWNER))
+
+    // Missing / malformed challenges are rejected.
+    assert.equal((await fetch(`${ctx.url}/api/identity/challenge`)).status, 400)
+    assert.equal(
+      (await fetch(`${ctx.url}/api/identity/challenge?challenge=short`)).status,
+      400,
+    )
+    assert.equal(
+      (await fetch(`${ctx.url}/api/identity/challenge?challenge=${'x'.repeat(140)}`)).status,
+      400,
+    )
+    const post = await fetch(`${ctx.url}/api/identity/challenge?challenge=${challenge}`, {
+      method: 'POST',
     })
-    assert.equal(legacy.status, 401, 'the owner token itself is not a valid session cookie')
+    assert.equal(post.status, 405)
+
+    // Client helper verifies a genuine server.
+    const client = new RumeClient({ url: ctx.url, ownerToken: OWNER, verifyIdentity: true })
+    assert.equal(await client.verifyOwnerIdentity(), ctx.server.instanceId)
+    const state = await client.state()
+    assert.equal(state.workspace.name, 'Habiff Rume')
+
+    // Wrong token cannot validate the proof and never sends owner auth.
+    const bad = new RumeClient({ url: ctx.url, ownerToken: 'wrong-owner-token', verifyIdentity: true })
+    await assert.rejects(() => bad.state(), (error) => error?.code === 'identity-mismatch')
+    const noToken = new RumeClient({ url: ctx.url, verifyIdentity: true })
+    await assert.rejects(() => noToken.verifyOwnerIdentity(), (error) => error?.code === 'no-token')
   } finally {
     await cleanup(ctx)
   }
@@ -1857,17 +1893,19 @@ test('settings and in-room agent connection are owner-only, safe, and keep backu
     assert.equal((await client.agent('POST', '/api/agents/connect', { id: 'cursor' })).status, 403)
     assert.equal((await client.owner('GET', '/api/agents/connect')).status, 405)
 
-    // Cookie auth: reads work, mutations need the owner-room header (CSRF guard).
+    // Cookie-only and bare loopback requests never count as owner auth.
     const page = await fetch(ctx.url + '/')
-    const cookie = (page.headers.get('set-cookie') || '').split(';')[0]
-    const cookieSettings = await fetch(ctx.url + '/api/settings', { headers: { Cookie: cookie } })
-    assert.equal(cookieSettings.status, 200)
-    const forged = await fetch(ctx.url + '/api/agents/connect', {
+    assert.equal(page.headers.get('set-cookie'), null)
+    const cookieSettings = await fetch(ctx.url + '/api/settings', {
+      headers: { Cookie: `habiff_rume_owner=${encodeURIComponent(OWNER)}` },
+    })
+    assert.equal(cookieSettings.status, 401)
+    const anonymousConnect = await fetch(ctx.url + '/api/agents/connect', {
       method: 'POST',
-      headers: { Cookie: cookie, 'Content-Type': 'application/json', Origin: ctx.url },
+      headers: { 'Content-Type': 'application/json', Origin: ctx.url, 'X-Rume-Client': 'owner-room' },
       body: JSON.stringify({ id: 'cursor' }),
     })
-    assert.equal(forged.status, 403)
+    assert.equal(anonymousConnect.status, 401)
     assert.equal(existsSync(`${cursorConfig}.bak-rume`), false)
 
     // Validation errors.
@@ -1879,14 +1917,10 @@ test('settings and in-room agent connection are owner-only, safe, and keep backu
     assert.equal(unknown.json.code, 'client-not-found')
     assert.equal((await client.owner('POST', '/api/agents/connect', { id: 42 })).status, 400)
 
-    // Connect Cursor with cookie auth and the owner-room header.
-    const connected = await fetch(ctx.url + '/api/agents/connect', {
-      method: 'POST',
-      headers: { Cookie: cookie, 'Content-Type': 'application/json', Origin: ctx.url, 'X-Rume-Client': 'owner-room' },
-      body: JSON.stringify({ id: 'cursor' }),
-    })
+    // Connect Cursor with owner bearer auth.
+    const connected = await client.owner('POST', '/api/agents/connect', { id: 'cursor' })
     assert.equal(connected.status, 200)
-    const connJson = await connected.json()
+    const connJson = connected.json
     assert.deepEqual(connJson.connected, ['cursor'])
     assert.deepEqual(connJson.failed, [])
     assert.equal(Object.fromEntries(connJson.clients.map((c) => [c.id, c])).cursor.connected, true)

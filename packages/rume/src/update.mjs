@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
+import { childProcessEnv } from './backends.mjs'
 
 export const REPO = 'Habiff/rume'
 export const RELEASES_API = `https://api.github.com/repos/${REPO}/releases/latest`
@@ -64,7 +65,8 @@ export function detectPackageManager({ platform = process.platform, exists = exi
   }
   const ids = `${fields.ID || ''} ${fields.ID_LIKE || ''}`
   if (/(^|\s)(debian|ubuntu|linuxmint|pop|elementary|zorin|kali|raspbian)(\s|$)/.test(ids)) return 'deb'
-  if (/(^|\s)(fedora|rhel|centos|rocky|almalinux|ol|amzn|suse|opensuse|sles|mageia)(\s|$)/.test(ids)) return 'rpm'
+  if (/(^|\s)(suse|opensuse|sles)(\s|$)/.test(ids)) return 'zypper'
+  if (/(^|\s)(fedora|rhel|centos|rocky|almalinux|ol|amzn|mageia)(\s|$)/.test(ids)) return 'rpm'
   return null
 }
 
@@ -77,8 +79,9 @@ export function pickAsset(assets = [], { kind, platform = process.platform, arch
   if (platform === 'darwin') return find(new RegExp(`macos.*(${arch === 'arm64' ? 'arm64' : 'x64'}|universal).*\\.(pkg|dmg)$`, 'i')) || find(/macos.*\.(pkg|dmg)$/i)
   if (platform === 'linux') {
     if (packageManager === 'deb') return find(/\.deb$/i)
-    if (packageManager === 'rpm') return find(/\.rpm$/i)
-    return find(/\.deb$/i) || find(/\.rpm$/i) || find(/\.(AppImage|tar\.gz)$/i)
+    if (packageManager === 'rpm' || packageManager === 'zypper') return find(/\.rpm$/i)
+    // Unknown distro/package manager: do not guess .deb; let the caller choose.
+    return null
   }
   void names
   return null
@@ -255,12 +258,25 @@ export function preservePostFailure({ home, dataFile, backup }) {
   return { dir, saved }
 }
 
+/** Absolute launcher/command an npm --prefix install creates. */
+export function npmLauncherPath({ prefix, platform = process.platform } = {}) {
+  const raw = String(prefix || '')
+  if (platform === 'win32') {
+    const sep = raw.includes('\\') && !raw.includes('/') ? '\\' : '/'
+    return `${raw.replace(/[\\/]+$/, '')}${sep}habiff-rume.cmd`
+  }
+  return `${raw.replace(/\/+$/, '')}/bin/habiff-rume`
+}
+
 /** The install command for one kind and source. Pure, for tests and --dry-run. */
-export function installPlan({ kind, platform = process.platform, source, root }) {
+export function installPlan({ kind, platform = process.platform, source, root, packageManager = null, npmPrefix = '' }) {
   const has = (ext) => new RegExp(`\\.${ext}(?:$|[?#])`, 'i').test(String(source))
   if (kind === 'npm') {
     if (!has('tgz')) throw new Error(`npm installs need a .tgz package, not ${source}.`)
-    return [{ command: platform === 'win32' ? 'npm.cmd' : 'npm', args: ['install', '-g', source] }]
+    const args = ['install', '-g']
+    if (npmPrefix) args.push('--prefix', npmPrefix)
+    args.push(source)
+    return [{ command: platform === 'win32' ? 'npm.cmd' : 'npm', args }]
   }
   if (kind === 'native') {
     if (platform === 'win32') {
@@ -275,7 +291,12 @@ export function installPlan({ kind, platform = process.platform, source, root })
       return [{ command: 'installer', args: ['-pkg', source, '-target', '/'] }]
     }
     if (platform === 'linux' && has('deb')) return [{ command: 'pkexec', args: ['apt-get', 'install', '-y', source] }]
-    if (platform === 'linux' && has('rpm')) return [{ command: 'pkexec', args: ['dnf', 'install', '-y', source] }]
+    if (platform === 'linux' && has('rpm') && packageManager === 'zypper') {
+      return [{ command: 'pkexec', args: ['zypper', '--non-interactive', 'install', source] }]
+    }
+    if (platform === 'linux' && has('rpm')) {
+      return [{ command: 'pkexec', args: ['dnf', 'install', '-y', source] }]
+    }
     if (platform === 'linux') throw new Error(`Native Linux updates need a .deb or .rpm package, not ${source}.`)
     throw new Error(`Rume cannot install ${source} by itself on ${platform}. Install it by hand, then run "habiff-rume start".`)
   }
@@ -298,7 +319,13 @@ export function installPlan({ kind, platform = process.platform, source, root })
 }
 
 function defaultRun(command, args) {
-  const r = spawnSync(command, args, { encoding: 'utf8', windowsHide: true, timeout: 10 * 60 * 1000 })
+  const r = spawnSync(command, args, {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 10 * 60 * 1000,
+    env: childProcessEnv(process.env),
+    shell: false,
+  })
   return { code: r.status ?? 1, out: `${r.stdout || ''}${r.stderr || ''}`.slice(-2000), error: r.error?.message }
 }
 
@@ -475,6 +502,12 @@ export async function runUpdate({ home, dataFile, current, binPath, from, check 
   const originalKind = kind
   let source = from || ''
   let target = null
+  let packageManager = null
+  if (kind === 'native' && platform === 'linux') {
+    packageManager = deps.packageManager !== undefined
+      ? deps.packageManager
+      : detectPackageManager({ platform, exists: deps.exists || existsSync, readFile: deps.readFile || readFileSync, osRelease: deps.osRelease })
+  }
 
   if (!from || check) {
     const rel = await fetchLatestRelease({ fetchImpl })
@@ -482,40 +515,55 @@ export async function runUpdate({ home, dataFile, current, binPath, from, check 
     const available = compareVersions(rel.version, current) > 0
     if (check) return { ok: true, check: true, current, latest: rel.version, available, kind, url: rel.url }
     if (!available) return { ok: true, updated: false, current, latest: rel.version, kind, reason: 'up-to-date' }
-    let packageManager = null
-    if (kind === 'native' && platform === 'linux') {
-      packageManager = deps.packageManager !== undefined
-        ? deps.packageManager
-        : detectPackageManager({ platform, exists: deps.exists || existsSync, readFile: deps.readFile || readFileSync, osRelease: deps.osRelease })
-    }
     const asset = pickAsset(rel.assets, { kind, platform, arch: deps.arch, packageManager })
     if (kind === 'source') source = rel.tag
     else if (!asset) throw new Error(`Release ${rel.tag} has no ${kind} package for ${platform}. Download it from ${rel.url}.`)
     else {
       const download = deps.download || defaultDownload
       source = await download(asset.url, fetchImpl)
-      const expected = await verifyDownloadedAsset({ file: source, asset, assets: rel.assets, fetchImpl, deps })
-      log(`Verified ${asset.name} (SHA-256 ${expected.slice(0, 12)}…)`)
+      try {
+        const expected = await verifyDownloadedAsset({ file: source, asset, assets: rel.assets, fetchImpl, deps })
+        log(`Verified ${asset.name} (SHA-256 ${expected.slice(0, 12)}…)`)
+      } catch (error) {
+        if (source && source !== from) {
+          try { rmSync(source, { force: true }) } catch { /* best effort */ }
+        }
+        throw error
+      }
     }
   } else {
     // A .tgz is always an npm package. Choosing it on a native install is an
     // explicit migration, not something to feed to the native installer.
     if (/\.tgz(?:$|[?#])/i.test(from)) kind = 'npm'
     if (kind === 'unknown') throw new Error('Rume could not tell how it was installed, so it cannot apply --from.')
-    if (deps.checksum !== undefined) {
-      const expected = normalizeSha256(deps.checksum)
-      if (!expected) throw new Error('The supplied checksum is not a valid SHA-256 value.')
-      if (typeof deps.verify === 'function') {
-        const ok = await deps.verify(source, expected)
-        if (ok !== true) throw new Error(`Checksum verification failed for ${source}.`)
-      } else {
-        verifyFileSha256(source, expected)
-      }
+    const expected = normalizeSha256(deps.checksum)
+    if (!expected) throw new Error('A valid --checksum SHA-256 is required with --from. No install was attempted.')
+    if (typeof deps.verify === 'function') {
+      const ok = await deps.verify(source, expected)
+      if (ok !== true) throw new Error(`Checksum verification failed for ${source}.`)
+    } else {
+      verifyFileSha256(source, expected)
     }
   }
 
-  const plan = installPlan({ kind, platform, source, root: install.root })
-  const previous = kind === 'source' ? run('git', ['-C', install.root, 'rev-parse', 'HEAD']).out.trim() : current
+  const npmPrefix = deps.npmPrefix || env.HABIFF_RUME_NPM_PREFIX || ''
+  const plan = installPlan({ kind, platform, source, root: install.root, packageManager, npmPrefix })
+  const targetBinPath = kind === 'npm' && npmPrefix ? npmLauncherPath({ prefix: npmPrefix, platform }) : binPath
+  const targetEnv = npmPrefix ? { ...env, HABIFF_RUME_NPM_PREFIX: npmPrefix } : env
+  let previous = ''
+  if (kind === 'source') {
+    const rev = run('git', ['-C', install.root, 'rev-parse', 'HEAD'])
+    if (rev.code !== 0) throw new Error(`Could not read the current source revision before update: ${rev.out || rev.error || 'git failed'}`)
+    previous = String(rev.out || '').trim().split(/\s+/)[0] || ''
+    if (!previous) throw new Error('Could not read the current source revision before update.')
+  } else {
+    previous = current
+  }
+  const rollbackNpm = installPlan({ kind: 'npm', platform, source: `https://github.com/${REPO}/releases/download/v${previous}/habiff-rume.tgz`, root: install.root, npmPrefix })[0]
+  // The parent CLI uses this to restart the launcher just installed. A prefix
+  // installed command must not be resolved from the old global PATH.
+  const targetLauncher = kind === 'npm' && npmPrefix ? npmLauncherPath({ prefix: npmPrefix, platform }) : null
+  const targetVersion = target || null
   const backup = backupFiles({ home, dataFile, now: deps.now ? new Date(deps.now()) : new Date() })
   log(`Backed up config, wake.json and data to ${backup.dir}`)
 
@@ -573,6 +621,9 @@ export async function runUpdate({ home, dataFile, current, binPath, from, check 
         dataRestored,
         current,
         kind,
+        fromKind: originalKind,
+        targetLauncher,
+        targetVersion,
       }
     }
 
@@ -585,10 +636,15 @@ export async function runUpdate({ home, dataFile, current, binPath, from, check 
         rollbackError = `git checkout of ${previous} exited ${r.code}`
       }
     } else if (kind === 'npm') {
-      const r = run(platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '-g', `https://github.com/${REPO}/releases/download/v${previous}/habiff-rume.tgz`])
-      if (r.code !== 0) {
+      if (!previous) {
         rollbackOk = false
-        rollbackError = `npm install of ${previous} exited ${r.code}`
+        rollbackError = 'The previous npm version is unknown.'
+      } else {
+        const r = run(rollbackNpm.command, rollbackNpm.args)
+        if (r.code !== 0) {
+          rollbackOk = false
+          rollbackError = `npm install of ${previous} exited ${r.code}`
+        }
       }
     }
 
@@ -597,7 +653,7 @@ export async function runUpdate({ home, dataFile, current, binPath, from, check 
     let startError = null
     if (rollbackOk) {
       try {
-        await deps.start()
+        await deps.start({ binPath, env })
         restarted = true
       } catch (error) {
         startError = error?.message || String(error)
@@ -614,6 +670,9 @@ export async function runUpdate({ home, dataFile, current, binPath, from, check 
       dataRestored,
       current,
       kind,
+      fromKind: originalKind,
+      targetLauncher,
+      targetVersion,
     }
     if (!rolledBack) result.recovery = `Reinstall the previous ${kind} package manually, then run "habiff-rume start". ${recovery()}`
     return result
@@ -624,11 +683,11 @@ export async function runUpdate({ home, dataFile, current, binPath, from, check 
     if (r.code !== 0) return rollback(`${step.command} exited ${r.code}${r.error ? `: ${r.error}` : ''}`)
   }
   try {
-    await deps.start()
+    await deps.start({ binPath: targetBinPath, env: targetEnv })
   } catch (error) {
     return rollback(`restart failed: ${error?.message || error}`)
   }
-  const doctorCode = await deps.doctor()
+  const doctorCode = await deps.doctor({ binPath: targetBinPath, env: targetEnv })
   if (doctorCode !== 0) return rollback('doctor reported a failure')
-  return { ok: true, updated: true, from: current, to: target || source, kind, fromKind: originalKind, backup: backup.dir }
+  return { ok: true, updated: true, from: current, to: target || source, kind, fromKind: originalKind, targetLauncher, targetVersion, backup: backup.dir }
 }

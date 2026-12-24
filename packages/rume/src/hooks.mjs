@@ -8,7 +8,7 @@
 // Each hook reads the client's JSON event on stdin and writes the client's
 // JSON answer on stdout. A hook never fails the client's turn: when Rume is
 // down it prints the neutral answer and exits 0.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { RumeApiError } from './client.mjs'
 
@@ -93,13 +93,46 @@ export async function runHook(kind, { client, name, stdinText = '', home, timeou
       const dir = home ? join(home, 'waiters') : ''
       const lock = dir ? join(dir, `${name}-${session}.pid`) : ''
       const owner = { pid: process.pid, token: `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}` }
+      let ownsLock = !lock
       if (lock) {
         mkdirSync(dir, { recursive: true })
-        if (existsSync(lock)) {
-          const current = lockOwner(lock)
-          if (current?.pid !== process.pid && pidAlive(current?.pid)) return quiet
+        const createLock = () => {
+          let fd
+          try {
+            fd = openSync(lock, 'wx', 0o600)
+          } catch (error) {
+            if (error?.code === 'EEXIST') return false
+            throw error
+          }
+          try {
+            writeSync(fd, JSON.stringify(owner))
+          } finally {
+            closeSync(fd)
+          }
+          return true
         }
-        writeFileSync(lock, JSON.stringify(owner))
+        // Atomic create-if-absent: two waiters cannot both become owner. If a
+        // stale lock belongs to a dead process, remove it and retry; a racer
+        // that wins the retry makes this waiter exit quietly instead of throw.
+        for (let attempt = 0; attempt < 3 && !ownsLock; attempt++) {
+          if (createLock()) {
+            ownsLock = true
+            break
+          }
+          const current = lockOwner(lock)
+          if (current?.pid === process.pid) return quiet
+          // An unreadable lock may be a racer between open(wx) and write.
+          // Never steal it: only a valid owner record with a dead PID is stale.
+          if (!current) return quiet
+          if (pidAlive(current.pid)) return quiet
+          // Remove only the exact stale record we just read. If another waiter
+          // replaced it, leave that live owner alone and stay quiet.
+          const after = lockOwner(lock)
+          if (!after || after.pid !== current.pid || after.token !== current.token) return quiet
+          try { rmSync(lock, { force: true }) } catch {}
+        }
+        if (!ownsLock && !createLock()) return quiet
+        ownsLock = true
       }
       try {
         const deadline = Date.now() + Math.max(5, timeoutSeconds) * 1000
@@ -118,7 +151,7 @@ export async function runHook(kind, { client, name, stdinText = '', home, timeou
         }
         return quiet
       } finally {
-        if (lock) {
+        if (lock && ownsLock) {
           try {
             const current = lockOwner(lock)
             if (current?.token === owner.token) rmSync(lock, { force: true })

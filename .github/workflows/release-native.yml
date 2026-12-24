@@ -1,153 +1,246 @@
 name: Release native installers
 
+# Manual, approved release handoff. The source of truth is private Gitea; this
+# workflow verifies the exact accepted commit/tree/manifest and runs only on the
+# private Ohio runner. Heavy build/test work is submitted to AWS Build Box, not
+# executed on the runner. GitHub is only the release handoff.
 on:
   workflow_dispatch:
+    inputs:
+      accepted_sha:
+        description: Full accepted private-Gitea commit SHA
+        required: true
+        type: string
+      accepted_tree:
+        description: Full accepted Git tree SHA
+        required: true
+        type: string
+      accepted_manifest_json:
+        description: Canonical acceptance manifest JSON
+        required: true
+        type: string
+      accepted_manifest_sha256:
+        description: SHA-256 of the canonical acceptance manifest
+        required: true
+        type: string
+      tag:
+        description: Release tag v<version> that must point at accepted_sha in private Gitea
+        required: true
+        type: string
+      approval:
+        description: Type "APPROVE PRIVATE RELEASE" to authorize the draft release/handoff
+        required: true
+        type: string
+      submit_to_aws:
+        description: Build/test/package plans are submitted separately to AWS Build Box
+        required: false
+        type: boolean
+        default: false
+      gate_workflow_sha256:
+        description: SHA-256 of the reviewed accepted-source.yml gate implementation
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:
-  verify-tag:
-    name: Verify release tag
-    runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.tag.outputs.tag }}
-      version: ${{ steps.tag.outputs.version }}
+  verify-source:
+    name: Verify accepted private-Gitea source
+    uses: ./.github/workflows/accepted-source.yml
+    with:
+      accepted_sha: ${{ inputs.accepted_sha }}
+      accepted_tree: ${{ inputs.accepted_tree }}
+      accepted_manifest_json: ${{ inputs.accepted_manifest_json }}
+      accepted_manifest_sha256: ${{ inputs.accepted_manifest_sha256 }}
+      gate_workflow_sha256: ${{ inputs.gate_workflow_sha256 }}
+      tag: ${{ inputs.tag }}
+
+  approval:
+    name: Require explicit release approval
+    needs: verify-source
+    runs-on: ohio-gitea
     steps:
-      - name: Require a version tag
-        id: tag
+      - name: Require named approval phrase
         shell: bash
+        env:
+          APPROVAL: ${{ inputs.approval }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
-            echo "::error::Run this workflow manually from a version tag, not a branch."
+          if [[ "$APPROVAL" != "APPROVE PRIVATE RELEASE" ]]; then
+            echo "::error::Release is not approved. Type APPROVE PRIVATE RELEASE only after reviewing the exact accepted SHA/tree/manifest."
             exit 1
           fi
-          if [[ "$GITHUB_REF_NAME" == "v0.1.0" ]]; then
-            echo "::error::Historical release v0.1.0 is frozen."
-            exit 1
-          fi
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME is not a supported release version."
-            exit 1
-          fi
-          echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
-          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          echo "Approval phrase accepted for this exact source/manifest."
 
-      - name: Check out the tag
+  verify-release:
+    name: Verify tag, version, clean source and asset manifest
+    needs: [verify-source, approval]
+    runs-on: ohio-gitea
+    outputs:
+      tag: ${{ steps.gate.outputs.tag }}
+      version: ${{ steps.gate.outputs.version }}
+      asset_names: ${{ steps.gate.outputs.asset_names }}
+      release_assets_sha256: ${{ steps.gate.outputs.release_assets_sha256 }}
+    env:
+      ACCEPTED_SHA: ${{ needs.verify-source.outputs.accepted_sha }}
+      ACCEPTED_TREE: ${{ needs.verify-source.outputs.accepted_tree }}
+      ACCEPTED_VERSION: ${{ needs.verify-source.outputs.version }}
+      ACCEPTED_MANIFEST_SHA256: ${{ needs.verify-source.outputs.manifest_sha256 }}
+      ACCEPTED_MANIFEST_JSON: ${{ needs.verify-source.outputs.manifest_json }}
+      ACCEPTED_TAG: ${{ inputs.tag }}
+      PRIVATE_GITEA_URL: ${{ vars.PRIVATE_GITEA_URL || 'gitea-ohio:Habiff/rume.git' }}
+    steps:
+      - name: Check out the accepted private-Gitea commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.tag.outputs.tag }}
+          repository: ${{ vars.PRIVATE_GITEA_REPOSITORY || 'Habiff/rume' }}
+          ref: ${{ needs.verify-source.outputs.accepted_sha }}
           fetch-depth: 0
 
-      - name: Verify tag matches package version
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.20.0"
+
+      - name: Verify tag, version, clean source and release asset set
+        id: gate
         shell: bash
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-          TAG_VERSION: ${{ steps.tag.outputs.version }}
         run: |
           set -euo pipefail
-          version="$(node -p "JSON.parse(require('fs').readFileSync('packages/rume/package.json', 'utf8')).version")"
-          if [[ "$TAG" != "v$version" || "$TAG_VERSION" != "$version" ]]; then
-            echo "::error::Tag $TAG does not match packages/rume version $version."
-            exit 1
-          fi
-          test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 "$TAG")"
-          echo "Verified $TAG at $(git rev-parse HEAD) for habiff-rume $version."
+          test "$(git rev-parse HEAD)" = "$ACCEPTED_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$ACCEPTED_TREE"
+          test "$ACCEPTED_TAG" = "v$ACCEPTED_VERSION"
+          test "$ACCEPTED_TAG" != "v0.1.0" || { echo "::error::Historical v0.1.0 is frozen."; exit 1; }
+          test "$(git rev-parse "$ACCEPTED_TAG^{commit}")" = "$ACCEPTED_SHA"
+          version="$(node -p "JSON.parse(require('fs').readFileSync('packages/rume/package.json','utf8')).version")"
+          test "$version" = "$ACCEPTED_VERSION"
+          node --input-type=module - <<'NODE'
+          import { createBuildMetadata } from './scripts/packaging/common.mjs'
+          const m = createBuildMetadata({ requireClean: true })
+          if (m.dirty !== false || m.versionMatches !== true) throw new Error(JSON.stringify(m))
+          if (m.commit !== process.env.ACCEPTED_SHA || m.tree !== process.env.ACCEPTED_TREE) {
+            throw new Error(`Metadata source mismatch: ${JSON.stringify(m)}`)
+          }
+          console.log(JSON.stringify(m, null, 2))
+          NODE
+          manifest="$RUNNER_TEMP/accepted-manifest.json"
+          printf '%s' "$ACCEPTED_MANIFEST_JSON" > "$manifest"
+          actual_manifest_sha="$(printf '%s' "$ACCEPTED_MANIFEST_JSON" | sha256sum | awk '{print $1}')"
+          test "$actual_manifest_sha" = "$ACCEPTED_MANIFEST_SHA256"
+          node - "$manifest" "$ACCEPTED_VERSION" <<'NODE' > "$RUNNER_TEMP/release-assets.env"
+          const fs = require('fs')
+          const [file, version] = process.argv.slice(2)
+          const m = JSON.parse(fs.readFileSync(file, 'utf8'))
+          const expected = [
+            `Rume-${version}-windows-x64-setup.exe`,
+            `Rume-${version}-macos-x64.pkg`,
+            `Rume-${version}-macos-arm64.pkg`,
+            `Rume-${version}-linux-x64.deb`,
+            `Rume-${version}-linux-x64.rpm`,
+            'habiff-rume.tgz',
+            `habiff-rume-${version}.tgz`,
+          ]
+          const actual = Object.keys(m.assets || {}).sort()
+          if (JSON.stringify(actual) !== JSON.stringify(expected.slice().sort())) {
+            throw new Error(`Accepted manifest assets differ from the required release set: ${actual.join(', ')}`)
+          }
+          for (const name of expected) {
+            if (!/^[0-9a-f]{64}$/.test(m.assets[name])) throw new Error(`Missing/invalid SHA-256 for ${name}`)
+          }
+          if (!m.jobs || typeof m.jobs !== 'object') throw new Error('Accepted manifest must name the AWS job for each platform.')
+          for (const platform of ['windows', 'macos-x64', 'macos-arm64', 'linux-x64', 'npm']) {
+            if (!/^[0-9a-f-]{36}$/.test(String(m.jobs[platform] || ''))) throw new Error(`Missing AWS job for ${platform}`)
+          }
+          console.log(`ASSET_NAMES=${expected.map((n) => JSON.stringify(n)).join(' ')}`)
+          console.log(`RELEASE_ASSETS_SHA256=${expected.map((n) => m.assets[n]).join(' ')}`)
+          NODE
+          cat "$RUNNER_TEMP/release-assets.env"
+          # Expose only non-secret manifest metadata.
+          awk -F= '/^ASSET_NAMES=/{sub(/^ASSET_NAMES=/,""); print "asset_names=" $0}' "$RUNNER_TEMP/release-assets.env" >> "$GITHUB_OUTPUT"
+          awk -F= '/^RELEASE_ASSETS_SHA256=/{sub(/^RELEASE_ASSETS_SHA256=/,""); print "release_assets_sha256=" $0}' "$RUNNER_TEMP/release-assets.env" >> "$GITHUB_OUTPUT"
+          echo "tag=$ACCEPTED_TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$ACCEPTED_VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Refuse to replace an existing release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.tag.outputs.tag }}
+  submit-aws:
+    name: Refuse unverified in-workflow release builds
+    needs: [verify-source, approval, verify-release]
+    if: inputs.submit_to_aws
+    runs-on: ohio-gitea
+    steps:
+      - name: Require separately accepted artifacts
+        shell: bash
         run: |
-          set -euo pipefail
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "::error::Release $TAG already exists. This workflow never modifies or publishes an existing release."
-            exit 1
-          fi
-
-  ci:
-    name: Test and build release assets
-    needs: verify-tag
-    uses: ./.github/workflows/ci.yml
+          echo "::error::Release builds must be completed and accepted before the release workflow. Supply the private gate record and verified artifacts; do not build from this release handoff." >&2
+          exit 1
 
   draft-release:
-    name: Create draft GitHub release
-    needs: [verify-tag, ci]
-    runs-on: ubuntu-latest
+    name: Create draft GitHub release from verified assets
+    needs: [verify-source, approval, verify-release]
+    runs-on: ohio-gitea
     permissions:
       contents: write
+    env:
+      ACCEPTED_SHA: ${{ needs.verify-source.outputs.accepted_sha }}
+      ACCEPTED_TREE: ${{ needs.verify-source.outputs.accepted_tree }}
+      ACCEPTED_VERSION: ${{ needs.verify-release.outputs.version }}
+      ACCEPTED_TAG: ${{ needs.verify-release.outputs.tag }}
+      ACCEPTED_MANIFEST_SHA256: ${{ needs.verify-source.outputs.manifest_sha256 }}
+      ACCEPTED_MANIFEST_JSON: ${{ needs.verify-source.outputs.manifest_json }}
+      AWS_JOB_ID: ${{ needs.verify-source.outputs.aws_job_id }}
+      AWS_ARTIFACT_BASE_URL: ${{ needs.verify-source.outputs.artifact_base_url }}
+      BUILD_BOX_CONTROL_URL: ${{ vars.BUILD_BOX_CONTROL_URL || 'https://habiff-app-host.tail823ae1.ts.net:8447' }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Check out the tag
+      - name: Check out accepted source
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.verify-tag.outputs.tag }}
+          ref: ${{ needs.verify-source.outputs.accepted_sha }}
 
-      - name: Download native packages
-        uses: actions/download-artifact@v4
-        with:
-          pattern: rume-native-*
-          path: release-assets
-          merge-multiple: true
-
-      - name: Download npm tarball
-        uses: actions/download-artifact@v4
-        with:
-          name: rume-npm-tarball
-          path: release-assets
-
-      - name: Verify complete asset set
+      - name: Verify every accepted platform job
         shell: bash
         env:
-          VERSION: ${{ needs.verify-tag.outputs.version }}
-        run:
-          |
+          ACCEPTED_SHA: ${{ needs.verify-source.outputs.accepted_sha }}
+          ACCEPTED_TREE: ${{ needs.verify-source.outputs.accepted_tree }}
+        run: |
           set -euo pipefail
-          cd release-assets
-          expected=(
-            "Rume-${VERSION}-windows-x64-setup.exe"
-            "Rume-${VERSION}-macos-x64.pkg"
-            "Rume-${VERSION}-macos-arm64.pkg"
-            "Rume-${VERSION}-linux-x64.deb"
-            "Rume-${VERSION}-linux-x64.rpm"
-            "habiff-rume.tgz"
-            "habiff-rume-${VERSION}.tgz"
-          )
-          for file in "${expected[@]}"; do
-            if [[ ! -s "$file" ]]; then
-              echo "::error::Missing or empty release asset: $file"
-              exit 1
-            fi
-          done
-          count="$(find . -maxdepth 1 -type f | wc -l)"
-          if [[ "$count" -ne "${#expected[@]}" ]]; then
-            echo "::error::Expected ${#expected[@]} release assets, found $count."
-            ls -la
-            exit 1
-          fi
+          python3 scripts/release/verify-build-job.py | tee "$RUNNER_TEMP/aws-job-verification.json"
 
-      - name: Generate SHA256SUMS
+      - name: Download and verify the accepted AWS artifact handoff
+        shell: bash
+        env:
+          RELEASE_ASSET_DIR: release-assets
+        run: |
+          set -euo pipefail
+          python3 scripts/release/verify-artifacts.py | tee "$RUNNER_TEMP/release-asset-verification.log"
+          printf '%s\n' "$AWS_JOB_ID" > "$RUNNER_TEMP/aws-job-id"
+          echo "Verified AWS job $AWS_JOB_ID artifacts from $AWS_ARTIFACT_BASE_URL"
+
+      - name: Verify complete asset set against accepted manifest
         shell: bash
         run: |
           set -euo pipefail
+          test -f "$RUNNER_TEMP/release-asset-verification.log"
+          grep -q "VERIFIED_RELEASE_SET 7 assets" "$RUNNER_TEMP/release-asset-verification.log"
           cd release-assets
-          sha256sum -- * | sort -k2 > SHA256SUMS
           cat SHA256SUMS
 
-      - name: Create draft release
+      - name: Create draft release (never publish)
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.verify-tag.outputs.tag }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" \
+          if gh release view "$ACCEPTED_TAG" >/dev/null 2>&1; then
+            echo "::error::Release $ACCEPTED_TAG already exists. This workflow never modifies an existing release."
+            exit 1
+          fi
+          gh release create "$ACCEPTED_TAG" \
             --verify-tag \
             --draft \
-            --title "Rume $TAG" \
+            --title "Rume $ACCEPTED_TAG" \
             --generate-notes \
             release-assets/*
+          echo "Draft only. Publishing, tag movement and npm publish are separate approved steps."

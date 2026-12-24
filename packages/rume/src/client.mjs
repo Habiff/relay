@@ -1,5 +1,6 @@
 // Small zero-dependency client for the Rume HTTP API.
 // It never logs or embeds tokens in error messages.
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 
 export class RumeApiError extends Error {
   constructor(message, { status = 0, code = '', body = null } = {}) {
@@ -28,11 +29,34 @@ export class RumeClient {
    * @param {string} [options.agentKey]
    * @param {string} [options.token] Default token when owner/agent tokens are not given.
    */
-  constructor({ url, ownerToken = '', agentKey = '', token = '' } = {}) {
+  constructor({ url, ownerToken = '', agentKey = '', token = '', verifyIdentity = true } = {}) {
     if (!url) throw new Error('Rume URL is required.')
     this.url = String(url).replace(/\/+$/, '')
     this.ownerToken = ownerToken || token
     this.agentKey = agentKey || ''
+    this.verifyIdentity = !!verifyIdentity
+    this.instanceId = ''
+    this._identityVerified = false
+  }
+
+  async verifyOwnerIdentity() {
+    if (!this.ownerToken) throw new RumeApiError('No owner token is available.', { code: 'no-token' })
+    if (this._identityVerified) return this.instanceId
+    const challenge = randomBytes(24).toString('base64url')
+    const health = await this.health()
+    if (!health?.ok || health.service !== 'habiff-rume' || !health.instanceId) {
+      throw new RumeApiError('The server did not identify itself as Rume.', { code: 'identity-missing' })
+    }
+    const proof = await this.request('GET', `/api/identity/challenge?challenge=${encodeURIComponent(challenge)}`, { auth: 'none' })
+    const expected = createHmac('sha256', this.ownerToken).update(`${challenge}:${health.instanceId}`).digest('hex')
+    const a = Buffer.from(expected)
+    const b = Buffer.from(String(proof?.proof || ''))
+    if (!proof?.ok || proof.instanceId !== health.instanceId || proof.challenge !== challenge || a.length !== b.length || !timingSafeEqual(a, b)) {
+      throw new RumeApiError('Rume did not prove its owner identity. The owner token was not sent.', { code: 'identity-mismatch' })
+    }
+    this.instanceId = health.instanceId
+    this._identityVerified = true
+    return this.instanceId
   }
 
   token(kind = 'owner') {
@@ -47,6 +71,9 @@ export class RumeClient {
   }
 
   async request(method, path, { body, auth = 'owner', token, timeoutMs = 10000, raw = false } = {}) {
+    if (auth === 'owner' && this.verifyIdentity && this.ownerToken && !this._identityVerified && path !== '/api/health' && !path.startsWith('/api/identity/challenge')) {
+      await this.verifyOwnerIdentity()
+    }
     const headers = { Accept: raw ? '*/*' : 'application/json' }
     if (auth !== 'none') headers.Authorization = `Bearer ${token || this.token(auth)}`
     let payload

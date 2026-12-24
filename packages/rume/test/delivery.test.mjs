@@ -1,16 +1,20 @@
 // Zero-cost delivery ladder tests: live -> rume -> cheap-model -> full-agent.
 // Run: node --test packages/rume/test/delivery.test.mjs
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { PassThrough } from 'node:stream'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import test from 'node:test'
 import { startRumeServer } from '../src/server.mjs'
 import { RumeClient } from '../src/client.mjs'
 import { agentContextView, answerFromRume, cheapPrompt, MAX_CHEAP_PROMPT_CHARS, normalizeWakeConfig, wakeModeFor } from '../src/delivery.mjs'
 import { childProcessEnv, extractOpenCodeText, openCodeIsolation, parseOpenAiUsage, parseTokenUsage, __test } from '../src/backends.mjs'
 import { parseBatchedAnswers, createWaker } from '../src/wake.mjs'
+import { runHook } from '../src/hooks.mjs'
 import { RumeStore } from '../src/store.mjs'
 const OWNER = 'owner-delivery-token-0123456789abcdef'
 const AGENT_KEY = 'agent-delivery-key-0123456789abcdef'
@@ -1105,7 +1109,292 @@ test('deliverAnswer announces answer-origin deliveries with provenance exactly o
   }
 })
 
-test('MCP DELETE with a per-agent key cannot close another agent session', async () => {
+test('wake window counts one event for a batch after restart and preserves the limit', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'rume-wake-events-'))
+  const runs = []
+  const spawnImpl = (command, args, options) => {
+    runs.push({ command, args, options })
+    return fakeChild({ stdout: 'taken', code: 0 })
+  }
+  const config = {
+    graceSeconds: 0,
+    batchSeconds: 0,
+    maxWakesPerWindow: 2,
+    maxAttemptsPerMessage: 1,
+    windowMinutes: 10,
+    sweepSeconds: 60,
+    agents: { 'event-agent': { mode: 'full-agent', command: 'fake-agent', args: ['{prompt}'] } },
+  }
+  const makeWaker = (store) => createWaker({ store, config, spawnImpl, logger: () => {} })
+  try {
+    const file = join(home, 'rume-data.json')
+    const store = new RumeStore({ file })
+    store.registerAgent({ name: 'event-agent' })
+    const waker = makeWaker(store)
+    // Two deliveries in one wake operation must produce one persisted event.
+    store.sendMessage({ text: '@event-agent first question?', authorRole: 'owner' })
+    store.sendMessage({ text: '@event-agent second question?', authorRole: 'owner' })
+    await waker.check('event-agent')
+    assert.equal(runs.length, 1)
+    assert.equal(store.data.wakeEvents.filter((e) => e.agent === 'event-agent').length, 1)
+    assert.equal(store.data.deliveries.filter((d) => d.recipient === 'event-agent').length, 2)
+    waker.close()
+
+    const reloaded = new RumeStore({ file })
+    const second = makeWaker(reloaded)
+    await second.check('event-agent')
+    assert.equal(runs.length, 1, 'restart does not wake deliveries that already used their attempt')
+    assert.equal(reloaded.data.wakeEvents.filter((e) => e.agent === 'event-agent').length, 1)
+
+    // A second event is allowed in the window; the next one must be blocked.
+    reloaded.sendMessage({ text: '@event-agent third question?', authorRole: 'owner' })
+    await second.check('event-agent')
+    assert.equal(runs.length, 2)
+    assert.equal(reloaded.data.wakeEvents.filter((e) => e.agent === 'event-agent').length, 2)
+    reloaded.sendMessage({ text: '@event-agent fourth question?', authorRole: 'owner' })
+    await second.check('event-agent')
+    assert.equal(runs.length, 2, 'the third event in the window is blocked')
+    second.close()
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('wake history falls back to the legacy lastWakeAttemptAt only when no events exist', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'rume-wake-history-fallback-'))
+  const runs = []
+  const spawnImpl = () => {
+    runs.push(1)
+    return fakeChild({ stdout: 'taken', code: 0 })
+  }
+  const config = {
+    graceSeconds: 0,
+    batchSeconds: 0,
+    maxWakesPerWindow: 1,
+    maxAttemptsPerMessage: 1,
+    windowMinutes: 10,
+    sweepSeconds: 60,
+    agents: { 'legacy-agent': { mode: 'full-agent', command: 'fake-agent', args: ['{prompt}'] } },
+  }
+  try {
+    const store = new RumeStore({ file: join(home, 'rume-data.json') })
+    store.registerAgent({ name: 'legacy-agent' })
+    const sent = store.sendMessage({ text: '@legacy-agent check', authorRole: 'owner' })
+    sent.deliveries[0].lastWakeAttemptAt = new Date().toISOString()
+    sent.deliveries[0].wakeAttempts = 0
+    store.touch()
+    const first = createWaker({ store, config, spawnImpl, logger: () => {} })
+    await first.check('legacy-agent')
+    first.close()
+    assert.equal(runs.length, 0, 'legacy timestamp counts as one prior event')
+
+    // Once this agent has a real wake event, its legacy timestamp is ignored.
+    const store2 = new RumeStore({ file: join(home, 'other.json') })
+    store2.registerAgent({ name: 'legacy-agent' })
+    const sent2 = store2.sendMessage({ text: '@legacy-agent check', authorRole: 'owner' })
+    sent2.deliveries[0].lastWakeAttemptAt = new Date().toISOString()
+    store2.data.wakeEvents.push({ agent: 'legacy-agent', at: Date.now() })
+    store2.touch()
+    const second = createWaker({ store: store2, config, spawnImpl, logger: () => {} })
+    await second.check('legacy-agent')
+    second.close()
+    assert.equal(runs.length, 0, 'the agent own persisted event blocks another wake in the window')
+
+    // Another agent's event must not erase this agent's legacy timestamp.
+    const store3 = new RumeStore({ file: join(home, 'third.json') })
+    store3.registerAgent({ name: 'legacy-agent' })
+    const sent3 = store3.sendMessage({ text: '@legacy-agent check', authorRole: 'owner' })
+    sent3.deliveries[0].lastWakeAttemptAt = new Date().toISOString()
+    store3.data.wakeEvents.push({ agent: 'someone-else', at: Date.now() })
+    store3.touch()
+    const third = createWaker({ store: store3, config, spawnImpl, logger: () => {} })
+    await third.check('legacy-agent')
+    third.close()
+    assert.equal(runs.length, 0, 'per-agent fallback preserves the legacy event')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('mixed answer-origin and fresh question keeps answer text out of the cheap-model prompt', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'rume-mixed-answer-'))
+  const prompts = []
+  const backendImpl = async (backend, prompt) => {
+    prompts.push(prompt)
+    return { ok: true, text: 'fresh answer', model: backend.model, inputTokens: 1, outputTokens: 1, totalTokens: 2 }
+  }
+  try {
+    const store = new RumeStore({ file: join(home, 'rume-data.json') })
+    store.registerAgent({ name: 'mixed' })
+    store.registerAgent({ name: 'asker' })
+    const config = {
+      graceSeconds: 0,
+      batchSeconds: 0,
+      sweepSeconds: 60,
+      backends: { fake: { kind: 'command', model: 'fake', command: 'unused' } },
+      agents: { mixed: { mode: 'cheap-model', backend: 'fake' } },
+    }
+    const waker = createWaker({ store, config, backendImpl, logger: () => {} })
+    const ask = store.sendMessage({ text: '@mixed fresh question?', authorRole: 'agent', from: 'asker' })
+    const question = ask.deliveries.find((d) => d.recipient === 'mixed')
+    const answerMessage = store.deliverAnswer('mixed', question.id, {
+      text: 'SECRET_ANSWER_TEXT',
+      source: 'test',
+      mode: 'rume',
+    })
+    assert.ok(answerMessage)
+    // Put an answer-origin delivery for the same recipient next to a fresh
+    // question. The stored return mode remains rume.
+    const answerDelivery = store.data.deliveries.find((d) => d.origin === 'answer')
+    answerDelivery.recipient = 'mixed'
+    answerDelivery.state = 'queued'
+    const fresh = store.sendMessage({ text: '@mixed another fresh question?', authorRole: 'owner' })
+    const freshDelivery = fresh.deliveries.find((d) => d.recipient === 'mixed')
+    store.touch()
+
+    await waker.check('mixed')
+    assert.equal(prompts.length, 1)
+    assert.doesNotMatch(prompts[0], /SECRET_ANSWER_TEXT/, 'answer content must not reach the paid prompt')
+    assert.match(prompts[0], /another fresh question/)
+    const answerAfter = store.data.deliveries.find((d) => d.id === answerDelivery.id)
+    assert.equal(answerAfter.state, 'queued', 'backend must not mark answer-origin delivery answered')
+    assert.equal(store.data.deliveries.find((d) => d.id === freshDelivery.id).state, 'delivered')
+    waker.close()
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('answer-origin delivery for a full-agent recipient wakes after restart sweep', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'rume-answer-restart-'))
+  const runs = []
+  const config = {
+    graceSeconds: 0,
+    sweepSeconds: 60,
+    agents: {
+      'agent-a': { mode: 'full-agent', command: 'fake-a', args: ['{prompt}'] },
+      'agent-b': { mode: 'rume-answer' },
+    },
+  }
+  const makeWaker = (store, spawnImpl) => createWaker({ store, config, spawnImpl, logger: () => {} })
+  try {
+    const file = join(home, 'rume-data.json')
+    const firstStore = new RumeStore({ file })
+    firstStore.registerAgent({ name: 'agent-a' })
+    firstStore.registerAgent({ name: 'agent-b' })
+    const ask = firstStore.sendMessage({
+      text: '@agent-b which port?',
+      authorRole: 'agent',
+      from: 'agent-a',
+    })
+    const answerMessage = {
+      id: 'answer-message-1',
+      channel: 'general',
+      author: 'agent-b',
+      authorRole: 'rume',
+      text: 'Rume uses port 4177.',
+      createdAt: new Date().toISOString(),
+      replyTo: ask.message.id,
+      threadId: ask.message.threadId,
+    }
+    firstStore.data.messages.push(answerMessage)
+    firstStore.data.deliveries.push({
+      id: 'answer-delivery-1',
+      messageId: answerMessage.id,
+      threadId: answerMessage.threadId,
+      from: 'agent-b',
+      recipient: 'agent-a',
+      state: 'queued',
+      createdAt: answerMessage.createdAt,
+      deliveredAt: null,
+      reason: null,
+      mode: 'rume',
+      answeredBy: 'rume',
+      cost: { calls: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      origin: 'answer',
+      originDeliveryId: ask.deliveries[0].id,
+      answeredAt: answerMessage.createdAt,
+      wakeAttempts: 0,
+    })
+    firstStore.touch()
+    const returned = firstStore.data.deliveries.find((d) => d.id === 'answer-delivery-1')
+    assert.ok(returned)
+    assert.equal(returned.origin, 'answer')
+    assert.equal(returned.mode, 'rume', 'stored return mode stays rume')
+    const first = makeWaker(firstStore, () => fakeChild({ stdout: 'taken', code: 0 }))
+    first.close()
+
+    const secondStore = new RumeStore({ file })
+    const second = makeWaker(secondStore, (command, args, options) => {
+      runs.push({ command, args, options })
+      return fakeChild({ stdout: 'taken', code: 0 })
+    })
+    secondStore.resolveWakeMode = (name) => config.agents[name]?.mode || 'off'
+    secondStore.onDeliveries = second.onDeliveries
+    second.sweep()
+    await waitFor(() => runs.length === 1, 5000, 'restart sweep full-agent wake')
+    assert.equal(runs[0].command, 'fake-a')
+    assert.equal(runs[0].options.env.RUME_MESSAGE_IDS, answerMessage.id)
+    await waitFor(() => secondStore.data.deliveries.find((d) => d.id === returned.id).wakeAttempts === 1,
+      5000, 'answer delivery attempt recorded')
+    second.close()
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('normalizeWakeConfig keeps built-in removals and never restores bedrock', () => {
+  const minimal = normalizeWakeConfig({ backends: {} })
+  assert.deepEqual(Object.keys(minimal.backends), [])
+  assert.equal(minimal.backends.bedrock, undefined)
+  const onlyCustom = normalizeWakeConfig({ backends: { mine: { kind: 'command', command: 'x' } } })
+  assert.deepEqual(Object.keys(onlyCustom.backends), ['mine'])
+  const defaults = normalizeWakeConfig({})
+  assert.deepEqual(Object.keys(defaults.backends).sort(), ['local', 'opencode'])
+  assert.equal(defaults.backends.bedrock, undefined)
+  assert.equal(normalizeWakeConfig({ backends: { local: null } }).backends.local, undefined)
+})
+
+test('wait hook lock is atomic: stale dead PID is replaced, live owner is not stolen', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'rume-hook-lock-'))
+  const dir = join(home, 'waiters')
+  mkdirSync(dir, { recursive: true })
+  const lock = join(dir, 'claude-main-abc.pid')
+  try {
+    // Stale record with a dead pid and a token that is not ours.
+    writeFileSync(lock, JSON.stringify({ pid: 99999999, token: 'stale-token' }))
+    const client = {
+      async inbox() {
+        return { messages: [{ id: 'm1', author: 'owner', channel: 'general', text: 'wake' }] }
+      },
+    }
+    const result = await runHook('wait', {
+      client,
+      name: 'claude-main',
+      stdinText: '{"session_id":"abc"}',
+      home,
+      timeoutSeconds: 5,
+    })
+    assert.equal(result.code, 2)
+    assert.equal(existsSync(lock), false, 'stale lock is replaced then removed on exit')
+
+    // A live owner (this process) must not be stolen by a second waiter.
+    writeFileSync(lock, JSON.stringify({ pid: process.pid, token: 'someone-else' }))
+    const quiet = await runHook('wait', {
+      client,
+      name: 'claude-main',
+      stdinText: '{"session_id":"abc"}',
+      home,
+      timeoutSeconds: 5,
+    })
+    assert.deepEqual(quiet, { stdout: '', stderr: '', code: 0 })
+    assert.equal(JSON.parse(readFileSync(lock, 'utf8')).token, 'someone-else')
+    rmSync(lock, { force: true })
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+  test('MCP DELETE with a per-agent key cannot close another agent session', async () => {
   const keyA = 'agent-a-key-0123456789abcdef'
   const keyB = 'agent-b-key-0123456789abcdef'
   const ctx = await start({ wake: false, agentKeys: { 'agent-a': keyA, 'agent-b': keyB } })

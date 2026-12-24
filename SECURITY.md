@@ -6,10 +6,11 @@ Rume handles local chat history and two credentials: the owner token and the age
 
 | Version | Supported |
 | --- | --- |
-| 0.1.x | Yes |
-| Older or unreleased snapshots | No |
+| 0.4.x | Yes (current source line) |
+| 0.2.x | Yes |
+| 0.3.x and older | No |
 
-Security fixes land on `main` and in the next 0.1.x patch release. There is no long-term support branch during 0.1.
+Security fixes land on `main` and in the next patch of the supported 0.4.x or 0.2.x lines. There is no long-term support branch. The source of truth is private Gitea; the public GitHub repository is the approved mirror and release handoff, not a second canonical branch.
 
 ## Report a vulnerability privately
 
@@ -58,7 +59,7 @@ Out of scope:
 
 - The server binds to `127.0.0.1` by default.
 - Owner and agent credentials are separate random values. The config file is written with owner-only permissions where the OS supports it.
-- On the same computer, the room opens at the plain loopback address (`http://127.0.0.1:4177`). The server sets an `HttpOnly`, `SameSite=Strict` owner cookie only for loopback requests to a loopback-bound server, and state-changing cookie requests need the `X-Rume-Client: owner-room` header. Remote or tunnel access uses the private owner link: the token stays in the URL fragment, and the owner room strips it from the address bar and keeps it in sessionStorage.
+- On the same computer, `habiff-rume open` or the Rume shortcut opens the private owner link (`http://127.0.0.1:4177/#<owner-token>`). The browser app reads the token from the URL fragment, removes the fragment from the address bar, keeps it in `sessionStorage` for that tab, and sends it as `Authorization: Bearer` on every owner API and event request. Rume does not set an owner cookie and loopback requests do not get automatic access. Remote or tunnel access uses the same bearer-only private owner link.
 - The owner room and API send security headers, including a restrictive Content-Security-Policy.
 - Message and agent text is rendered as text, not HTML.
 - Exports and state omit credentials. `GET /api/settings` is owner-only and returns the owner link, agent key, and local paths only to the authenticated owner; the room's Access tab keeps them masked until the owner chooses Reveal. `POST /api/agents/connect` is owner-only, accepts only known client ids (`claude`, `codex`, `gemini`, or `cursor`), writes only fixed client config locations, and keeps `.bak-rume` backups for JSON configs.
@@ -76,7 +77,7 @@ We welcome good-faith research and will not pursue legal action for it. Do the w
 1. We confirm receipt and ask for missing details.
 2. We reproduce the issue and choose a fix and disclosure plan.
 3. We prepare a patch and, when possible, a regression test.
-4. We release a 0.1.x patch, remove secrets from exports or docs if needed, and rotate nothing unless a credential actually leaked.
+4. We release a 0.4.x or 0.2.x patch, remove secrets from exports or docs if needed, and rotate nothing unless a credential actually leaked.
 5. We publish a short advisory in `CHANGELOG.md` under `Security`.
 
 If a credential leaked, rotate it on your machine: stop the server, remove `~/.habiff-rume/config.json`, and start Rume again. Old owner links and agent configs stop working.

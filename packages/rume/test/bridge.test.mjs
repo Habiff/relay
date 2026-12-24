@@ -2,7 +2,7 @@
 // Run: node --test packages/rume/test/bridge.test.mjs
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { __test } from '../src/cli.mjs'
 import { createServer } from 'node:http'
@@ -233,7 +233,13 @@ function createStub() {
     }
     try {
       if (method === 'GET' && path === '/api/health') {
-        return send(200, { ok: true, service: 'habiff-rume', version: PKG.version, pid: process.pid, startedAt: iso() })
+        return send(200, { ok: true, service: 'habiff-rume', version: PKG.version, instanceId: 'test-instance', startedAt: iso() })
+      }
+      if (method === 'GET' && path === '/api/identity/challenge') {
+        const challenge = String(url.searchParams.get('challenge') || '')
+        if (!/^[A-Za-z0-9_-]{20,128}$/.test(challenge)) return send(400, { error: 'A valid challenge is required.' })
+        const proof = createHmac('sha256', OWNER).update(`${challenge}:test-instance`).digest('hex')
+        return send(200, { ok: true, service: 'habiff-rume', version: PKG.version, instanceId: 'test-instance', startedAt: iso(), challenge, proof })
       }
       if (path === '/api/status') {
         if (!isOwner && !isAgent) return send(401, { error: 'Unauthorized' })
@@ -247,6 +253,8 @@ function createStub() {
           agents: { total: agents.length, online: agents.filter((a) => a.online).length },
           messages: { total: state.messages.length, threads: state.messages.filter((m) => !m.replyTo).length },
           startedAt: iso(),
+          instanceId: 'test-instance',
+          ...(isOwner ? { pid: process.pid } : {}),
           uptimeSec: 1,
         })
       }
@@ -1010,7 +1018,8 @@ test('CLI start, status and stop work with the real server when serve.mjs exists
     assert.equal(startJson.ok, true)
     assert.equal(startJson.alreadyRunning, false)
     assert.ok(startJson.ownerUrl.includes(`:${port}/#`))
-    assert.equal(startJson.roomUrl, `http://127.0.0.1:${port}/`)
+    assert.ok(startJson.roomUrl.startsWith(`http://127.0.0.1:${port}/#`))
+    assert.equal(startJson.roomUrl, startJson.ownerUrl)
     assert.ok(startJson.mcpCommand.includes(' mcp --name '))
     started = true
 

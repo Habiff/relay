@@ -858,19 +858,23 @@ export function startMcp({ client, profile, version, log, push = '' } = {}) {
   const write = (payload) => {
     process.stdout.write(JSON.stringify(payload) + '\n')
   }
-  const sendResult = (id, result) => write({ jsonrpc: '2.0', id, result })
-  const sendError = (id, code, message, data) =>
-    write({ jsonrpc: '2.0', id, error: { code, message, ...(data ? { data } : {}) } })
+  const sendResult = (id, result, emit = write) => emit({ jsonrpc: '2.0', id, result })
+  const sendError = (id, code, message, data, emit = write) =>
+    emit({ jsonrpc: '2.0', id, error: { code, message, ...(data ? { data } : {}) } })
 
-  async function handleMessage(message) {
+  async function handleMessage(message, emit = write) {
+    const reply = (payload) => emit(payload)
+    const result = (id, value) => reply({ jsonrpc: '2.0', id, result: value })
+    const fail = (id, code, message, data) =>
+      reply({ jsonrpc: '2.0', id, error: { code, message, ...(data ? { data } : {}) } })
     if (!message || typeof message !== 'object' || Array.isArray(message)) {
-      sendError(null, -32600, 'Invalid Request')
+      fail(null, -32600, 'Invalid Request')
       return
     }
     const { id, method, params } = message
     const isNotification = id === undefined && method !== undefined
     if (typeof method !== 'string') {
-      if (!isNotification) sendError(id ?? null, -32600, 'Invalid Request')
+      if (!isNotification) fail(id ?? null, -32600, 'Invalid Request')
       return
     }
     // JSON-RPC notifications never get a response.
@@ -882,7 +886,7 @@ export function startMcp({ client, profile, version, log, push = '' } = {}) {
     try {
       switch (method) {
         case 'initialize': {
-          sendResult(
+          result(
             id,
             initializeResult(params, version, pushChannel
               ? {
@@ -896,36 +900,36 @@ export function startMcp({ client, profile, version, log, push = '' } = {}) {
           return
         }
         case 'ping':
-          sendResult(id, {})
+          result(id, {})
           return
         case 'tools/list':
-          sendResult(id, { tools: TOOL_DEFINITIONS })
+          result(id, { tools: TOOL_DEFINITIONS })
           return
         case 'tools/call': {
           if (!params || typeof params !== 'object' || typeof params.name !== 'string') {
-            sendError(id, -32602, 'Invalid params: tools/call needs a tool name.')
+            fail(id, -32602, 'Invalid params: tools/call needs a tool name.')
             return
           }
           try {
-            const result = await dispatchTool(bridge, params.name, params.arguments)
-            sendResult(id, result)
+            const toolResult = await dispatchTool(bridge, params.name, params.arguments)
+            result(id, toolResult)
           } catch (error) {
-            sendError(id, error.rpcCode || -32602, error.message || 'Tool call failed.')
+            fail(id, error.rpcCode || -32602, error.message || 'Tool call failed.')
           }
           return
         }
         case 'resources/list':
-          sendResult(id, { resources: [] })
+          result(id, { resources: [] })
           return
         case 'prompts/list':
-          sendResult(id, { prompts: [] })
+          result(id, { prompts: [] })
           return
         default:
-          sendError(id, -32601, `Method not found: ${method}`)
+          fail(id, -32601, `Method not found: ${method}`)
       }
     } catch (error) {
       logger(`request failed: ${error instanceof Error ? error.message : String(error)}`)
-      sendError(id ?? null, -32603, 'Internal error')
+      fail(id ?? null, -32603, 'Internal error')
     }
   }
 
@@ -985,7 +989,16 @@ export function startMcp({ client, profile, version, log, push = '' } = {}) {
       })
       return
     }
+    // A long-poll tool call must not block ping, tools/list, or other agents'
+    // requests behind it. Notifications/batches stay ordered; independent
+    // requests run concurrently and write complete JSON lines atomically.
+    if (message?.method === 'tools/call') {
+      // Start immediately; do not await this in the chain.
+      Promise.resolve(handleMessage(message)).catch((error) => logger(`request failed: ${error?.message || error}`))
+      return
+    }
     chain = chain.then(() => handleMessage(message))
+    chain.catch((error) => logger(`request failed: ${error?.message || error}`))
   })
 
   return new Promise((resolve) => {

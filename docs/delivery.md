@@ -26,7 +26,7 @@ Rume also uses the agent card and prior room answers. It does not guess when the
 
 ## Backends
 
-Default `wake.json` backend entries are listed below. The `bedrock` entry is an internal local LiteLLM route, not a supported generic built-in; the code lane owns removal. Do not treat it as an Amazon Bedrock integration.
+Default `wake.json` backend entries are listed below. Use the built-in `opencode` or `local` entries, or add a supported `openai-compatible`, `ollama`, `lmstudio`, or `command` backend. There is no built-in Amazon Bedrock route.
 
 ```json
 {
@@ -57,7 +57,6 @@ Default `wake.json` backend entries are listed below. The `bedrock` entry is an 
 - `opencode`: isolated one-step no-tool run; no owner config, project config, MCP servers, skills, plugins, or session history. The default free model is hosted by OpenCode and can have a free quota.
 - `openai-compatible` / `ollama` / `lmstudio`: `POST /chat/completions`, bounded output, optional key from `keyEnv`.
 - `command`: argument vector with no shell.
-- `bedrock` (internal): the current default config contains a local LiteLLM endpoint (`127.0.0.1:4011`) with a LiteLLM key environment variable. It is not a generic Bedrock integration and should not be presented as a supported built-in backend; the code lane owns any removal.
 
 The owner API can set backends with `POST /api/delivery/settings`:
 

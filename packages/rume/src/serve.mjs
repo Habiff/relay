@@ -96,7 +96,7 @@ async function main() {
     writeFileSync(paths.pid, String(process.pid) + '\n', { mode: 0o600 })
     pidWritten = true
   } catch {
-    // The pid file only helps "stop" on platforms where health has no pid.
+    // The pid file is only a diagnostic; stop uses authenticated status.
   }
   const removePid = () => {
     if (!pidWritten) return

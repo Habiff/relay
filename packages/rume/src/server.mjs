@@ -1,6 +1,6 @@
 // Rume HTTP server: owner API, agent API, SSE stream, and static owner room.
 // Zero runtime dependencies. Built with node:http.
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -18,6 +18,7 @@ import {
   wakeFile,
 } from './wake.mjs'
 import { normalizeWakeMode, normalizeWakeConfig, sanitizeWakeConfig, wakeModeFor, WAKE_MODES } from './delivery.mjs'
+import { childProcessEnv } from './backends.mjs'
 import { JOB_FILE, REPO, buildCommit, cachedUpdateCheck, compareVersions, detectInstall, jobWriter, readUpdateCache, readUpdateJob } from './update.mjs'
 import {
   DEFAULT_HOST,
@@ -109,8 +110,6 @@ function readBearer(req) {
   return match ? match[1].trim() : ''
 }
 
-export const OWNER_COOKIE = 'habiff_rume_owner'
-
 export function isLoopbackAddress(value) {
   const address = String(value || '').trim().toLowerCase().replace(/^\[|\]$/g, '')
   return (
@@ -122,25 +121,8 @@ export function isLoopbackAddress(value) {
   )
 }
 
-function hostWithoutPort(value) {
-  const host = String(value || '').trim().toLowerCase()
-  if (host.startsWith('[')) return host.slice(0, host.indexOf(']') + 1)
-  return host.split(':')[0]
-}
-
-function readCookie(req, name) {
-  const header = req.headers.cookie
-  if (typeof header !== 'string') return ''
-  for (const part of header.split(';')) {
-    const eq = part.indexOf('=')
-    if (eq < 0 || part.slice(0, eq).trim() !== name) continue
-    try {
-      return decodeURIComponent(part.slice(eq + 1).trim())
-    } catch {
-      return ''
-    }
-  }
-  return ''
+function hmacProof(ownerToken, challenge, instanceId) {
+  return createHmac('sha256', String(ownerToken)).update(`${challenge}:${instanceId}`).digest('hex')
 }
 
 function readJsonBody(req) {
@@ -306,88 +288,11 @@ export async function startRumeServer(options = {}) {
   const maxLongPollsPerAgent = envInt(options.maxLongPollsPerAgent, 10, 1)
   let activeLongPolls = 0
   const longPollsByAgent = new Map()
+  const instanceId = randomUUID()
 
-  function writeStateEvent(res, seq) {
-    res.write(`event: state\ndata: ${JSON.stringify({ seq })}\n\n`)
-    return res.writableLength || 0
-  }
-
-  broadcast = () => {
-    for (const client of [...sseClients]) {
-      try {
-        if (writeStateEvent(client.res, store.seq) > maxSseBufferedBytes) {
-          cleanupSse(client)
-          try { client.res.end() } catch {}
-        }
-      } catch {
-        cleanupSse(client)
-      }
-    }
-  }
-
-  // Browser sessions are random, short-lived bearer handles. The actual owner
-  // token never goes into a cookie, so another loopback port cannot replay it.
-  const ownerSessions = new Map()
-  const ownerSessionTtlMs = Math.min(
-    24 * 60 * 60 * 1000,
-    envInt(options.ownerSessionTtlMs, 12 * 60 * 60 * 1000, 60 * 1000),
-  )
-  const maxOwnerSessions = envInt(options.maxOwnerSessions, 64, 1)
-  const ownerSessionSweep = setInterval(() => sweepOwnerSessions(), 5 * 60 * 1000)
-  ownerSessionSweep.unref?.()
-
-  function sweepOwnerSessions(now = Date.now()) {
-    for (const [id, session] of ownerSessions) {
-      if (session.expiresAt <= now) ownerSessions.delete(id)
-    }
-  }
-
-  function trimOwnerSessions() {
-    sweepOwnerSessions()
-    while (ownerSessions.size >= maxOwnerSessions) {
-      let oldestId = ''
-      let oldest = Infinity
-      for (const [id, session] of ownerSessions) {
-        if (session.expiresAt < oldest) {
-          oldest = session.expiresAt
-          oldestId = id
-        }
-      }
-      if (!oldestId) break
-      ownerSessions.delete(oldestId)
-    }
-  }
-
-  function createOwnerSession() {
-    trimOwnerSessions()
-    const id = randomUUID()
-    ownerSessions.set(id, { expiresAt: Date.now() + ownerSessionTtlMs })
-    return id
-  }
-
-  function validOwnerSession(id) {
-    if (!id) return false
-    const session = ownerSessions.get(id)
-    if (!session) return false
-    if (session.expiresAt <= Date.now()) {
-      ownerSessions.delete(id)
-      return false
-    }
-    // Sliding expiry keeps an actively used owner room signed in without
-    // minting a new session on every page load.
-    session.expiresAt = Date.now() + ownerSessionTtlMs
-    return true
-  }
-
-  const ownerCookie = (value) =>
-    `${OWNER_COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${Math.floor(ownerSessionTtlMs / 1000)}`
-  const clearedOwnerCookie = () =>
-    `${OWNER_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`
-
-  function requestOwnerSession(req) {
-    const existing = readCookie(req, OWNER_COOKIE)
-    if (existing && validOwnerSession(existing)) return { id: existing, fresh: false }
-    return { id: createOwnerSession(), fresh: true, rejected: !!existing }
+  function challengeProof(challenge) {
+    if (typeof challenge !== 'string' || !/^[A-Za-z0-9_-]{20,128}$/.test(challenge)) return null
+    return hmacProof(ownerToken, challenge, instanceId)
   }
 
   function writeStateEvent(res, seq) {
@@ -451,17 +356,6 @@ export async function startRumeServer(options = {}) {
     client.timer.unref?.()
   }
 
-  function canAutoAuth(req) {
-    // One-click local use: only when the server itself is bound to loopback,
-    // the request comes from loopback, and the Host header is loopback.
-    // A proxied/remote deployment never auto-authenticates.
-    return (
-      isLoopbackAddress(bindHost) &&
-      isLoopbackAddress(req.socket?.remoteAddress) &&
-      isLoopbackAddress(hostWithoutPort(req.headers.host))
-    )
-  }
-
   function serveStatic(req, res, method, path) {
     const entry = STATIC_FILES[path]
     if (!entry) return false
@@ -479,11 +373,8 @@ export async function startRumeServer(options = {}) {
       'Cache-Control': entry.cache || 'no-store',
     }
     if (entry.csp) headers['Content-Security-Policy'] = CSP
-    if ((path === '/' || path === '/index.html') && canAutoAuth(req)) {
-      const sessionId = createOwnerSession()
-      headers['Set-Cookie'] =
-        `${OWNER_COOKIE}=${encodeURIComponent(sessionId)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${Math.floor(ownerSessionTtlMs / 1000)}`
-    }
+    // Static files are public. Owner API access requires the private owner
+    // token; loopback or a local proxy is not proof of identity.
     res.writeHead(200, headers)
     res.end(method === 'HEAD' ? undefined : body)
     return true
@@ -694,10 +585,19 @@ export async function startRumeServer(options = {}) {
     }
     const path = url.pathname
 
-    // --- Public health ---
+    // Public health deliberately has no PID and no proof. Anything that sends
+    // owner credentials or signals a process must pass the challenge first.
     if (path === '/api/health') {
       if (method !== 'GET' && method !== 'HEAD') return sendError(res, 405, `Method ${method} is not allowed.`, 'method-not-allowed')
-      return sendJson(res, 200, { ok: true, service: SERVICE, version, pid: process.pid, startedAt })
+      return sendJson(res, 200, { ok: true, service: SERVICE, version, startedAt, instanceId })
+    }
+
+    if (path === '/api/identity/challenge') {
+      if (method !== 'GET') return sendError(res, 405, 'Method GET is required.', 'method-not-allowed')
+      const challenge = String(url.searchParams.get('challenge') || '')
+      const proof = challengeProof(challenge)
+      if (!proof) return sendError(res, 400, 'A valid challenge is required.', 'invalid-challenge')
+      return sendJson(res, 200, { ok: true, service: SERVICE, version, startedAt, instanceId, challenge, proof })
     }
 
     // --- Remote MCP (streamable HTTP, JSON responses) for cloud and remote agents ---
@@ -714,24 +614,6 @@ export async function startRumeServer(options = {}) {
 
     // --- API auth ---
     const token = readBearer(req)
-    const cookieToken = token ? '' : readCookie(req, OWNER_COOKIE)
-    const viaCookie = !!cookieToken && validOwnerSession(cookieToken)
-    if (viaCookie && method !== 'GET' && method !== 'HEAD') {
-      // CSRF guard for cookie auth: the real owner room sends a custom
-      // header (which cross-site forms cannot), and Origin must be same-host.
-      const origin = req.headers.origin
-      let originOk = !origin
-      if (origin) {
-        try {
-          originOk = new URL(origin).host === req.headers.host
-        } catch {
-          originOk = false
-        }
-      }
-      if (!originOk || req.headers['x-rume-client'] !== 'owner-room') {
-        return sendError(res, 403, 'This request did not come from the Rume owner room.', 'csrf-check-failed')
-      }
-    }
     let boundAgent = null
     if (token && !tokenMatches(ownerToken, token) && !tokenMatches(agentKey, token)) {
       for (const [name, key] of agentKeys) {
@@ -742,7 +624,7 @@ export async function startRumeServer(options = {}) {
       }
     }
     const role =
-      tokenMatches(ownerToken, token) || viaCookie
+      tokenMatches(ownerToken, token)
         ? 'owner'
         : tokenMatches(agentKey, token) || boundAgent
           ? 'agent'
@@ -786,7 +668,13 @@ export async function startRumeServer(options = {}) {
       case '/api/status': {
         if (method !== 'GET') return methodNotAllowed('GET')
         requireAny()
-        return sendJson(res, 200, store.status({ version, startedAt }))
+        return sendJson(res, 200, {
+          ...store.status({ version, startedAt }),
+          service: SERVICE,
+          version,
+          instanceId,
+          ...(role === 'owner' ? { pid: process.pid } : {}),
+        })
       }
       case '/api/agents/register': {
         if (method !== 'POST') return methodNotAllowed('POST')
@@ -951,7 +839,7 @@ export async function startRumeServer(options = {}) {
         }
         if (body.removeBackend) {
           const id = String(body.removeBackend)
-          if (['opencode', 'local', 'bedrock'].includes(id)) throw new RumeError('Built-in backends cannot be removed.', 400, 'builtin-backend')
+          if (['opencode', 'local'].includes(id)) throw new RumeError('Built-in backends cannot be removed.', 400, 'builtin-backend')
           delete next.backends[id]
         }
         saveWakeConfig(wakePath, next)
@@ -991,10 +879,21 @@ export async function startRumeServer(options = {}) {
       case '/api/inbox': {
         if (method !== 'GET') return methodNotAllowed('GET')
         requireAgent()
-        if (activeLongPolls >= maxLongPolls) {
+        const waitSeconds = Math.max(0, Number(url.searchParams.get('wait')) || 0)
+        const isLongPoll = waitSeconds > 0
+        // Per-agent cap: normalize the name the same way the store does, and
+        // only count requests that actually wait. Short inbox reads must not
+        // consume long-poll slots.
+        const requestedAgent = asAgent(url.searchParams.get('agent') || '') || ''
+        const agentName = String(requestedAgent).trim().toLowerCase()
+        const perAgent = longPollsByAgent.get(agentName) || 0
+        if (isLongPoll && (activeLongPolls >= maxLongPolls || perAgent >= maxLongPollsPerAgent)) {
           return sendError(res, 429, 'Too many waiting inbox requests. Retry shortly.', 'inbox-limit')
         }
-        activeLongPolls += 1
+        if (isLongPoll) {
+          activeLongPolls += 1
+          longPollsByAgent.set(agentName, perAgent + 1)
+        }
         const controller = new AbortController()
         const onClose = () => {
           if (!res.writableEnded) controller.abort()
@@ -1002,15 +901,20 @@ export async function startRumeServer(options = {}) {
         res.on('close', onClose)
         try {
           const result = await store.fetchInbox({
-            agent: asAgent(url.searchParams.get('agent') || '') || '',
-            wait: url.searchParams.get('wait') || 0,
+            agent: agentName,
+            wait: waitSeconds,
             limit: url.searchParams.get('limit') || 20,
             signal: controller.signal,
           })
           if (res.destroyed || res.writableEnded) return
           sendJson(res, 200, result)
         } finally {
-          activeLongPolls = Math.max(0, activeLongPolls - 1)
+          if (isLongPoll) {
+            activeLongPolls = Math.max(0, activeLongPolls - 1)
+            const remaining = Math.max(0, (longPollsByAgent.get(agentName) || 1) - 1)
+            if (remaining) longPollsByAgent.set(agentName, remaining)
+            else longPollsByAgent.delete(agentName)
+          }
           res.off('close', onClose)
         }
         return
@@ -1083,7 +987,7 @@ export async function startRumeServer(options = {}) {
             detached: true,
             stdio: 'ignore',
             windowsHide: true,
-            env: { ...env, HABIFF_RUME_HOME: rumeHomeDir },
+            env: childProcessEnv(env, { HABIFF_RUME_HOME: rumeHomeDir }),
           })
           child.on?.('error', (error) => writer.finish({ ok: false, reason: `Could not start the updater: ${error.message}` }))
           child.unref?.()
@@ -1226,7 +1130,7 @@ export async function startRumeServer(options = {}) {
     return closing
   }
 
-  return { server, store, waker, host: bindHost, port: actualPort, url, version, startedAt, close }
+  return { server, store, waker, host: bindHost, port: actualPort, url, version, startedAt, instanceId, close }
 }
 
 export { CSP }
