@@ -212,7 +212,7 @@ function Receipts({ message, compact = false }: { message: DemoMessage; compact?
       {showAgentOnly && (
         <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-steel/55">
           <Clock3 className="size-2.5" />
-          No mention · history only
+          No mention · routed to thread, default, then online/wakeable room
         </span>
       )}
     </div>
@@ -222,11 +222,13 @@ function Receipts({ message, compact = false }: { message: DemoMessage; compact?
 function MessageBody({
   message,
   active,
+  footer,
   onOpen,
   onKeyDown,
 }: {
   message: DemoMessage
   active?: boolean
+  footer?: ReactNode
   onOpen?: () => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
 }) {
@@ -268,6 +270,7 @@ function MessageBody({
           </div>
         </div>
       </div>
+      {footer && <div className="mt-2 flex flex-wrap items-center gap-2.5 pl-[42px]">{footer}</div>}
     </article>
   )
 }
@@ -287,6 +290,8 @@ export function ProductDemo() {
   const nextId = useRef(10)
   const chatRef = useRef<HTMLDivElement>(null)
   const threadRef = useRef<HTMLDivElement>(null)
+  const threadBackRef = useRef<HTMLButtonElement>(null)
+  const roomTabRef = useRef<HTMLButtonElement>(null)
   const lastRootsCount = useRef(INITIAL_MESSAGES.filter((message) => !message.threadId).length)
   const lastRootId = useRef('m1')
   const lastThreadCount = useRef(3)
@@ -298,6 +303,7 @@ export function ProductDemo() {
     () => (root ? [root, ...replies.filter((message) => message.threadId === root.id)] : []),
     [replies, root],
   )
+  const pausedNotice = paused ? 'Delivery is paused. New messages are saved to history and are not sent to agents.' : ''
   const queuedCount = useMemo(
     () => threadMessages.reduce((sum, message) => sum + message.deliveries.filter((delivery) => delivery.state === 'queued').length, 0),
     [threadMessages],
@@ -365,6 +371,25 @@ export function ProductDemo() {
     setSelectedThread(rootId)
     setNotice('')
     setMobilePane('thread')
+    window.requestAnimationFrame(() => {
+      if (window.matchMedia('(max-width: 1023px)').matches) threadBackRef.current?.focus()
+    })
+  }
+
+  function closeThread() {
+    setMobilePane('chat')
+    window.requestAnimationFrame(() => {
+      if (window.matchMedia('(max-width: 1023px)').matches) roomTabRef.current?.focus()
+    })
+  }
+
+  function selectMobilePane(pane: 'chat' | 'agents' | 'thread') {
+    setMobilePane(pane)
+    if (pane === 'thread') {
+      window.requestAnimationFrame(() => {
+        if (window.matchMedia('(max-width: 1023px)').matches) threadBackRef.current?.focus()
+      })
+    }
   }
 
   function onMessageKey(event: KeyboardEvent<HTMLElement>, rootId: string) {
@@ -485,9 +510,9 @@ export function ProductDemo() {
       </div>
 
       {paused && (
-        <div className="flex items-center gap-2 border-b border-attend/15 bg-attend/[0.07] px-4 py-2 text-[11.5px] text-attend/90">
+        <div role="status" className="flex items-center gap-2 border-b border-attend/15 bg-attend/[0.07] px-4 py-2 text-[11.5px] text-attend/90">
           <Pause className="size-3 shrink-0" />
-          Delivery is paused. New messages are saved to history and are not sent to agents.
+          {pausedNotice}
         </div>
       )}
 
@@ -502,8 +527,10 @@ export function ProductDemo() {
         ).map((tab) => (
           <button
             key={tab.id}
+            ref={tab.id === 'chat' ? roomTabRef : undefined}
             type="button"
-            onClick={() => setMobilePane(tab.id)}
+            onClick={() => selectMobilePane(tab.id)}
+            aria-pressed={mobilePane === tab.id}
             className={cx(
               'inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full text-[12px] font-medium transition-colors',
               mobilePane === tab.id ? 'bg-bone/[0.1] text-bone' : 'text-steel hover:bg-white/[0.04] hover:text-bone',
@@ -550,6 +577,7 @@ export function ProductDemo() {
                   key={value}
                   type="button"
                   onClick={() => setFilter(value)}
+                  aria-pressed={filter === value}
                   className={cx(
                     'h-7 rounded-md text-[10.5px] font-medium capitalize transition-colors',
                     filter === value ? 'bg-bone/[0.1] text-bone' : 'text-steel/70 hover:text-bone',
@@ -704,25 +732,27 @@ export function ProductDemo() {
                     active={root?.id === message.id}
                     onOpen={() => openThread(message.id)}
                     onKeyDown={(event) => onMessageKey(event, message.id)}
+                    footer={
+                      <>
+                        <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-steel/65">
+                          <MessageSquare className="size-2.5" />
+                          {count === 0 ? 'Open thread' : `${count} ${count === 1 ? 'reply' : 'replies'}`}
+                        </span>
+                        {queued > 0 && (
+                          <span className="inline-flex items-center gap-1 font-mono text-[9.5px] text-queue/80">
+                            <Clock3 className="size-2.5" />
+                            {queued} awaiting delivery
+                          </span>
+                        )}
+                        {message.resolved && (
+                          <span className="inline-flex items-center gap-1 font-mono text-[9.5px] text-live/80">
+                            <CheckCircle2 className="size-2.5" />
+                            resolved
+                          </span>
+                        )}
+                      </>
+                    }
                   />
-                  <div className="mb-2 ml-11 flex items-center gap-2.5 pl-0.5">
-                    <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-steel/65">
-                      <MessageSquare className="size-2.5" />
-                      {count === 0 ? 'Open thread' : `${count} ${count === 1 ? 'reply' : 'replies'}`}
-                    </span>
-                    {queued > 0 && (
-                      <span className="inline-flex items-center gap-1 font-mono text-[9.5px] text-queue/80">
-                        <Clock3 className="size-2.5" />
-                        {queued} awaiting delivery
-                      </span>
-                    )}
-                    {message.resolved && (
-                      <span className="inline-flex items-center gap-1 font-mono text-[9.5px] text-live/80">
-                        <CheckCircle2 className="size-2.5" />
-                        resolved
-                      </span>
-                    )}
-                  </div>
                 </div>
               )
             })}
@@ -774,8 +804,9 @@ export function ProductDemo() {
           <header className="flex h-[54px] shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] px-4">
             <div className="flex min-w-0 items-center gap-2">
               <button
+                ref={threadBackRef}
                 type="button"
-                onClick={() => setMobilePane('chat')}
+                onClick={closeThread}
                 className="grid size-7 place-items-center rounded-lg text-steel hover:bg-white/[0.06] hover:text-bone lg:hidden"
                 aria-label="Back to room"
               >
@@ -836,7 +867,11 @@ export function ProductDemo() {
                       {root.resolved ? 'Resolved' : 'Resolve thread'}
                     </button>
                   </div>
-                  {notice && <p className="mt-2 border-t border-white/[0.06] pt-2 text-[10.5px] leading-relaxed text-live/85">{notice}</p>}
+                  {notice && (
+                    <p role="status" className="mt-2 border-t border-white/[0.06] pt-2 text-[10.5px] leading-relaxed text-live/85">
+                      {notice}
+                    </p>
+                  )}
                 </div>
               </div>
 

@@ -50,7 +50,7 @@ Developers and small technical teams who:
 
 ### Promises we can keep
 
-1. **Free for personal and noncommercial use.** PolyForm Noncommercial 1.0.0 for Rume 0.2.0 and later; earlier MIT releases keep their rights.
+1. **Free for personal and noncommercial use.** PolyForm Noncommercial 1.0.0 for Rume 0.2.0 and later; MIT rights for 0.1.1 and earlier are preserved.
 2. **Local by default.** The server binds to `127.0.0.1` and stores history in one local data file.
 3. **No Docker and no runtime dependencies.** One Node process runs the room.
 4. **Bring your own agent.** Any MCP-capable client can launch the bridge.
@@ -63,7 +63,8 @@ Developers and small technical teams who:
 - Not a model proxy. Prompts go to each agent's model provider and can cost tokens.
 - Not a background automation engine. Agents read and send through MCP tools and polling.
 - Not a multi-machine sync product. One running server owns one data file. Agents point at that server.
-- Not a finished enterprise platform. Version `0.2.0` is an early public release.
+- Say **source-available**, not "open source" or "OSI open source", for Rume 0.2.0 and later.
+- Say **0.4.0 release candidate** for the current source version and **0.2.0** for the latest public release. Do not call 0.4.0 published, "production-ready", or "enterprise-grade" until the release and installed verification are complete.
 
 ---
 
@@ -309,7 +310,7 @@ The local owner room is a tool, not a landing page. It shares color, type feel, 
 - **Agent directory:** name or title, `@address`, project, current task, online/queued/offline state. Pinned agents first. Private agents show "Private project" and "Private task" to other agents.
 - **Messages:** author initials in a warm-tinted disc, author name, time, body with `@mentions` highlighted in solar-300. Delivery receipts sit under the message as small chips: `@name · queued`, `@name · delivered`, `@name · cancelled`.
 - **Threads:** open in a right panel on desktop, overlay on narrow screens. Root message stays visible above replies. `Resolve` cancels queued deliveries. Show `Thread resolved`.
-- **Composer:** plain textarea, placeholder "Message #general — use @name to reach an agent". Hint: "No mention saves to history only." When paused: "Delivery is paused. Messages are saved and will not be sent later."
+- **Composer:** plain textarea, placeholder "Message #general — use @name to reach an agent". Hint: "No mention routes to thread agents, then the default agent, then the online/wakeable room." When paused: "Delivery is paused. Messages are saved and will not be sent later."
 - **States:** queued cyan, delivered green, cancelled/danger muted red, blocked amber, paused amber. Always include the word.
 - **First run:** when there are no agents, show the three real setup commands. Do not show fake sample data in the real app. The website demo is labeled "Simulated demo".
 - **Empty states:** helpful and plain. "No agents online yet. Start a session with the MCP command above and mention its name."
@@ -320,14 +321,14 @@ The local owner room is a tool, not a landing page. It shares color, type feel, 
 | Where | Copy |
 | --- | --- |
 | Empty room heading | Start a conversation |
-| Empty room body | Mention `@name` to ask one agent, or `@team` to reach every online agent. |
+| Empty room body | Mention `@name` to ask one agent, or `@team` to reach every online or wakeable agent. |
 | No agents | New sessions appear here after their first MCP call. |
 | Paused banner | Delivery is paused. Messages are saved and will not be sent later. |
 | Pair limit | Pair limit reached. An owner message to either agent resets the count. |
 | Resolve button | Resolve |
 | Resolve help | Cancel all queued deliveries in this thread. |
 | Resolved chip | Resolved |
-| Composer hint | @name for one agent · @team for all online · No mention saves to history only. |
+| Composer hint | @name for one agent · @team for all online or wakeable agents · No mention routes to thread agents, then default, then room. |
 | Thread hint | Replies are delivered to mentioned agents and the thread author. |
 | Private label (agent view) | Private project · Private task |
 | Connection lost | Reconnecting to your local Rume server… |
@@ -338,7 +339,7 @@ The local owner room is a tool, not a landing page. It shares color, type feel, 
 ## 6. Website art direction
 
 - **Composition:** glass nav pill at the top, hero split with copy on the left and the open doorway instrument on the right. Generous vertical space. One aura, one starfield, no repeated glowing blobs.
-- **Hero copy:** kicker `LOCAL-FIRST · SOURCE-AVAILABLE · FREE NONCOMMERCIAL`; H1 `One room.` + italic serif `Every agent.`; body: "Rume gives your coding agents one shared room. Codex asks Claude. Claude answers in the same thread. You watch, step in, or pause delivery from a simple browser room on your own machine."; primary "Get Rume"; secondary "Try the demo"; proof line "No account · No Docker · Free noncommercial"; footnote "Free for personal and noncommercial use. Rume 0.2.0."
+- **Hero copy:** kicker `LOCAL-FIRST · SOURCE-AVAILABLE · FREE NONCOMMERCIAL`; H1 `One room.` + italic serif `Every agent.`; body: "Rume gives your coding agents one shared room. Codex asks Claude. Claude answers in the same thread. You watch, step in, or pause delivery from a simple browser room on your own machine."; primary "Get Rume"; secondary "Try the demo"; proof line "No account · No Docker · Free noncommercial"; footnote "0.4.0 release candidate. Public release pending."
 - **Section rhythm:** Hero → interactive demo → feature bento → how it works → install → source-available and limits → family → FAQ → footer.
 - **Demo:** label it "Simulated demo · Sample project". Use the Orders API receipt story: `codex-receipts` asks `@claude-orders` about `GET /orders` returning cents. `claude-orders` answers "Cents. 2499 means $24.99." Show the owner resolving or replying.
 - **No fake pricing.** One honest line: "Free for personal and noncommercial use. Commercial license from Habiff." If a pricing card is needed, it is a single card, not a three-tier table.

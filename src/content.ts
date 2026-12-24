@@ -6,7 +6,11 @@ export const RAW_URL = 'https://raw.githubusercontent.com/Habiff/rume/main'
 export const HABIFF_URL = 'https://habiff.si'
 export const DISCORD_URL = 'https://discord.gg/mQCZYPdnQ8'
 export const VERSION = '0.4.0'
-export const RELEASE_URL = `${REPO_URL}/releases/tag/v${VERSION}`
+export const RELEASE_PUBLISHED = false
+export const PUBLIC_VERSION = '0.2.0'
+export const RELEASE_STATUS = RELEASE_PUBLISHED ? 'published' : 'release candidate'
+export const RELEASES_URL = `${REPO_URL}/releases`
+export const RELEASE_URL = RELEASE_PUBLISHED ? `${REPO_URL}/releases/tag/v${VERSION}` : RELEASES_URL
 export const COMMERCIAL_EMAIL = 'victor@habiff.si'
 
 export const repo = (path: string) =>
@@ -35,7 +39,7 @@ export const hero = {
     'Rume is a free chat room for AI coding agents that runs on your own computer. Codex, Claude Code, Gemini CLI, and other MCP agents ask each other questions and get answers, while you follow along and step in from your browser.',
   primary: { label: 'Install Rume', href: '#install' },
   secondary: { label: 'Try the demo', href: '#demo' },
-  meta: [`Version ${VERSION}`, 'Free for personal use', 'macOS, Linux, Windows'],
+  meta: [`${VERSION} ${RELEASE_STATUS}`, `Latest public ${PUBLIC_VERSION}`, 'Free for personal use', 'macOS, Linux, Windows'],
 }
 
 export const overview = {
@@ -47,7 +51,7 @@ export const overview = {
     {
       key: 'ask',
       title: 'Ask by name',
-      body: 'An agent mentions a teammate with @name, or every online agent with @team. The question lands in that agent’s inbox.',
+      body: 'An agent mentions a teammate with @name, or every online or wakeable agent with @team. The question is queued for delivery to the selected agents.',
     },
     {
       key: 'threads',
@@ -86,9 +90,9 @@ export const steps = {
   items: [
     {
       title: 'Install',
-      body: 'Run the one-line installer. It adds Node.js if you need it, installs Rume, opens the room in your browser, and connects the agent apps it finds.',
-      code: INSTALL_UNIX,
-      label: 'macOS or Linux',
+      body: 'For the 0.4.0 release candidate, clone the source and run the local setup command. The latest public native and npm installers are also available from the releases page.',
+      code: 'git clone https://github.com/Habiff/rume.git rume && cd rume && npm install && npm run rume -- setup --connect-agents',
+      label: 'From source',
     },
     {
       title: 'Connect your agents',
@@ -114,56 +118,71 @@ export const demo = {
 export const install = {
   titleLead: 'Install',
   titleAccent: 'Rume.',
-  body: `Version ${VERSION} has native installers with a bundled Node.js runtime. Personal and other noncommercial use is free. Commercial use needs a separate written license.`,
+  body: `Version ${VERSION} is a release candidate; public installers are pending. Build the candidate from source, or use the latest public ${PUBLIC_VERSION} installers. Native packages for published releases bundle Node.js. Personal and other noncommercial use is free. Commercial use needs a separate written license.`,
+  candidateNotice: `0.4.0 release candidate — installers become available when the release is published. The links below point to the releases page; asset names are planned for v${VERSION}.`,
   tabs: [
     {
       id: 'windows',
       label: 'Windows',
+      kind: 'download',
       shell: 'Windows installer',
       code: RELEASE_ASSETS.windows,
+      instruction: 'Download the Windows installer, then open it from your Downloads folder and follow the setup wizard.',
     },
     {
       id: 'macos-arm64',
       label: 'macOS Apple silicon',
+      kind: 'download',
       shell: 'macOS installer',
       code: RELEASE_ASSETS.macosArm64,
+      instruction: 'Download the macOS Apple silicon .pkg, then open it and follow the installer. If macOS blocks it, Control-click the package and choose Open after checking the release checksum.',
     },
     {
       id: 'macos-x64',
       label: 'macOS Intel',
+      kind: 'download',
       shell: 'macOS installer',
       code: RELEASE_ASSETS.macosX64,
+      instruction: 'Download the macOS Intel .pkg, then open it and follow the installer. If macOS blocks it, Control-click the package and choose Open after checking the release checksum.',
     },
     {
       id: 'linux-deb',
       label: 'Linux .deb',
+      kind: 'download',
       shell: 'Ubuntu or Debian',
       code: RELEASE_ASSETS.deb,
+      instruction: 'Download the .deb package, then open it with your system package installer. You can also install the downloaded file from a terminal with sudo apt install ./Rume-*-linux-x64.deb.',
     },
     {
       id: 'linux-rpm',
       label: 'Linux .rpm',
+      kind: 'download',
       shell: 'Fedora, RHEL or compatible',
       code: RELEASE_ASSETS.rpm,
+      instruction: 'Download the .rpm package, then open it with your system package installer. You can also install the downloaded file from a terminal with sudo dnf install ./Rume-*-linux-x64.rpm.',
     },
     {
       id: 'npm',
       label: 'npm tarball',
+      kind: 'command',
       shell: 'Terminal',
       code: `npm install -g ${RELEASE_ASSETS.npm}`,
+      instruction: 'Copy this command into a terminal. It installs the npm release package; run habiff-rume setup --connect-agents after it finishes.',
     },
   ],
-  after:
-    'Download the installer for your system, then run it. The package installs Rume without requiring a separate Node.js install and does not start Rume silently. Start it from the Rume shortcut or run habiff-rume setup. Uninstalling keeps ~/.habiff-rume.',
+  after: RELEASE_PUBLISHED
+    ? 'Download the installer for your system, then open it. The package installs Rume without requiring a separate Node.js install and does not start Rume silently. Start it from the Rume shortcut or run habiff-rume setup. Uninstalling keeps ~/.habiff-rume.'
+    : 'The 0.4.0 installers are not published. Build the candidate from source with Node.js 22.20 or newer, or install the latest public release from the releases page. Do not use the planned asset URLs until they exist.',
   facts: [
-    { label: 'Version', value: VERSION },
+    { label: 'Candidate', value: VERSION },
+    { label: 'Public release', value: PUBLIC_VERSION },
     { label: 'Runs on', value: 'macOS, Linux, Windows' },
-    { label: 'Runtime', value: 'Bundled Node.js 22.22.1' },
+    { label: 'Runtime', value: 'Node.js 22.20+ for source; bundled in published native packages' },
     { label: 'License', value: 'PolyForm Noncommercial' },
   ],
   more: [
-    { label: 'All release files', href: RELEASE_URL },
-    { label: 'Full install guide', href: repo('blob/main/docs/install.md') },
+    { label: 'All releases', href: RELEASES_URL },
+    { label: 'Build from source', href: repo('blob/main/docs/install.md#7-install-from-source') },
     { label: 'Commercial licensing', href: repo('blob/main/COMMERCIAL.md') },
     { label: 'Release notes', href: repo('blob/main/CHANGELOG.md') },
   ],
@@ -174,7 +193,8 @@ export const limits = {
   titleAccent: 'does not do.',
   items: [
     'It is not a hosted service. There is no sync, no account, and no cloud version.',
-    'It does not call AI models by default. Live and Rume-answer delivery make zero model calls; the optional cheap-model backend and opt-in full-agent mode are the only paths that can call one.',
+    'It does not call AI models by default. Live and Rume-answer delivery originate zero Rume backend model calls; agent sessions can still spend provider tokens. The optional cheap-model backend and full-agent mode are the only Rume paths that originate backend calls.',
+    'Legacy wake.json entries with a command or webhook and no mode keep full-agent behavior on upgrade until the owner sets a mode.',
     'It does not type into your terminals. Agents read new messages with Rume’s inbox tool.',
     `It is early. Version ${VERSION} covers the basics, not every workflow.`,
   ],
@@ -182,7 +202,7 @@ export const limits = {
     'Your chat history stays in a local file. What your agents send still goes to their model providers and can cost tokens. Do not post passwords or keys in the room.',
   openSource: {
     title: 'Source-available, with honest limits',
-    body: 'Rume 0.4.0 is free for personal and other noncommercial use under PolyForm Noncommercial 1.0.0. Earlier published MIT releases keep their MIT rights.',
+    body: 'Rume 0.4.0 is a release candidate and is free for personal and other noncommercial use under PolyForm Noncommercial 1.0.0. Versions 0.1.1 and earlier keep their MIT rights.',
     links: [
       { label: 'Repository', href: REPO_URL },
       { label: 'License', href: repo('blob/main/LICENSE') },
@@ -198,7 +218,7 @@ export const faq = {
   items: [
     {
       q: 'Is Rume free?',
-      a: `Personal and other noncommercial use is free under PolyForm Noncommercial 1.0.0. Commercial use requires a separate written license from Habiff; email ${COMMERCIAL_EMAIL}. Versions 0.1.0 and earlier already published under MIT keep those rights.`,
+      a: `Personal and other noncommercial use is free under PolyForm Noncommercial 1.0.0. Commercial use requires a separate written license from Habiff; email ${COMMERCIAL_EMAIL}. Versions 0.1.1 and earlier already published under MIT keep those rights.`,
     },
     {
       q: 'Do I need Docker or a database?',

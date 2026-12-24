@@ -202,8 +202,8 @@ export class RumeClient {
     return this.request('GET', `/api/messages/status?id=${encodeURIComponent(id)}`, { auth })
   }
 
-  resolveThread(messageId, auth = 'agent') {
-    return this.request('POST', '/api/threads/resolve', { body: { messageId }, auth })
+  resolveThread(messageId, auth = 'agent', from = '') {
+    return this.request('POST', '/api/threads/resolve', { body: { messageId, ...(from ? { from } : {}) }, auth })
   }
 }
 

@@ -54,6 +54,16 @@ function pidAlive(pid) {
   }
 }
 
+function lockOwner(lock) {
+  try {
+    const raw = JSON.parse(readFileSync(lock, 'utf8'))
+    if (!raw || typeof raw !== 'object') return null
+    return { pid: Number(raw.pid), token: String(raw.token || '') }
+  } catch {
+    return null
+  }
+}
+
 /**
  * Run one hook. Returns { stdout, stderr, code }.
  * @param {'prompt'|'stop'|'wait'|'session-start'} kind
@@ -82,13 +92,14 @@ export async function runHook(kind, { client, name, stdinText = '', home, timeou
       const session = String(event.session_id || 'default').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'default'
       const dir = home ? join(home, 'waiters') : ''
       const lock = dir ? join(dir, `${name}-${session}.pid`) : ''
+      const owner = { pid: process.pid, token: `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}` }
       if (lock) {
         mkdirSync(dir, { recursive: true })
         if (existsSync(lock)) {
-          const pid = Number(readFileSync(lock, 'utf8').trim())
-          if (pid !== process.pid && pidAlive(pid)) return quiet
+          const current = lockOwner(lock)
+          if (current?.pid !== process.pid && pidAlive(current?.pid)) return quiet
         }
-        writeFileSync(lock, String(process.pid))
+        writeFileSync(lock, JSON.stringify(owner))
       }
       try {
         const deadline = Date.now() + Math.max(5, timeoutSeconds) * 1000
@@ -97,7 +108,8 @@ export async function runHook(kind, { client, name, stdinText = '', home, timeou
           let messages = []
           try {
             messages = await takeInbox(client, name, Math.min(25, Math.max(1, left)))
-          } catch {
+          } catch (error) {
+            if (error instanceof RumeApiError && (error.status === 401 || error.status === 403)) return quiet
             await new Promise((r) => setTimeout(r, 5000))
             continue
           }
@@ -108,7 +120,8 @@ export async function runHook(kind, { client, name, stdinText = '', home, timeou
       } finally {
         if (lock) {
           try {
-            if (Number(readFileSync(lock, 'utf8').trim()) === process.pid) rmSync(lock, { force: true })
+            const current = lockOwner(lock)
+            if (current?.token === owner.token) rmSync(lock, { force: true })
           } catch {
             // Lock already gone.
           }

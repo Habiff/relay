@@ -6,6 +6,82 @@ import { join } from 'node:path'
 export const DEFAULT_TIMEOUT_MS = 120000
 export const MAX_CHEAP_OUTPUT_TOKENS = 400
 
+// Child commands get a minimal baseline, not the server's whole environment.
+// HABIFF_RUME_OWNER_TOKEN and unrelated credentials must never reach a wake
+// command or a backend process unless the owner explicitly opts a variable in.
+const CHILD_ENV_KEYS = [
+  'PATH',
+  'HOME',
+  'USERPROFILE',
+  'USER',
+  'USERNAME',
+  'LOGNAME',
+  'SHELL',
+  'SystemRoot',
+  'SYSTEMROOT',
+  'WINDIR',
+  'ComSpec',
+  'COMSPEC',
+  'TEMP',
+  'TMP',
+  'TMPDIR',
+  'LANG',
+  'TZ',
+  'PATHEXT',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'PROGRAMDATA',
+  'PROGRAMFILES',
+  'PROGRAMFILES(X86)',
+  'PROGRAMW6432',
+  'SYSTEMDRIVE',
+  'HOMEDRIVE',
+  'HOMEPATH',
+  'OS',
+  'PROCESSOR_ARCHITECTURE',
+  'NUMBER_OF_PROCESSORS',
+]
+const CHILD_ENV_PREFIXES = ['LC_', 'XDG_']
+const FORBIDDEN_CHILD_ENV = new Set(['HABIFF_RUME_OWNER_TOKEN', 'RUME_OWNER_TOKEN', 'OWNER_TOKEN'])
+
+/**
+ * Build the environment for a spawned child.
+ *
+ * Only platform/runtime variables are inherited. Callers add their explicit
+ * environment on top, and may name additional variables in `inheritEnv` when
+ * a backend truly needs them. Rume's owner token is always removed.
+ */
+export function childProcessEnv(source = process.env, explicit = {}, inheritEnv = []) {
+  const env = {}
+  const input = source && typeof source === 'object' ? source : {}
+  const copy = (key) => {
+    if (FORBIDDEN_CHILD_ENV.has(key)) return
+    const value = input[key]
+    if (value !== undefined) env[key] = String(value)
+  }
+  for (const key of CHILD_ENV_KEYS) copy(key)
+  for (const key of Object.keys(input)) {
+    if (CHILD_ENV_PREFIXES.some((prefix) => key.startsWith(prefix))) copy(key)
+  }
+  if (Array.isArray(inheritEnv)) {
+    for (const key of inheritEnv) {
+      if (typeof key === 'string' && key) copy(key)
+    }
+  }
+  if (explicit && typeof explicit === 'object') {
+    for (const [key, value] of Object.entries(explicit)) {
+      if (FORBIDDEN_CHILD_ENV.has(key) || value === undefined) continue
+      env[key] = String(value)
+    }
+  }
+  for (const key of FORBIDDEN_CHILD_ENV) delete env[key]
+  return env
+}
+
+export function __childProcessEnvKeys() {
+  return [...CHILD_ENV_KEYS]
+}
+
 export function parseOpenAiUsage(payload) {
   const usage = payload?.usage || {}
   const input = Number(usage.prompt_tokens || usage.input_tokens || 0)
@@ -76,7 +152,7 @@ export async function callOpenAiCompatible(backend, prompt, { fetchImpl = fetch,
   }
 }
 
-function runProcess(command, args, { env = {}, cwd = '', unsetEnv = [], timeoutMs = DEFAULT_TIMEOUT_MS, spawnImpl = spawn } = {}) {
+function runProcess(command, args, { env = {}, cwd = '', unsetEnv = [], inheritEnv = [], timeoutMs = DEFAULT_TIMEOUT_MS, spawnImpl = spawn } = {}) {
   return new Promise((resolve) => {
     const started = Date.now()
     let child
@@ -93,7 +169,7 @@ function runProcess(command, args, { env = {}, cwd = '', unsetEnv = [], timeoutM
         argv = ['/d', '/c', executable, ...args]
         executable = env.ComSpec || process.env.ComSpec || 'cmd.exe'
       }
-      const childEnv = { ...process.env, ...env }
+      const childEnv = childProcessEnv(process.env, env, inheritEnv)
       for (const key of unsetEnv) delete childEnv[key]
       child = spawnImpl(executable, argv, {
         env: childEnv,
@@ -276,6 +352,7 @@ export async function callOpenCode(backend, prompt, options = {}) {
   const result = await runProcess(command, args, {
     env: isolation.env,
     unsetEnv: isolation.unsetEnv,
+    inheritEnv: backend.inheritEnv,
     cwd: isolation.project,
     timeoutMs: options.timeoutMs,
     spawnImpl: options.spawnImpl,
@@ -310,7 +387,12 @@ export async function callBackend(backend, prompt, options = {}) {
   if (backend.kind === 'opencode') return callOpenCode(backend, prompt, options)
   if (backend.kind === 'command') {
     const args = (Array.isArray(backend.args) ? backend.args : ['{prompt}']).map((part) => String(part).replace('{prompt}', prompt))
-    const result = await runProcess(backend.command, args, { env: backend.env, timeoutMs: options.timeoutMs, spawnImpl: options.spawnImpl })
+    const result = await runProcess(backend.command, args, {
+      env: backend.env,
+      inheritEnv: backend.inheritEnv,
+      timeoutMs: options.timeoutMs,
+      spawnImpl: options.spawnImpl,
+    })
     const usage = parseTokenUsage(result.stdout)
     return {
       ...result,
@@ -362,4 +444,4 @@ export function parseTokenUsage(text) {
   return { inputTokens, outputTokens, totalTokens: totalTokens || inputTokens + outputTokens }
 }
 
-export const __test = { extractOpenCodeText, parseOpenAiUsage, openAiEndpoint, parseTokenUsage }
+export const __test = { extractOpenCodeText, parseOpenAiUsage, openAiEndpoint, parseTokenUsage, childProcessEnv, runProcess }

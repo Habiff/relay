@@ -3,8 +3,8 @@ import { useEffect, useRef } from 'react'
 // Animated smoke behind the page, the same effect the other habiff.si pages
 // draw behind their hero (same shader, same pointer trail, same drift speed),
 // tinted to Rume's solar orange. Plain WebGL, no three.js, so it adds ~3 KB.
-// Reduced motion: drift slows to 35% and the pointer swirl to 25%, as on the
-// other pages. If WebGL is unavailable the static backdrop shows alone.
+// Reduced motion: draw one static frame with no pointer tracking or RAF loop.
+// If WebGL is unavailable the static backdrop shows alone.
 
 const TRAIL_N = 6
 const TINT = '#ff8a3d'
@@ -171,9 +171,51 @@ export function SmokeField() {
     gl.uniform3fv(u('uTint'), hexToLinear(TINT))
     gl.uniform3fv(u('uShadow'), hexToLinear(SHADOW))
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let reduced = motionQuery.matches
     gl.uniform1f(u('uMotion'), reduced ? 0.25 : 1)
     gl.clearColor(0, 0, 0, 0)
+
+    const target = { x: 0.5, y: 0.5, seen: false }
+    const onMove = (e: PointerEvent) => {
+      target.x = e.clientX / window.innerWidth
+      target.y = 1 - e.clientY / window.innerHeight
+      target.seen = true
+    }
+
+    const mouse = { x: 0.5, y: 0.5 }
+    const vel = { x: 0, y: 0 }
+    const trail = Array.from({ length: TRAIL_N }, () => ({ x: 0.5, y: 0.5, s: 0 }))
+    const trailData = new Float32Array(TRAIL_N * 3)
+    let time = 0
+    let last = performance.now()
+    let raf = 0
+
+    const draw = () => {
+      for (let i = 0; i < TRAIL_N; i++) trailData.set([trail[i].x, trail[i].y, trail[i].s], i * 3)
+      gl.uniform1f(uTime, time)
+      gl.uniform2f(uMouse, mouse.x, mouse.y)
+      gl.uniform2f(uVel, vel.x, vel.y)
+      gl.uniform3fv(uTrail, trailData)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+    }
+
+    const resetStatic = () => {
+      time = 0
+      mouse.x = 0.5
+      mouse.y = 0.5
+      vel.x = 0
+      vel.y = 0
+      target.x = 0.5
+      target.y = 0.5
+      target.seen = false
+      for (const point of trail) {
+        point.x = 0.5
+        point.y = 0.5
+        point.s = 0
+      }
+    }
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -185,31 +227,16 @@ export function SmokeField() {
       }
       gl.viewport(0, 0, w, h)
       gl.uniform2f(uRes, w, h)
+      if (reduced) draw()
     }
-    resize()
-    window.addEventListener('resize', resize)
-
-    const target = { x: 0.5, y: 0.5, seen: false }
-    const onMove = (e: PointerEvent) => {
-      target.x = e.clientX / window.innerWidth
-      target.y = 1 - e.clientY / window.innerHeight
-      target.seen = true
-    }
-    window.addEventListener('pointermove', onMove, { passive: true })
-
-    const mouse = { x: 0.5, y: 0.5 }
-    const vel = { x: 0, y: 0 }
-    const trail = Array.from({ length: TRAIL_N }, () => ({ x: 0.5, y: 0.5, s: 0 }))
-    const trailData = new Float32Array(TRAIL_N * 3)
-    let time = 0
-    let last = performance.now()
-    let raf = 0
 
     const frame = (now: number) => {
+      raf = 0
+      if (reduced) return
       raf = requestAnimationFrame(frame)
       const dt = Math.min((now - last) / 1000, 0.05)
       last = now
-      time += dt * (reduced ? 0.35 : 1)
+      time += dt
 
       const px = mouse.x
       const py = mouse.y
@@ -228,18 +255,11 @@ export function SmokeField() {
         trail[i].y = damp(trail[i].y, trail[i - 1].y, 7, dt)
         trail[i].s = damp(trail[i].s, trail[i - 1].s * 0.82, 2.2, dt)
       }
-      for (let i = 0; i < TRAIL_N; i++) trailData.set([trail[i].x, trail[i].y, trail[i].s], i * 3)
-
-      gl.uniform1f(uTime, time)
-      gl.uniform2f(uMouse, mouse.x, mouse.y)
-      gl.uniform2f(uVel, vel.x, vel.y)
-      gl.uniform3fv(uTrail, trailData)
-      gl.clear(gl.COLOR_BUFFER_BIT)
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      draw()
     }
 
     const start = () => {
-      if (raf) return
+      if (raf || reduced || document.hidden) return
       last = performance.now()
       raf = requestAnimationFrame(frame)
     }
@@ -247,20 +267,43 @@ export function SmokeField() {
       cancelAnimationFrame(raf)
       raf = 0
     }
+    const onMotionChange = () => {
+      reduced = motionQuery.matches
+      gl.uniform1f(u('uMotion'), reduced ? 0.25 : 1)
+      if (reduced) {
+        stop()
+        window.removeEventListener('pointermove', onMove)
+        resetStatic()
+        draw()
+      } else {
+        window.addEventListener('pointermove', onMove, { passive: true })
+        start()
+      }
+    }
     const onVisibility = () => (document.hidden ? stop() : start())
-    document.addEventListener('visibilitychange', onVisibility)
     const onLost = (e: Event) => {
       e.preventDefault()
       stop()
     }
+
+    resize()
+    resetStatic()
+    window.addEventListener('resize', resize)
+    document.addEventListener('visibilitychange', onVisibility)
+    motionQuery.addEventListener('change', onMotionChange)
     canvas.addEventListener('webglcontextlost', onLost)
-    start()
+    if (reduced) draw()
+    else {
+      window.addEventListener('pointermove', onMove, { passive: true })
+      start()
+    }
 
     return () => {
       stop()
       window.removeEventListener('resize', resize)
       window.removeEventListener('pointermove', onMove)
       document.removeEventListener('visibilitychange', onVisibility)
+      motionQuery.removeEventListener('change', onMotionChange)
       canvas.removeEventListener('webglcontextlost', onLost)
       gl.deleteBuffer(buf)
       gl.deleteProgram(prog)

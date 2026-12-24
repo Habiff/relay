@@ -1,6 +1,6 @@
 # Install Rume
 
-This guide installs Rume 0.4.0 on Windows, macOS, Linux, and WSL. Native installers are the recommended path and include Node.js 22.22.1. The npm release package and source checkout remain available for developers.
+This guide covers the **0.4.0 release candidate**, Windows, macOS, Linux, and WSL. The 0.4.0 tag, installers, and assets are not published yet. Native installers are the planned primary path; use [the latest public release](https://github.com/Habiff/rume/releases/latest) or build the candidate from source below. The npm release package and source checkout remain available for developers.
 
 For a shorter start, see [Install in the README](../README.md#install). For daily use after install, see [usage.md](usage.md). For agent setup, see [clients.md](clients.md).
 
@@ -17,7 +17,9 @@ Rume needs no Docker, database server, account, or cloud service. The product ha
 
 ## 1. Choose your installer
 
-Download from the [GitHub Releases page](https://github.com/Habiff/rume/releases). Each release lists `SHA256SUMS`; compare the file you downloaded with the published checksum.
+Download published releases from the [GitHub Releases page](https://github.com/Habiff/rume/releases). Each release lists `SHA256SUMS`; compare the file you downloaded with the published checksum.
+
+For the 0.4.0 candidate, the expected (not yet published) artifact names are:
 
 | System | File | Installs |
 | --- | --- | --- |
@@ -27,7 +29,7 @@ Download from the [GitHub Releases page](https://github.com/Habiff/rume/releases
 | Debian / Ubuntu / WSL x64 | `Rume-0.4.0-linux-x64.deb` | `/usr/lib/habiff-rume`, `/usr/bin/habiff-rume`, desktop entry and icon |
 | Fedora / RHEL / openSUSE x64 | `Rume-0.4.0-linux-x64.rpm` | `/usr/lib/habiff-rume`, `/usr/bin/habiff-rume`, desktop entry and icon |
 
-The 0.4.0 installers are unsigned. Windows may show SmartScreen, and macOS may require Control-click → Open or approval in Privacy & Security. Only continue if the checksum matches the release. Signing is planned when certificates are available.
+The 0.4.0 installers are planned to be unsigned. Windows may show SmartScreen, and macOS may require Control-click → Open or approval in Privacy & Security. Only continue if the checksum matches the release. Signing is planned when certificates are available.
 
 ### Windows
 
@@ -283,7 +285,7 @@ npm install -g https://github.com/Habiff/rume/releases/download/v0.1.0/habiff-ru
 habiff-rume --version
 ```
 
-Versions 0.1.0 and earlier that were published under MIT keep those MIT terms. New 0.2.0+ releases use PolyForm Noncommercial 1.0.0. See [COMMERCIAL.md](../COMMERCIAL.md).
+Versions 0.1.1 and earlier that were published under MIT keep those MIT terms. New 0.2.0+ releases use PolyForm Noncommercial 1.0.0. See [COMMERCIAL.md](../COMMERCIAL.md).
 
 To run a specific tag or commit from source, back up `rume-data.json` and `config.json` first:
 
@@ -306,11 +308,11 @@ npm run rume -- setup --connect-agents
 
 ## 10. Update Rume
 
-Back up `rume-data.json` and `config.json` first. See [Backups](self-hosting.md#7-backups).
+1. Back up `rume-data.json`, `wake.json` and `config.json` first. See [Backups](self-hosting.md#7-backups).
+2. Stop Rume and install the new package over the old one.
+3. Start Rume and run `habiff-rume doctor`. Configuration and history stay in the Rume home.
 
-### Native installers
-
-Stop Rume, install the new package over the old one, then run `habiff-rume start` and `habiff-rume doctor`. Configuration and history stay in the Rume home.
+Running `habiff-rume update` automates this: it downloads the release asset, verifies its GitHub SHA-256 digest (or `SHA256SUMS`), keeps a pre-update backup including `wake.json`, then restarts and runs doctor. A native update does **not** claim an automatic rollback: the previous native installer is not tracked, so a failed native update reports manual reinstall steps. Any files written by the failed version are preserved under the backup's `post-failure` folder.
 
 ### npm release package
 

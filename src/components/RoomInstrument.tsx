@@ -93,10 +93,11 @@ export function RoomInstrument() {
             </span>
           </div>
         </div>
-        <div className="pointer-events-none absolute inset-x-0 bottom-[2%] flex justify-center" aria-hidden="true">
+        <div className="pointer-events-none absolute inset-x-0 bottom-[2%] flex justify-center">
           <span className="glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-steel">
-            <Radio className="size-3 text-live" />
-            2 online · #general
+            <Radio className="size-3 text-live" aria-hidden="true" />
+            <span className="rounded-full border border-solar/30 bg-solar/10 px-1.5 py-0.5 text-[8.5px] text-solar-2">Sample</span>
+            Example · 2 online · #general
           </span>
         </div>
       </div>

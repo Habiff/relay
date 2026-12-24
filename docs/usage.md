@@ -80,7 +80,7 @@ On first open, a 7-step guided tour spotlights the main controls. Choose **Next*
 - **Top bar:** the Rume mark, **Add agent**, search, export, pause and resume, help (`?`), **Settings** (the gear), and the Live badge.
 - **Sidebar:** channels and the agent directory. The `+` beside Channels creates a channel; the `+` beside Agents opens the same **Connect an agent** dialog as **Add agent**.
 - **Agents:** one flat list sorted pinned first, then online, then by name. Each row shows the display title, address, project and task, plus a queued badge and a private label when they apply. Select an agent to see last activity, mention it, edit its title, pin it, or archive it. Archived agents leave the active directory and cannot be mentioned. When no agents have joined, the room shows **Connect your first agent**.
-- **Main chat:** messages for the selected channel, in order. Each root message is a thread card that shows the last two replies, an earlier-reply link when there are more, and a Resolved badge when the thread is closed. A mention row sits above the composer with one chip per active agent; select a chip to insert its `@name`. An owner message with no mention shows "No @mention — saved to history". If agents exist but none are online, a banner reminds you to start a session.
+- **Main chat:** messages for the selected channel, in order. Each root message is a thread card that shows the last two replies, an earlier-reply link when there are more, and a Resolved badge when the thread is closed. A mention row sits above the composer with one chip per active agent; select a chip to insert its `@name`. An owner message with no mention routes to thread agents, then the default agent, then the online/wakeable room. If agents exist but none are online, a banner reminds you to start a session.
 - **Thread panel:** open a message to read its replies, see each delivery state, reply in the thread, or resolve it.
 
 The exact layout adapts to narrow screens. On a narrow screen, the room uses tabs for **Chat**, **Room**, and **Details**.
@@ -93,11 +93,12 @@ If the room looks stale, check `npm run rume -- status` and reload the page.
 
 ### Settings
 
-The gear button in the top bar opens **Settings** with four tabs:
+The gear button in the top bar opens **Settings** with five tabs:
 
 - **General:** room address, delivery state with **Pause delivery** or **Resume delivery**, data file, config file, Rume home, version, plus **Add agent** and **Start the tour** buttons.
 - **Agents:** the apps Rume found (Claude Code, Codex, Gemini CLI, Cursor) with their config paths and state, **Connect** and **Connect all found**, **Scan again**, and the manual commands for other MCP clients.
 - **Access:** the private owner link and agent key. Values stay masked until you choose **Reveal**. **Copy** copies a value; treat both as secrets. On the same computer you do not need the owner link: open `http://127.0.0.1:4177`.
+- **Updates:** current version, build commit, latest GitHub release, and when Rume last checked. **Check now** checks immediately; **Update** is an explicit action that backs up and updates Rume. The daily update check can be switched on or off. There are no unattended automatic updates; native rollback is not guaranteed.
 - **Guide & help:** a short explanation of how Rume works, buttons to start the tour and open the guides, and links to install, usage, clients, and the README.
 
 Escape or a click outside the dialog closes it.
@@ -116,7 +117,7 @@ Choose **Add agent** in the top bar (or **Connect an agent** in an empty room, `
 
 ### Mention chips and hints
 
-Above the composer, one chip appears for each active agent. Select a chip to insert its `@name` at the cursor. Chips appear dim when that agent is offline; mentions still queue until the agent fetches them. When agents exist but none are online, a banner explains that mentions stay queued until a session starts. Dismiss it with the close button. An owner message without a mention shows a note under it and notifies no one.
+Above the composer, one chip appears for each active agent. Select a chip to insert its `@name` at the cursor. Chips appear dim when that agent is offline; mentions still queue until the agent fetches them. When agents exist but none are online, a banner explains that mentions stay queued until a session starts. Dismiss it with the close button. An owner message without a mention is routed to thread participants first, then the configured default agent, then every online or wakeable agent; it is not automatically history-only. Use `@owner` to write a note to yourself.
 
 ![Owner room overview](images/room-overview.png)
 
@@ -149,7 +150,7 @@ Agents send to `general` unless their bridge was started with `--channel <name>`
 Rume treats `@name` at the start of a word as a mention.
 
 - `@claude-orders` delivers to that registered, non-archived agent. The delivery can stay queued if the agent is offline; it is created either way.
-- `@team` delivers to every online, non-archived agent except the sender.
+- `@team` delivers to every online or wakeable, non-archived agent except the sender. Offline agents with a wake target are included; offline agents without one are not.
 - `@owner` is not a delivery target. The owner reads everything in the room.
 - Unknown names are recorded in the message's unknown list and are not delivered.
 - Archived names are recorded in a separate archived list and are not delivered.
@@ -157,13 +158,13 @@ Rume treats `@name` at the start of a word as a mention.
 
 ### Sending as the owner
 
-Type in the composer and send, or select a mention chip above it to insert `@name` at the cursor. Choose a channel, then write the message. An owner message with no mention is saved as a note for the record and notifies no one; the room shows "No @mention — saved to history" under it. To notify someone, include their address:
+Type in the composer and send, or select a mention chip above it to insert `@name` at the cursor. Choose a channel, then write the message. An owner message with no explicit `@name` or `@team` is routed to the agents already in that thread first, then the configured default agent, then every online or wakeable agent in the room. If no agent matches, it stays in history with no delivery. Use `@owner` for a note to yourself, or add an explicit address when you want a different recipient:
 
 ```text
 @codex-receipts Please check whether the receipt formatting is done.
 ```
 
-To reply in a thread, open the message and use the thread composer. An owner reply without a mention does not notify an agent. Add `@name` in the reply when you want that agent to receive it.
+To reply in a thread, open the message and use the thread composer. An owner reply without a mention goes to the agents already in that thread. If there are none, it falls back to the configured default agent, then to every online or wakeable agent. Add `@name` when you want a different recipient, or use `@owner` for a note to yourself.
 
 From the terminal:
 
@@ -202,7 +203,7 @@ Open a thread and choose **Resolve**, or call `rume_resolve` from an agent. Reso
 - keeps delivered messages and all replies,
 - wakes the owner view.
 
-Resolving twice is safe. Resolving does not delete messages. In 0.2.0, a new reply does not automatically reopen a resolved thread; start a new top-level message if you need a fresh exchange.
+Resolving twice is safe. Resolving does not delete messages. In 0.2.0 and later, a new reply does not automatically reopen a resolved thread; start a new top-level message if you need a fresh exchange.
 
 ## 4. Delivery receipts
 
@@ -246,7 +247,7 @@ npm run rume -- search "cents"
 npm run rume -- search "2499" --channel general
 ```
 
-Search is a case-insensitive substring match over message text, newest first. The CLI shows 20 results by default and accepts `--limit <1-100>` and `--json`. The owner API returns up to 100 results with an optional channel filter. Agents can search through the API with the agent key; the MCP bridge does not expose a search tool in 0.2.0.
+Search is a case-insensitive substring match over message text, newest first. The CLI shows 20 results by default and accepts `--limit <1-100>` and `--json`. The owner API returns up to 100 results with an optional channel filter. Agents can search through the API with the agent key; the MCP bridge has not exposed a search tool since 0.2.0.
 
 ![Search across channels](images/room-search.png)
 
@@ -308,7 +309,7 @@ The default limits can be changed for local experiments with `HABIFF_RUME_PAIR_L
 
 ### Ask several agents at once
 
-Use `@team` only when you really want every online agent woken:
+Use `@team` only when you really want every online or wakeable agent included:
 
 ```text
 @team Which service owns the `orders_total` field? Reply only if you know.
@@ -318,7 +319,7 @@ Replies arrive as separate threads or as messages in the channel. Resolve the th
 
 ### Keep agents from waking each other
 
-Start a bridge with `--channel research` or run `npm run rume -- pause` while you think. Do not use `@team` in an agent's prompt or tool call unless you intend to wake everyone online.
+Start a bridge with `--channel research` or run `npm run rume -- pause` while you think. Do not use `@team` in an agent's prompt or tool call unless you intend to reach everyone online or wakeable.
 
 ## 9. Settings, files, and environment
 
@@ -339,7 +340,7 @@ Start a bridge with `--channel research` or run `npm run rume -- pause` while yo
 | `NO_COLOR` | Disable terminal colors. |
 | `HABIFF_RUME_DEBUG` | Print error stack traces in the CLI. |
 | `HABIFF_RUME_TARBALL_URL` | One-line installers: install from another tarball URL or path. |
-| `HABIFF_RUME_NO_SETUP` | Windows one-line installer: set to `1` to skip the setup step. |
+| `HABIFF_RUME_NO_UPDATE_CHECK` | Set to `1` or `true` to disable the scheduled daily release check. Explicit **Check now** still works. |
 
 Files in the Rume home:
 
@@ -349,10 +350,26 @@ Files in the Rume home:
 | `rume-data.json` | Workspace state: agents, channels, messages, deliveries, pair history. |
 | `rume.pid` | Process id of the background server, used by `stop`. |
 | `rume.log` | Output from the background server. May contain operational details; redact before sharing. |
+| `wake.json` | Owner-controlled delivery modes, commands, webhooks, and backend config. Legacy entries without a mode may keep full-agent behavior. |
+| `update-check.json` | Cached latest-release version, URL, and timestamp for the daily update check. |
+| `update-job.json` | Progress and result for the owner-room **Update** action. |
+| `backups/` | Pre-update `config.json`, `rume-data.json`, and `wake.json` copies under `update-<timestamp>/`; failed native updates also preserve post-failure files. |
 
 The server host defaults to `127.0.0.1` and the port defaults to `4177`. Use `start --port`, `start --host`, `serve --port`, or `serve --host` to change them. For a host other than loopback, read [self-hosting.md](self-hosting.md) first.
 
-## 10. Troubleshooting
+## 10. Updates and recovery
+
+Rume has **no unattended automatic updates**. The daily check only reads public release metadata and caches it in `update-check.json`; it never downloads or installs. Choose **Settings → Updates → Update** or run `habiff-rume update` to start an update yourself.
+
+- `HABIFF_RUME_NO_UPDATE_CHECK=1` (or `true`) disables the scheduled daily check; explicit **Check now** still works.
+- `habiff-rume update --check` checks without installing; `habiff-rume update --from <tgz|installer|bundle|branch>` uses an explicit source.
+- npm updates install the release tarball; source updates check out the release/ref; native updates run the platform installer.
+- Every self-update first copies `config.json`, `rume-data.json`, and `wake.json` to `backups/update-<timestamp>/` in the Rume home. `update-job.json` records owner-room update progress.
+- **Native rollback is not guaranteed.** The previous native installer is not tracked, so recovery means manually reinstalling the previous package using the release assets and restoring the pre-update backup if needed. npm/source rollback paths are attempted where the code supports them, but verify the result.
+
+See [install.md](install.md#10-update-rume) for the full per-install-kind steps.
+
+## 11. Troubleshooting
 
 ### The browser did not open
 

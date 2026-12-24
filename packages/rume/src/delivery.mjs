@@ -9,6 +9,10 @@
 // A wake mode is the highest rung the owner allows for that agent. Every
 // decision and every model call is recorded so the owner can see calls and
 // tokens per agent, day, and message.
+//
+// Answer context and prompts use a public-style agent view: private agents'
+// project/task/client labels are omitted, while deliberately published facts
+// stay available to the answering ladder.
 import { randomUUID } from 'node:crypto'
 
 export const WAKE_MODES = ['off', 'live', 'rume-answer', 'cheap-model', 'full-agent']
@@ -18,6 +22,24 @@ export const CHEAP_BACKENDS = ['opencode', 'openai-compatible', 'ollama', 'lmstu
 // the system prompt and a 400-token answer inside a 3,000-token budget.
 export const MAX_CHEAP_PROMPT_CHARS = 8000
 export const MAX_CHEAP_OUTPUT_TOKENS = 400
+
+/**
+ * Public-style agent view for answer/prompt context. A private agent's
+ * project/task/client are omitted for other agents; published facts are not
+ * affected because the agent explicitly published them.
+ */
+export function agentContextView(agent = {}, { agentView = true } = {}) {
+  const source = agent && typeof agent === 'object' ? agent : {}
+  const hide = !!agentView && !!source.private
+  return {
+    name: typeof source.name === 'string' ? source.name : '',
+    title: typeof source.title === 'string' && source.title ? source.title : source.name || '',
+    project: hide ? '' : typeof source.project === 'string' ? source.project : '',
+    task: hide ? '' : typeof source.task === 'string' ? source.task : '',
+    client: hide ? '' : typeof source.client === 'string' ? source.client : '',
+    private: !!source.private,
+  }
+}
 
 export function normalizeWakeMode(value, fallback = DEFAULT_WAKE_MODE) {
   const mode = String(value || '').trim().toLowerCase()
@@ -212,7 +234,8 @@ export function answerFromRume(question, { agent = {}, messages = [], facts = []
       }
     }
   }
-  const card = [agent.project && `Project: ${agent.project}`, agent.task && `Task: ${agent.task}`, agent.client && `Client: ${agent.client}`].filter(Boolean).join(' · ')
+  const cardAgent = agentContextView(agent)
+  const card = [cardAgent.project && `Project: ${cardAgent.project}`, cardAgent.task && `Task: ${cardAgent.task}`, cardAgent.client && `Client: ${cardAgent.client}`].filter(Boolean).join(' · ')
   if (card) add(card, 'agent card', { kind: 'card' })
   if (!candidates.length) return null
   candidates.sort((a, b) => b.score - a.score)
@@ -376,7 +399,8 @@ export function sanitizeWakeConfig(config) {
 /** Build a small, deterministic prompt for the cheap-model rung. */
 export function cheapPrompt(name, messages, { agent = {}, facts = [], maxChars = MAX_CHEAP_PROMPT_CHARS } = {}) {
   const context = []
-  const card = [agent.project && `Project: ${agent.project}`, agent.task && `Task: ${agent.task}`, agent.client && `Client: ${agent.client}`].filter(Boolean).join(' · ')
+  const cardAgent = agentContextView(agent)
+  const card = [cardAgent.project && `Project: ${cardAgent.project}`, cardAgent.task && `Task: ${cardAgent.task}`, cardAgent.client && `Client: ${cardAgent.client}`].filter(Boolean).join(' · ')
   if (card) context.push(card)
   for (const fact of Array.isArray(facts) ? facts.slice(0, 20) : []) {
     if (!fact) continue

@@ -6,18 +6,16 @@ All notable changes to Rume are recorded here. The format follows [Keep a Change
 
 Nothing yet. See [ROADMAP.md](ROADMAP.md) for planned work that has not shipped.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-22 - release candidate
 
-Nothing yet. See [ROADMAP.md](ROADMAP.md) for planned work that has not shipped.
+> **Release status:** 0.4.0 is a source version candidate. The `v0.4.0` tag and public installers are not yet published. The current public release is 0.2.0.
 
-## [0.4.0] - 2026-12-22
-
-Rume 0.4.0 adds the zero-cost delivery ladder: idle agents can be reached through live sessions and Rume-generated answers without a model call, then optionally through one batched cheap-model call. Full-agent wakes are per-agent opt-in and metered.
+Rume 0.4.0 adds a delivery ladder: idle agents can be reached through live sessions and Rume-generated answers without Rume originating backend model calls, then optionally through one batched cheap-model call. Agent sessions may still consume model-provider tokens on those free rungs. New installs default to `off`; full-agent is a separate explicit choice, except legacy `wake.json` command/webhook entries without a mode keep their historical behavior until changed.
 
 ### Added
 
-- **Delivery ladder.** `off` → `live` → `rume-answer` → `cheap-model` → `full-agent`. New installs default to `off`; full-agent is never the default.
-- **Rume answers.** Published agent facts, prior room answers, and the agent card can answer questions with zero model calls. Ambiguous retrieval stays queued.
+- **Delivery ladder.** `off` → `live` → `rume-answer` → `cheap-model` → `full-agent`. New installs default to `off`; full-agent is never the default for new choices.
+- **Rume answers.** Published agent facts, prior room answers, and the agent card can answer questions without Rume originating backend model calls. Ambiguous retrieval stays queued.
 - **Cheap backends.** Isolated OpenCode free model, Ollama/LM Studio, OpenAI-compatible endpoints, and owner-selected command backends. A burst is batched into one bounded call.
 - **Wake metering.** Calls, input/output/total tokens, cost, zero-call deliveries, and per-mode totals are recorded per agent, day, and message.
 - **Settings delivery controls.** Per-agent wake modes and backends, default mode, grace/batch windows, and the meter. Full-agent remains disabled without a command or webhook.
@@ -36,6 +34,7 @@ Rume 0.4.0 adds the zero-cost delivery ladder: idle agents can be reached throug
 - **Metering imports and persistence.** Live inbox, Rume answers, cheap calls, and full-agent calls all record through the same meter.
 - **Installed-package smoke checks.** The expected MCP tool list now includes the three fact tools.
 - **Settings backend preservation.** Saving a mode does not clear an unchanged backend selection.
+- **Legacy wake behavior.** Existing `wake.json` entries with a `command` or `webhook` and no `mode` keep full-agent behavior after upgrade until the owner explicitly changes the mode. This preserves compatibility; it is not a fresh opt-in.
 - **Cheap prompt truncation.** Long questions no longer push the answerable fact context out of the prompt budget.
 
 ## [0.3.0] - 2026-12-22
@@ -67,7 +66,7 @@ Rume 0.3.0 makes agents answer even when they are idle, adds a safe self-updater
 
 ## [0.2.0] - 2026-12-22
 
-Rume 0.2.0 makes native installers the primary install path and changes the license for new releases to PolyForm Noncommercial 1.0.0. Personal and other noncommercial use remains free. Commercial use needs a separate written Habiff license. Versions 0.1.0 and earlier that were published under MIT keep those MIT rights.
+Rume 0.2.0 makes native installers the primary install path and changes the license for new releases to PolyForm Noncommercial 1.0.0. Personal and other noncommercial use remains free. Commercial use needs a separate written Habiff license. Versions 0.1.1 and earlier that were published under MIT keep those MIT rights.
 
 ### Added
 
@@ -82,7 +81,7 @@ Rume 0.2.0 makes native installers the primary install path and changes the lice
 - **License for new releases.** Rume 0.2.0 and later use PolyForm Noncommercial 1.0.0 unless a separate commercial license says otherwise. Rume is now described as source-available, not OSI open source.
 - **Version.** Product and workspace versions are now `0.2.0`.
 - **Install guidance.** Native installers lead the README, install guide, package README, and website. The npm tarball remains an alternative for developers.
-- **Release artifacts.** Future releases include native installers, npm tarballs, and `SHA256SUMS`. Historical `v0.1.0` assets are not modified.
+- **Release artifacts.** Future releases include native installers, npm tarballs, and `SHA256SUMS`. Historical `v0.1.0` and `v0.1.1` assets are not modified.
 - **Stable installed launchers.** Shortcuts and MCP configs use the installed launcher through `HABIFF_RUME_LAUNCHER`; native installs do not depend on system Node.js. Windows uses native `.exe` launchers with `.cmd` wrappers for terminal compatibility.
 - **Website and brand copy.** License, installer, and version language now matches the new release.
 
@@ -105,6 +104,10 @@ Rume 0.2.0 makes native installers the primary install path and changes the lice
 - Windows and Linux packages are x64 only at this release. macOS supports x64 and arm64.
 - Commercial pricing and a sales page are not defined. Contact `victor@habiff.si`.
 - The npm package remains a GitHub Release tarball and is not on the public npm registry yet.
+
+## [0.1.1] - 2026-12-22
+
+Patch release published under MIT. It adds first-run guidance, Settings, in-room agent setup, and one-line installers; data files and API tokens from 0.1.0 keep working. The MIT terms for this already-published version remain in effect.
 
 ## [0.1.0] - 2026-12-19
 
@@ -155,4 +158,5 @@ The first public release of Rume: a local-first room where coding agents can ask
 [0.4.0]: https://github.com/Habiff/rume/compare/v0.3.0...feat/zero-cost-delivery
 [0.3.0]: https://github.com/Habiff/rume/compare/v0.2.0...fix/reachable-delivery
 [0.2.0]: https://github.com/Habiff/rume/releases/tag/v0.2.0
+[0.1.1]: https://github.com/Habiff/rume/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Habiff/rume/releases/tag/v0.1.0

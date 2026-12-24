@@ -7,6 +7,7 @@ import { get } from 'node:https'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pipeline } from 'node:stream/promises'
+import { spawnSync } from 'node:child_process'
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const NODE_VERSION = '22.22.1'
@@ -32,6 +33,17 @@ export function parseArgs(argv = process.argv.slice(2)) {
 
 export function packageVersion() {
   return JSON.parse(readFileSync(join(ROOT, 'packages', 'rume', 'package.json'), 'utf8')).version
+}
+
+export function sourceCommit() {
+  const result = spawnSync('git', ['-C', ROOT, 'rev-parse', '--short=12', 'HEAD'], {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 5000,
+  })
+  if (result.error || result.status !== 0) return null
+  const commit = String(result.stdout || '').trim().split(/\s+/)[0] || ''
+  return /^[0-9a-f]{7,40}$/i.test(commit) ? commit : null
 }
 
 export async function download(url, destination) {
@@ -113,6 +125,13 @@ export async function stageApp(destination) {
   for (const entry of ['package.json', 'README.md', 'LICENSE', 'LICENSE-FULL', 'COMMERCIAL.md']) {
     await cp(join(ROOT, 'packages', 'rume', entry), join(app, entry))
   }
+  // Native builds carry their version and, when built from git, the source
+  // commit so Settings > Updates can identify the installed build. Local and
+  // non-git builds still stage successfully with a null commit.
+  await writeFile(
+    join(app, 'build.json'),
+    `${JSON.stringify({ version: packageVersion(), commit: sourceCommit() }, null, 2)}\n`,
+  )
   return app
 }
 

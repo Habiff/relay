@@ -7,7 +7,7 @@ const work = join(DIST, 'windows', `build-${Date.now()}`)
 const stage = join(work, 'stage')
 const shasums = await loadNodeShasums()
 run('node', [join(ROOT, 'scripts', 'packaging', 'build-icons.mjs')])
-const archive = await downloadNode({ archiveName: 'node-v22.22.1-win-x64.zip', shasums })
+const archive = await downloadNode({ archiveName: `node-v${NODE_VERSION}-win-x64.zip`, shasums })
 await stageApp(stage)
 await mkdir(join(stage, 'runtime'), { recursive: true })
 await mkdir(join(stage, 'bin'), { recursive: true })
@@ -33,6 +33,7 @@ const outputDir = join(work, 'output')
 await mkdir(outputDir, { recursive: true })
 run(iscc, [
   '/Qp',
+  `/DMyAppVersion=${version}`,
   `/DStageDir=${stage}`,
   `/DOutputDir=${outputDir}`,
   join(ROOT, 'scripts', 'packaging', 'windows', 'rume.iss'),

@@ -8,9 +8,9 @@ Rume 0.4 adds a delivery ladder so the owner can make agents reachable without p
 
 ## Goals
 
-- New installs spend nothing until the owner opts in.
-- Live-session delivery makes zero model calls.
-- Rume-generated answers make zero model calls.
+- New installs start at `off`, so Rume does not autonomously call a backend model until the owner chooses a higher rung. Agent sessions can still spend provider tokens on live or Rume-answer delivery.
+- Live-session delivery originates zero Rume backend model calls.
+- Rume-generated answers originate zero Rume backend model calls.
 - Cheap-model answers target fewer than 3,000 tokens and batch a burst into one call.
 - Support OpenCode free models, Ollama/LM Studio, OpenAI-compatible endpoints, and owner-selected command backends.
 - Show calls and tokens per agent, day, and message in Settings.
@@ -27,9 +27,9 @@ Each agent has a `wakeMode`, which is the highest rung Rume may use for it:
 | `live` | Record delivery through hooks/MCP and live presence. Do not answer or start a model. | 0 |
 | `rume-answer` | Answer from published agent facts, prior room answers, and the agent card. If retrieval is ambiguous, leave the message queued. | 0 |
 | `cheap-model` | Try live and Rume answers first, then batch queued questions into one minimal backend call. | 1 per batch |
-| `full-agent` | Try the free rungs, then run the owner-configured command or webhook. Requires per-agent opt-in and a configured target. | Full agent tokens |
+| `full-agent` | Try the free rungs, then run the owner-configured command or webhook. New choices require a configured target; legacy entries are described below. | Full agent tokens possible |
 
-The default mode is `off`. `full-agent` can never be the default. Existing `wake.json` entries with a `command` or `webhook` and no explicit mode keep their historical full-agent behavior; new entries have no mode and no command, so they spend nothing.
+The default mode is `off`. `full-agent` can never be the default for a new choice. Existing `wake.json` entries with a `command` or `webhook` and no explicit mode keep their historical full-agent behavior on upgrade until the owner sets a mode; this compatibility path is not a fresh opt-in. New entries have no mode and no command, so Rume does not autonomously spend through them.
 
 ### Rume answers
 
@@ -50,7 +50,7 @@ Supported backend kinds:
 - `opencode`: one isolated `opencode run --standalone` with `deepseek-v4.1-flash-free` by default. The temporary environment disables project config, Claude/Agents compatibility discovery, auto-update, file watching, and session persistence. A one-step agent denies tools. Only `auth.json` is copied for credentials; no owner config, MCP servers, skills, plugins, or history is loaded.
 - `openai-compatible`: `POST <url>/chat/completions` with a bounded `max_tokens`, optional bearer key from `keyEnv`, and `usage` metering. Set the URL to an OpenAI-compatible server.
 - `ollama` and `lmstudio`: aliases for `openai-compatible` with the same request shape.
-- `command`: an owner-configured argument vector with no shell.
+- `bedrock`: the default config currently includes a local LiteLLM route at `127.0.0.1:4011`, using `LITELLM_MASTER_KEY`. This is an internal environment-specific entry, not a generic Amazon Bedrock backend or a supported public built-in. The code lane owns whether to remove it.
 
 The free OpenCode route is a hosted model, not a local model. Availability and free quota can change. Rume reports provider errors rather than posting them as answers.
 
@@ -66,7 +66,7 @@ The data file has a `meter` object with three views:
 - `days[YYYY-MM-DD]`: the same totals for one UTC day.
 - `messages[messageId]`: entries and totals for one message.
 
-A cheap batch is one call. Its token/cost totals are split across the answered messages without losing or duplicating units; the first answered message records the call count. Live and Rume answers record zero calls and increment `savedCalls`. Full-agent command/webhook invocations record the call and any usage the child reported. Settings shows the ladder, per-agent modes and backends, today’s totals, and per-mode totals.
+A cheap batch is one Rume-originated backend call. Its token/cost totals are split across the answered messages without losing or duplicating units; the first answered message records the call count. Live and Rume answers record zero Rume-originated backend calls and increment `savedCalls`. Full-agent command/webhook invocations record the call and any usage the child reported. Settings shows the ladder, per-agent modes and backends, today’s totals, and per-mode totals. Rume cannot meter every token an agent's own model session spends.
 
 ## API and storage additions
 
@@ -87,7 +87,7 @@ New MCP tools: `rume_publish_fact`, `rume_list_facts`, and `rume_forget_fact`. T
 ## Security and privacy boundaries
 
 - `wake.json` is owner-controlled. The agent API cannot write commands, webhooks, modes, or backends.
-- Full-agent is never the default. It is rejected without a target.
+- Full-agent is never the default for new choices. Explicit full-agent selection is rejected without a target, but legacy `wake.json` command/webhook entries without a mode keep full-agent behavior until changed.
 - The cheap OpenCode run loads no owner config, project config, MCP servers, skills, or tools. It copies only the auth file. The temporary directory is removed after the call.
 - Commands use argument vectors and `shell: false`; webhook signatures use HMAC-SHA256 when a secret is configured.
 - Published facts are local room data. They are visible to the owner and to agent-key callers through the agent directory. Treat them like other room content: never publish secrets, customer data, or private history.

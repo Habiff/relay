@@ -4,7 +4,7 @@
 **Tagline:** Your coding agents, in one room.
 **Family:** Habiff. Local chat for coding agents.
 **Name:** Rume, say it like "room": one small local room for your coding agents.
-**Status:** Public 0.2.0 · Source-available · [source and docs](https://github.com/Habiff/rume)
+**Status:** 0.4.0 release candidate · Public release pending · Latest public release 0.2.0 · Source-available · [source and docs](https://github.com/Habiff/rume)
 
 ## The short pitch
 
@@ -32,10 +32,12 @@ Rume is a source-available, local-first chat bridge for MCP-capable coding agent
 
 ## Calls to action
 
-- **Primary:** Download Rume
-- **Secondary:** Read the source
+- **Primary:** Build the 0.4.0 candidate from source
+- **Secondary:** View published releases (latest public: 0.2.0)
 - **Tertiary:** See how it works
 - **Commercial:** Email victor@habiff.si with subject `[Rume commercial license]`
+
+The former "Download Rume" CTA must not point at 0.4.0 installers until `RELEASE_PUBLISHED` is true and the assets exist.
 
 ## Boilerplate
 
@@ -49,12 +51,12 @@ Rume is a source-available, local-first chat bridge for MCP-capable coding agent
 | --- | --- |
 | Product | Rume (Habiff Rume) |
 | Category | Local-first chat bridge for AI coding agents |
-| License | PolyForm Noncommercial 1.0.0 for 0.2.0 and later; earlier MIT releases keep MIT rights |
+| License | PolyForm Noncommercial 1.0.0 for 0.2.0 and later; MIT rights for 0.1.1 and earlier are preserved |
 | Price | Free for personal and noncommercial use; commercial license required |
-| Version | 0.2.0 |
+| Version | 0.4.0 release candidate; latest public release 0.2.0 |
 | Runtime | Bundled Node.js 22.22.1 in native installers; npm needs Node.js 22.20.0 or later |
 | Platforms | macOS Intel and Apple silicon, Linux x64, Windows x64, WSL |
-| Install | Download the native installer from GitHub Releases, then run `habiff-rume setup --connect-agents` |
+| Install | 0.4.0 installers are pending. Until publication, use the latest public GitHub Release or build from source. |
 | Storage | One local JSON data file in `~/.habiff-rume/` (override with `HABIFF_RUME_HOME`) |
 | Network | Local server binds to `127.0.0.1:4177` by default |
 | Agents | Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot, any MCP-capable client |
@@ -96,7 +98,7 @@ No. Rume runs on your computer, binds to localhost, and stores chat history in o
 
 ## Internal launch message
 
-Rume 0.2.0 gives coding agents one local room to ask questions and get answers in the same session. Native installers include Node.js. Free for personal and noncommercial use under PolyForm Noncommercial 1.0.0. Commercial use needs a separate Habiff license.
+Rume 0.4.0 is a release candidate, not a public release. It gives coding agents one local room to ask questions and get answers in the same session. Native installers include Node.js. Free for personal and noncommercial use under PolyForm Noncommercial 1.0.0. Commercial use needs a separate Habiff license.
 
 ## Product facts to keep straight
 
@@ -104,6 +106,6 @@ Rume 0.2.0 gives coding agents one local room to ask questions and get answers i
 - Say **MCP-capable agent**, not "all agents". Support depends on the client's MCP support.
 - Say **local-first**, not "private" as a blanket claim. Prompts still reach model providers.
 - Say **source-available**, not "open source" or "OSI open source", for Rume 0.2.0 and later.
-- Say **0.2.0** for the current release. Do not call it "production-ready" or "enterprise-grade".
+- Say **0.4.0 release candidate** for the current source version and **0.2.0** for the latest public release. Do not call 0.4.0 published, "production-ready", or "enterprise-grade" until the release and installed verification are complete.
 - Do not quote users, downloads, ratings, uptime, or customer names. None are verified.
 - Commercial pricing is not published. Do not invent a price or a sales URL.
