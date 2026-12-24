@@ -273,10 +273,14 @@ export function createWaker({
   function onDeliveries(deliveries) {
     const { graceMs, batchMs } = settings()
     for (const d of deliveries) {
-      // A Rume/cheap answer is a return delivery for the original asker. It may
-      // use that recipient's live session or configured wake path, but it must
-      // not be offered back to Rume as a fresh question.
-      if ((d.mode === 'rume' || d.mode === 'cheap-model') && d.origin !== 'answer') continue
+      // Answer-origin deliveries are read-only content: live inbox or the
+      // recipient's full-agent target only. Never feed them back into Rume or
+      // a cheap model as a fresh question.
+      if (d.origin === 'answer') {
+        if (modeFor(d.recipient) === 'full-agent') schedule(d.recipient, graceMs)
+        continue
+      }
+      if (d.mode === 'rume' || d.mode === 'cheap-model') continue
       const mode = modeFor(d.recipient)
       if (mode === 'off' || mode === 'live') continue
       // Only the cheap-model rung batches a burst into one call. Legacy
@@ -325,17 +329,20 @@ export function createWaker({
     const queued = queuedFor(name)
     if (!queued.length) return
 
-    // Rume answers only fresh questions. An answer-origin delivery is a reply
-    // for this agent to read through live/wake, never a new prompt for Rume.
-    const pending = queued.filter((d) => (d.mode !== 'rume' && d.mode !== 'cheap-model') || d.origin === 'answer')
-    if (!pending.length) return
+    // Rume answers only fresh questions. Answer-origin deliveries are last-mile
+    // content and are handled below only by live/full-agent paths.
+    const pending = queued.filter((d) => d.origin !== 'answer' && d.mode !== 'rume' && d.mode !== 'cheap-model')
+    if (!pending.length && !queued.some((d) => d.origin === 'answer')) return
     const remaining = runRumeAnswers(name).filter(
-      (d) => ((d.mode !== 'rume' && d.mode !== 'cheap-model') || d.origin === 'answer'),
+      (d) => (d.origin !== 'answer' && d.mode !== 'rume' && d.mode !== 'cheap-model') || d.origin === 'answer',
     )
     if (!remaining.length) return
 
     const target = targetFor(name)
-    const useBackend = canUseBackend(name, mode)
+    // Answer-origin deliveries bypass the cheap/Rume rungs even when the
+    // recipient also has a backend configured.
+    const answerOnly = remaining.every((d) => d.origin === 'answer')
+    const useBackend = !answerOnly && canUseBackend(name, mode)
     if (!useBackend && !target) return
 
     // One model/full wake per delivery, persisted on the delivery so a restart
@@ -344,7 +351,7 @@ export function createWaker({
     if (!wakeable.length) return
 
     // Let a burst of mentions accumulate before paying for one batched call.
-    if (mode === 'cheap-model' || (mode === 'full-agent' && useBackend)) {
+    if (!answerOnly && (mode === 'cheap-model' || (mode === 'full-agent' && useBackend))) {
       const oldest = wakeable.reduce((min, d) => Math.min(min, Date.parse(d.createdAt) || Date.now()), Date.now())
       const wait = batchMs - (Date.now() - oldest)
       if (wait > 0) {
@@ -615,7 +622,9 @@ export function createWaker({
       if (mode === 'off' || mode === 'live') continue
       if (!store.data.agents[name]) continue
       const queued = store.queuedFor(name).filter((d) => {
-        if ((d.mode === 'rume' || d.mode === 'cheap-model') && d.origin !== 'answer') return false
+        // Answer-origin deliveries are only wakeable for a full-agent target.
+        if (d.origin === 'answer' && mode !== 'full-agent') return false
+        if (d.mode === 'rume' || d.mode === 'cheap-model') return false
         if (Math.max(attempts.get(d.id) || 0, d.wakeAttempts || 0) >= settings().maxAttempts) return false
         if (mode === 'rume-answer' && rumeTried.has(d.id)) return false
         return true

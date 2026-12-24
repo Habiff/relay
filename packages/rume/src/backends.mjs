@@ -43,6 +43,11 @@ const CHILD_ENV_KEYS = [
 ]
 const CHILD_ENV_PREFIXES = ['LC_', 'XDG_']
 const FORBIDDEN_CHILD_ENV = new Set(['HABIFF_RUME_OWNER_TOKEN', 'RUME_OWNER_TOKEN', 'OWNER_TOKEN'])
+const envKey = (key) => String(key).toUpperCase()
+const forbiddenEnvKey = (key) => {
+  const upper = envKey(key)
+  return upper === 'HABIFF_RUME_OWNER_TOKEN' || upper === 'RUME_OWNER_TOKEN' || upper === 'OWNER_TOKEN'
+}
 
 /**
  * Build the environment for a spawned child.
@@ -55,7 +60,7 @@ export function childProcessEnv(source = process.env, explicit = {}, inheritEnv 
   const env = {}
   const input = source && typeof source === 'object' ? source : {}
   const copy = (key) => {
-    if (FORBIDDEN_CHILD_ENV.has(key)) return
+    if (forbiddenEnvKey(key)) return
     const value = input[key]
     if (value !== undefined) env[key] = String(value)
   }
@@ -70,11 +75,14 @@ export function childProcessEnv(source = process.env, explicit = {}, inheritEnv 
   }
   if (explicit && typeof explicit === 'object') {
     for (const [key, value] of Object.entries(explicit)) {
-      if (FORBIDDEN_CHILD_ENV.has(key) || value === undefined) continue
+      if (forbiddenEnvKey(key) || value === undefined) continue
       env[key] = String(value)
     }
   }
-  for (const key of FORBIDDEN_CHILD_ENV) delete env[key]
+  // Windows environment keys are case-insensitive; remove every casing.
+  for (const key of Object.keys(env)) {
+    if (forbiddenEnvKey(key)) delete env[key]
+  }
   return env
 }
 

@@ -301,8 +301,29 @@ export async function startRumeServer(options = {}) {
 
   const sseClients = new Set()
   const maxSseClients = envInt(options.maxSseClients, 20, 1)
+  const maxSseBufferedBytes = envInt(options.maxSseBufferedBytes, 1024 * 1024, 1024)
   const maxLongPolls = envInt(options.maxLongPolls, 50, 1)
+  const maxLongPollsPerAgent = envInt(options.maxLongPollsPerAgent, 10, 1)
   let activeLongPolls = 0
+  const longPollsByAgent = new Map()
+
+  function writeStateEvent(res, seq) {
+    res.write(`event: state\ndata: ${JSON.stringify({ seq })}\n\n`)
+    return res.writableLength || 0
+  }
+
+  broadcast = () => {
+    for (const client of [...sseClients]) {
+      try {
+        if (writeStateEvent(client.res, store.seq) > maxSseBufferedBytes) {
+          cleanupSse(client)
+          try { client.res.end() } catch {}
+        }
+      } catch {
+        cleanupSse(client)
+      }
+    }
+  }
 
   // Browser sessions are random, short-lived bearer handles. The actual owner
   // token never goes into a cookie, so another loopback port cannot replay it.
@@ -311,8 +332,34 @@ export async function startRumeServer(options = {}) {
     24 * 60 * 60 * 1000,
     envInt(options.ownerSessionTtlMs, 12 * 60 * 60 * 1000, 60 * 1000),
   )
+  const maxOwnerSessions = envInt(options.maxOwnerSessions, 64, 1)
+  const ownerSessionSweep = setInterval(() => sweepOwnerSessions(), 5 * 60 * 1000)
+  ownerSessionSweep.unref?.()
+
+  function sweepOwnerSessions(now = Date.now()) {
+    for (const [id, session] of ownerSessions) {
+      if (session.expiresAt <= now) ownerSessions.delete(id)
+    }
+  }
+
+  function trimOwnerSessions() {
+    sweepOwnerSessions()
+    while (ownerSessions.size >= maxOwnerSessions) {
+      let oldestId = ''
+      let oldest = Infinity
+      for (const [id, session] of ownerSessions) {
+        if (session.expiresAt < oldest) {
+          oldest = session.expiresAt
+          oldestId = id
+        }
+      }
+      if (!oldestId) break
+      ownerSessions.delete(oldestId)
+    }
+  }
 
   function createOwnerSession() {
+    trimOwnerSessions()
     const id = randomUUID()
     ownerSessions.set(id, { expiresAt: Date.now() + ownerSessionTtlMs })
     return id
@@ -326,17 +373,35 @@ export async function startRumeServer(options = {}) {
       ownerSessions.delete(id)
       return false
     }
+    // Sliding expiry keeps an actively used owner room signed in without
+    // minting a new session on every page load.
+    session.expiresAt = Date.now() + ownerSessionTtlMs
     return true
+  }
+
+  const ownerCookie = (value) =>
+    `${OWNER_COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${Math.floor(ownerSessionTtlMs / 1000)}`
+  const clearedOwnerCookie = () =>
+    `${OWNER_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`
+
+  function requestOwnerSession(req) {
+    const existing = readCookie(req, OWNER_COOKIE)
+    if (existing && validOwnerSession(existing)) return { id: existing, fresh: false }
+    return { id: createOwnerSession(), fresh: true, rejected: !!existing }
   }
 
   function writeStateEvent(res, seq) {
     res.write(`event: state\ndata: ${JSON.stringify({ seq })}\n\n`)
+    return res.writableLength || 0
   }
 
   broadcast = () => {
     for (const client of [...sseClients]) {
       try {
-        writeStateEvent(client.res, store.seq)
+        if (writeStateEvent(client.res, store.seq) > maxSseBufferedBytes) {
+          cleanupSse(client)
+          try { client.res.end() } catch {}
+        }
       } catch {
         cleanupSse(client)
       }
@@ -961,10 +1026,9 @@ export async function startRumeServer(options = {}) {
         const body = await readJsonBody(req)
         let by = 'owner'
         if (role === 'agent') {
-          const from = asAgent(typeof body.from === 'string' ? body.from.trim().toLowerCase() : '') || ''
-          by = from && store.data.agents[from] ? from : 'agent'
+          by = body.from !== undefined ? asAgent(body.from) : ''
         }
-        return sendJson(res, 200, store.resolveThread(body.messageId, by))
+        return sendJson(res, 200, store.resolveThread(body.messageId, by || (role === 'agent' ? 'agent' : 'owner')))
       }
       case '/api/control': {
         if (method !== 'POST') return methodNotAllowed('POST')

@@ -1042,6 +1042,9 @@ export class RumeStore {
     const agent = this.requireAgent(name)
     const delivery = this.data.deliveries.find((d) => d.id === deliveryId && d.recipient === name && d.state === 'queued')
     if (!delivery) return null
+    // Answer-origin deliveries are read-only last-mile content. Rume and cheap
+    // models must never answer them, or two agents can ping-pong forever.
+    if (delivery.origin === 'answer') return null
     const text = typeof answer?.text === 'string' ? answer.text.trim() : ''
     if (!text) return null
     const root = this.data.messages.find((m) => m.id === delivery.threadId)

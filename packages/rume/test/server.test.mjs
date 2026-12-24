@@ -1685,6 +1685,128 @@ test('loopback owner room auto-authenticates with a strict cookie, no token past
   }
 })
 
+test('owner session cookie is a random short-lived handle, never the owner token', async () => {
+  const ctx = await startTestServer({ ownerSessionTtlMs: 60_000 })
+  try {
+    const first = await fetch(ctx.url + '/')
+    const second = await fetch(ctx.url + '/index.html')
+    assert.equal(first.status, 200)
+    assert.equal(second.status, 200)
+    const cookieA = first.headers.get('set-cookie') || ''
+    const cookieB = second.headers.get('set-cookie') || ''
+    for (const cookie of [cookieA, cookieB]) {
+      assert.match(cookie, /^habiff_rume_owner=/)
+      assert.match(cookie, /HttpOnly/)
+      assert.match(cookie, /SameSite=Strict/)
+      // Short Max-Age: the browser must not keep the handle for a year.
+      assert.match(cookie, /Max-Age=60(?:;|$)/)
+      assert.doesNotMatch(cookie, /Max-Age=31536000/)
+      assert.ok(!cookie.includes(OWNER), 'the owner token must never be written to the cookie')
+    }
+    const valueA = /habiff_rume_owner=([^;]+)/.exec(cookieA)?.[1]
+    const valueB = /habiff_rume_owner=([^;]+)/.exec(cookieB)?.[1]
+    assert.ok(valueA && valueB)
+    assert.notEqual(valueA, valueB, 'every owner-room load gets a fresh random session handle')
+    assert.match(decodeURIComponent(valueA), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
+    assert.match(decodeURIComponent(valueB), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
+
+    // The random handle works as a cookie but is not a bearer token.
+    const withCookie = await fetch(ctx.url + '/api/state', { headers: { Cookie: `habiff_rume_owner=${valueA}` } })
+    assert.equal(withCookie.status, 200)
+    const asBearer = await ctx.client.call('GET', '/api/state', { token: decodeURIComponent(valueA) })
+    assert.equal(asBearer.status, 401, 'a session handle must not be replayable as an Authorization token')
+    // The previous owner-token cookie value must no longer authenticate.
+    const legacy = await fetch(ctx.url + '/api/state', {
+      headers: { Cookie: `habiff_rume_owner=${encodeURIComponent(OWNER)}` },
+    })
+    assert.equal(legacy.status, 401, 'the owner token itself is not a valid session cookie')
+  } finally {
+    await cleanup(ctx)
+  }
+})
+
+test('SSE connection cap honors options.maxSseClients and frees a slot on close', async () => {
+  const ctx = await startTestServer({ maxSseClients: 2 })
+  const first = await openSse(ctx.url, OWNER)
+  const second = await openSse(ctx.url, OWNER)
+  let replacement = null
+  try {
+    assert.equal(first.res.status, 200)
+    assert.equal(second.res.status, 200)
+    await first.nextState(3000)
+    await second.nextState(3000)
+
+    const limited = await fetch(ctx.url + '/api/events', { headers: { Authorization: `Bearer ${OWNER}` } })
+    assert.equal(limited.status, 429)
+    assert.equal((await limited.json()).code, 'sse-limit')
+
+    first.close()
+    await waitFor(async () => {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 1500)
+      try {
+        const res = await fetch(ctx.url + '/api/events', {
+          headers: { Authorization: `Bearer ${OWNER}` },
+          signal: controller.signal,
+        })
+        if (res.status !== 200) {
+          controller.abort()
+          return false
+        }
+        replacement = { res, controller }
+        return true
+      } catch {
+        return false
+      } finally {
+        clearTimeout(timer)
+      }
+    }, 5000, 'an SSE slot to be released')
+    assert.equal(replacement.res.status, 200)
+    assert.match(replacement.res.headers.get('content-type'), /^text\/event-stream/)
+  } finally {
+    first.close()
+    second.close()
+    replacement?.controller.abort()
+    await cleanup(ctx)
+  }
+})
+
+test('structurally corrupt data files are preserved as timestamped backups', async () => {
+  const cases = [
+    {
+      label: 'wrong collection type',
+      data: JSON.stringify({ version: 1, workspace: { id: 'x', name: 'Broken' }, channels: {}, messages: [] }),
+    },
+    {
+      label: 'unknown top-level object',
+      data: JSON.stringify({ unexpected: true }),
+    },
+    {
+      label: 'unsupported version',
+      data: JSON.stringify({ version: 999, workspace: { id: 'x', name: 'Future' } }),
+    },
+  ]
+  for (const [index, testCase] of cases.entries()) {
+    const home = tempDir(`rume-corrupt-shape-${index}-`)
+    const dataFile = join(home, 'rume-data.json')
+    writeFileSync(dataFile, testCase.data, 'utf8')
+    const ctx = await startTestServer({ home })
+    try {
+      const fresh = (await ctx.client.owner('GET', '/api/state')).json
+      assert.deepEqual(fresh.channels.map((c) => c.name), ['general'], testCase.label)
+      assert.deepEqual(fresh.messages, [], testCase.label)
+      const backups = readdirSync(home).filter((name) => name.startsWith('rume-data.json.corrupt-'))
+      assert.equal(backups.length, 1, `${testCase.label}: ${backups.join(', ')}`)
+      assert.equal(readFileSync(join(home, backups[0]), 'utf8'), testCase.data, testCase.label)
+      const rewritten = JSON.parse(readFileSync(dataFile, 'utf8'))
+      assert.equal(rewritten.version, 1, testCase.label)
+      assert.deepEqual(rewritten.messages, [], testCase.label)
+    } finally {
+      await cleanup(ctx)
+    }
+  }
+})
+
 test('settings and in-room agent connection are owner-only, safe, and keep backups', async () => {
   const userHome = tempDir('rume-user-')
   const cursorDir = join(userHome, '.cursor')

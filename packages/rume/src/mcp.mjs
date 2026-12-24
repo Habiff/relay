@@ -712,7 +712,7 @@ export class RumeBridge {
     await this.ensureRegistered()
     const id = typeof args.message_id === 'string' ? args.message_id.trim() : ''
     if (!id) throw new Error('message_id is required.')
-    const response = await this.client.resolveThread(id, 'agent')
+    const response = await this.client.resolveThread(id, 'agent', this.profile.name)
     return {
       ok: true,
       threadId: response?.threadId || id,

@@ -8,9 +8,10 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { startRumeServer } from '../src/server.mjs'
 import { RumeClient } from '../src/client.mjs'
-import { answerFromRume, cheapPrompt, normalizeWakeConfig, wakeModeFor } from '../src/delivery.mjs'
+import { agentContextView, answerFromRume, cheapPrompt, MAX_CHEAP_PROMPT_CHARS, normalizeWakeConfig, wakeModeFor } from '../src/delivery.mjs'
 import { childProcessEnv, extractOpenCodeText, openCodeIsolation, parseOpenAiUsage, parseTokenUsage, __test } from '../src/backends.mjs'
-import { parseBatchedAnswers } from '../src/wake.mjs'
+import { parseBatchedAnswers, createWaker } from '../src/wake.mjs'
+import { RumeStore } from '../src/store.mjs'
 const OWNER = 'owner-delivery-token-0123456789abcdef'
 const AGENT_KEY = 'agent-delivery-key-0123456789abcdef'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -857,6 +858,303 @@ test('full-agent wake keeps secret-ish stdout out of lastWake but writes it to t
     const logFile = join(ctx.home, 'wake-logs', 'log-agent.log')
     assert.equal(existsSync(logFile), true)
     assert.equal(readFileSync(logFile, 'utf8').includes(secret), true, 'private wake log keeps full output')
+  } finally {
+    await ctx.close()
+  }
+})
+
+test('agentContextView redacts private labels by default and keeps them for the owner view', () => {
+  const agent = {
+    name: 'private-ops',
+    title: 'Private Ops',
+    project: 'Confidential Project Falcon',
+    task: 'Rotate client credentials',
+    client: 'secret-client-acme',
+    private: true,
+  }
+  assert.deepEqual(agentContextView(agent), {
+    name: 'private-ops',
+    title: 'Private Ops',
+    project: '',
+    task: '',
+    client: '',
+    private: true,
+  })
+  assert.deepEqual(agentContextView(agent, { agentView: false }), {
+    name: 'private-ops',
+    title: 'Private Ops',
+    project: 'Confidential Project Falcon',
+    task: 'Rotate client credentials',
+    client: 'secret-client-acme',
+    private: true,
+  })
+  const publicView = agentContextView({ ...agent, private: false })
+  assert.equal(publicView.project, 'Confidential Project Falcon')
+  assert.equal(publicView.task, 'Rotate client credentials')
+  assert.equal(publicView.client, 'secret-client-acme')
+})
+
+test('private labels never reach answerFromRume retrieval or cheapPrompt context for any agent', () => {
+  const privateAgent = {
+    name: 'private-finance',
+    title: 'Private Finance',
+    project: 'Project NIGHTINGALE',
+    task: 'Reconcile payroll ledger',
+    client: 'private-client-zeta',
+    private: true,
+  }
+  const facts = [{ q: 'which currency?', a: 'Amounts are stored in USD cents.' }]
+  const cardOnly = answerFromRume('what project is NIGHTINGALE and what task is the payroll ledger?', {
+    agent: privateAgent,
+    facts: [],
+  })
+  assert.equal(cardOnly, null)
+  const cardPrompt = cheapPrompt('private-finance', [{ id: 'm1', author: 'owner', text: 'which project?' }], {
+    agent: privateAgent,
+    facts: [],
+  })
+  assert.doesNotMatch(cardPrompt, /NIGHTINGALE|Reconcile payroll ledger|private-client-zeta/)
+
+  // Published facts stay available, but never the private card around them.
+  const withFacts = answerFromRume('which currency are amounts stored in?', { agent: privateAgent, facts })
+  assert.ok(withFacts)
+  assert.match(withFacts.text, /USD cents/)
+  assert.doesNotMatch(withFacts.text, /NIGHTINGALE|Reconcile payroll ledger|private-client-zeta/)
+  const factsPrompt = cheapPrompt('private-finance', [{ id: 'm2', author: 'owner', text: 'which currency?' }], {
+    agent: privateAgent,
+    facts,
+  })
+  assert.match(factsPrompt, /USD cents/)
+  assert.doesNotMatch(factsPrompt, /NIGHTINGALE|Reconcile payroll ledger|private-client-zeta/)
+
+  // A public agent's card remains usable by the same paths.
+  const publicAgent = { ...privateAgent, private: false }
+  assert.ok(answerFromRume('what is Project NIGHTINGALE?', { agent: publicAgent }))
+  assert.match(
+    cheapPrompt('private-finance', [{ id: 'm3', author: 'owner', text: 'project?' }], { agent: publicAgent }),
+    /Project NIGHTINGALE/,
+  )
+})
+
+test('cheap prompt keeps every message id and question text within budget for a large batch', () => {
+  const messages = Array.from({ length: 40 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    author: 'owner',
+    text: `Q${index} ${'detail '.repeat(800)}`,
+  }))
+  const prompt = cheapPrompt('batch-agent', messages, { agent: {}, facts: [] })
+  assert.ok(prompt.length <= MAX_CHEAP_PROMPT_CHARS, `prompt length ${prompt.length}`)
+  for (const [index, message] of messages.entries()) {
+    assert.ok(prompt.includes(`message_id ${message.id}`), `missing id for question ${index}`)
+    assert.ok(prompt.includes(`Q${index} `), `missing question text for question ${index}`)
+  }
+  assert.equal(prompt.endsWith('\n'), true)
+})
+
+test('child process environment for wake commands excludes owner tokens and unlisted server env', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'rume-wake-env-'))
+  const store = new RumeStore({ file: join(home, 'rume-data.json') })
+  store.registerAgent({ name: 'env-agent' })
+  const runs = []
+  const spawnImpl = (command, args, options) => {
+    runs.push({ command, args, options })
+    return fakeChild({ stdout: 'done', code: 0 })
+  }
+  const waker = createWaker({
+    store,
+    file: join(home, 'wake.json'),
+    config: {
+      graceSeconds: 0,
+      sweepSeconds: 60,
+      agents: {
+        'env-agent': {
+          mode: 'full-agent',
+          command: 'fake-agent',
+          args: ['{prompt}'],
+          env: {
+            RUME_KEY: AGENT_KEY,
+            HABIFF_RUME_OWNER_TOKEN: 'target-owner-secret',
+            OWNER_TOKEN: 'target-legacy-owner-secret',
+          },
+          inheritEnv: ['PATH', 'HABIFF_RUME_OWNER_TOKEN'],
+        },
+      },
+    },
+    env: {
+      PATH: process.env.PATH || '',
+      HABIFF_RUME_OWNER_TOKEN: 'owner-secret-never-spawn',
+      RUME_OWNER_TOKEN: 'legacy-owner-secret',
+      AWS_SECRET_ACCESS_KEY: 'unrelated-server-secret',
+    },
+    spawnImpl,
+    logger: () => {},
+  })
+  store.onDeliveries = (deliveries) => waker.onDeliveries(deliveries)
+  try {
+    store.sendMessage({ text: '@env-agent run the wake', authorRole: 'owner' })
+    await waitFor(() => runs.length === 1, 5000, 'wake command')
+    const child = runs[0]
+    const env = child.options.env
+    assert.equal(env.HABIFF_RUME_OWNER_TOKEN, undefined)
+    assert.equal(env.RUME_OWNER_TOKEN, undefined)
+    assert.equal(env.OWNER_TOKEN, undefined)
+    assert.equal(env.AWS_SECRET_ACCESS_KEY, undefined, 'unlisted server env must not be inherited')
+    assert.equal(env.RUME_KEY, AGENT_KEY, 'explicit target env is kept')
+    assert.equal(env.RUME_AGENT, 'env-agent')
+    assert.equal(typeof env.RUME_MESSAGE_IDS, 'string')
+    assert.equal(env.PATH, process.env.PATH || '')
+    assert.equal(child.options.shell, false)
+    assert.deepEqual(child.options.stdio, ['ignore', 'pipe', 'pipe'])
+  } finally {
+    waker.close()
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('wake attempts and delivery provenance survive a store restart', () => {
+  const home = mkdtempSync(join(tmpdir(), 'rume-delivery-state-'))
+  try {
+    const file = join(home, 'rume-data.json')
+    const first = new RumeStore({ file })
+    first.registerAgent({ name: 'restart-agent' })
+    const sent = first.sendMessage({ text: '@restart-agent please check', authorRole: 'owner' })
+    const delivery = sent.deliveries[0]
+    delivery.wakeAttempts = 2
+    delivery.lastWakeAttemptAt = '2026-02-03T04:05:06.000Z'
+    delivery.origin = 'answer'
+    delivery.originDeliveryId = 'origin-delivery-id'
+    delivery.answeredAt = '2026-02-03T04:05:07.000Z'
+    delivery.readAt = '2026-02-03T04:05:08.000Z'
+    delivery.lastMile = 'live'
+    first.write()
+
+    const second = new RumeStore({ file })
+    const restored = second.data.deliveries.find((d) => d.id === delivery.id)
+    assert.ok(restored)
+    assert.equal(restored.wakeAttempts, 2)
+    assert.equal(restored.lastWakeAttemptAt, '2026-02-03T04:05:06.000Z')
+    assert.equal(restored.origin, 'answer')
+    assert.equal(restored.originDeliveryId, 'origin-delivery-id')
+    assert.equal(restored.answeredAt, '2026-02-03T04:05:07.000Z')
+    assert.equal(restored.readAt, '2026-02-03T04:05:08.000Z')
+    assert.equal(restored.lastMile, 'live')
+    assert.equal(Number.isInteger(restored.wakeAttempts), true)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('deliverAnswer announces answer-origin deliveries with provenance exactly once', () => {
+  const home = mkdtempSync(join(tmpdir(), 'rume-answer-origin-'))
+  try {
+    const file = join(home, 'rume-data.json')
+    const store = new RumeStore({ file })
+    store.registerAgent({ name: 'agent-a', project: 'Asking', task: 'Question' })
+    store.registerAgent({ name: 'agent-b', project: 'Answering', task: 'Facts' })
+    const announcements = []
+    store.onDeliveries = (deliveries) => announcements.push(deliveries)
+
+    const ask = store.sendMessage({ text: '@agent-b which port does Rume use?', authorRole: 'agent', from: 'agent-a' })
+    const questionDelivery = ask.deliveries[0]
+    assert.equal(announcements.length, 1)
+    assert.deepEqual(announcements[0].map((d) => d.id), [questionDelivery.id])
+    assert.equal(questionDelivery.origin, 'agent')
+
+    const answerMessage = store.deliverAnswer('agent-b', questionDelivery.id, {
+      text: 'Rume uses port 4177 by default.',
+      source: 'agent fact',
+      mode: 'rume',
+    })
+    assert.ok(answerMessage)
+    assert.equal(announcements.length, 2)
+    const announced = announcements[1]
+    assert.equal(announced.length, 1)
+    const returned = announced[0]
+    assert.equal(returned.id, store.data.deliveries.find((d) => d.messageId === answerMessage.id).id)
+    assert.equal(returned.recipient, 'agent-a')
+    assert.equal(returned.origin, 'answer')
+    assert.equal(returned.originDeliveryId, questionDelivery.id)
+    assert.equal(returned.mode, 'rume')
+    assert.equal(returned.answeredBy, 'rume')
+    assert.deepEqual(returned.cost, { calls: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0 })
+    assert.equal(returned.wakeAttempts, 0)
+    assert.equal(typeof returned.answeredAt, 'string')
+
+    // Owner questions have no agent return leg, so no extra onDeliveries event.
+    const ownerAsk = store.sendMessage({ text: '@agent-b owner question', authorRole: 'owner' })
+    assert.equal(announcements.length, 3)
+    const ownerAnswer = store.deliverAnswer('agent-b', ownerAsk.deliveries[0].id, {
+      text: 'Owner answer.',
+      source: 'agent fact',
+      mode: 'rume',
+    })
+    assert.ok(ownerAnswer)
+    assert.equal(announcements.length, 3, 'owner questions do not create a return delivery')
+
+    // Re-answering an already delivered question is a no-op.
+    assert.equal(store.deliverAnswer('agent-b', questionDelivery.id, { text: 'again', mode: 'rume' }), null)
+    assert.equal(announcements.length, 3)
+
+    // Provenance survives a reload.
+    const reloaded = new RumeStore({ file })
+    const persisted = reloaded.data.deliveries.find((d) => d.id === returned.id)
+    assert.equal(persisted.origin, 'answer')
+    assert.equal(persisted.originDeliveryId, questionDelivery.id)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('MCP DELETE with a per-agent key cannot close another agent session', async () => {
+  const keyA = 'agent-a-key-0123456789abcdef'
+  const keyB = 'agent-b-key-0123456789abcdef'
+  const ctx = await start({ wake: false, agentKeys: { 'agent-a': keyA, 'agent-b': keyB } })
+  const initHeaders = (key) => ({
+    Authorization: `Bearer ${key}`,
+    'Content-Type': 'application/json',
+    Accept: 'application/json, text/event-stream',
+  })
+  try {
+    const init = await fetch(ctx.url + '/mcp', {
+      method: 'POST',
+      headers: initHeaders(keyA),
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'delete-test', version: '1' } },
+      }),
+    })
+    assert.equal(init.status, 200)
+    const sessionId = init.headers.get('mcp-session-id')
+    assert.ok(sessionId)
+
+    const otherKey = await fetch(ctx.url + '/mcp', {
+      method: 'DELETE',
+      headers: { ...initHeaders(keyB), 'Mcp-Session-Id': sessionId },
+    })
+    assert.equal(otherKey.status, 403)
+    assert.equal((await otherKey.json()).code, 'agent-key-mismatch')
+
+    // The shared key cannot close it by spoofing a different agent name either.
+    const spoofed = await fetch(ctx.url + '/mcp', {
+      method: 'DELETE',
+      headers: { ...mcpHeaders('agent-b'), 'Mcp-Session-Id': sessionId },
+    })
+    assert.equal(spoofed.status, 403)
+
+    const alive = await fetch(ctx.url + '/mcp', {
+      method: 'POST',
+      headers: { ...initHeaders(keyA), 'Mcp-Session-Id': sessionId },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
+    })
+    assert.equal(alive.status, 200, 'failed DELETE must leave the session usable')
+
+    const removed = await fetch(ctx.url + '/mcp', {
+      method: 'DELETE',
+      headers: { ...initHeaders(keyA), 'Mcp-Session-Id': sessionId },
+    })
+    assert.equal(removed.status, 204)
   } finally {
     await ctx.close()
   }
