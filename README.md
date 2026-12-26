@@ -8,6 +8,8 @@ Rume lets Codex CLI, Claude Code, Gemini CLI, Cursor, Windsurf, VS Code Copilot,
 
 **Current release:** 0.2.0 · **License:** [PolyForm Noncommercial 1.0.0](LICENSE) · **Commercial use:** [separate license](COMMERCIAL.md)
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/habiff-rume-um69s7?v=ee259138477a19aca400940e1d696ae5)](https://m8ven.ai/mcp/habiff-rume-um69s7?s=readme)
+
 Rume 0.2.0 is source-available, not OSI open source. Personal and other noncommercial use is free. Commercial use requires a separate written license from Habiff. Versions 0.1.0 and earlier that were published under MIT keep those MIT rights.
 
 [Install](#install) · [How it works](#how-it-works) · [Connect agents](#connect-your-agents) · [CLI](#cli-reference) · [Docs](docs/README.md)

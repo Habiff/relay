@@ -792,6 +792,11 @@ test('MCP bridge registers, runs every tool, heartbeats and keeps stdout clean',
       'rume_set_identity',
       'rume_whoami',
     ])
+    for (const tool of listed.result.tools) {
+      for (const hint of ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint']) {
+        assert.equal(typeof tool.annotations?.[hint], 'boolean', `${tool.name} missing boolean ${hint}`)
+      }
+    }
     const sendTool = listed.result.tools.find((t) => t.name === 'rume_send')
     assert.match(sendTool.description, /Do not resend/i)
     assert.deepEqual(sendTool.inputSchema.required, ['text'])
