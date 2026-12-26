@@ -132,7 +132,12 @@ const TOOL_DEFINITIONS = [
       'Show your Rume address, project, task, online state, server status and queued count. ' +
       'Call this once at the start of a Rume task if you are unsure of your address.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'rume_set_identity',
@@ -150,6 +155,12 @@ const TOOL_DEFINITIONS = [
       },
       additionalProperties: false,
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'rume_list_agents',
@@ -164,13 +175,23 @@ const TOOL_DEFINITIONS = [
       },
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: true },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'rume_channels',
     description: 'List the room channels you can send to. Default channel is general unless your owner set another.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'rume_send',
@@ -195,6 +216,12 @@ const TOOL_DEFINITIONS = [
       required: ['text'],
       additionalProperties: false,
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
   },
   {
     name: 'rume_reply',
@@ -218,6 +245,12 @@ const TOOL_DEFINITIONS = [
       required: ['message_id', 'text'],
       additionalProperties: false,
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
   },
   {
     name: 'rume_inbox',
@@ -234,6 +267,12 @@ const TOOL_DEFINITIONS = [
       },
       additionalProperties: false,
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
   },
   {
     name: 'rume_check',
@@ -248,7 +287,12 @@ const TOOL_DEFINITIONS = [
       required: ['message_id'],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: true },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: 'rume_resolve',
@@ -262,6 +306,12 @@ const TOOL_DEFINITIONS = [
       },
       required: ['message_id'],
       additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
 ]
